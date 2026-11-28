@@ -32,7 +32,8 @@ builder.Services.AddEventHandlersFromAssembly(typeof(Program).Assembly);
 
 builder.Services.AddScoped<DomainEventInterceptor>();
 builder.Services.AddDbContext<AppDbContext>((sp, opt) => opt
-    .UseNpgsql(builder.Configuration.GetConnectionString("Default"))
+    .UseNpgsql(builder.Configuration.GetConnectionString("Default"),
+        npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
     .AddInterceptors(sp.GetRequiredService<DomainEventInterceptor>()));
 
 // --- Đăng ký module: mỗi chủ module thêm 1 dòng AddXxxModule() ở đây ---

@@ -27,6 +27,8 @@ const eslintConfig = defineConfig([
     'next-env.d.ts',
     // Build-time script (CommonJS)
     'generator_lang.ts',
+    // Kịch bản Playwright chạy bằng node, không thuộc app
+    'e2e/**',
   ]),
 ])
 
