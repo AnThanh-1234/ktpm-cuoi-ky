@@ -1,0 +1,98 @@
+@import 'tailwindcss';
+
+body {
+  /* Native emoji fonts (Apple Color Emoji / Segoe UI Emoji) take priority so Safari renders color emoji; Noto is a fallback for systems without a native emoji font */
+  font-family: var(--font-noto_sans_jp), 'Apple Color Emoji', 'Segoe UI Emoji',
+    'Segoe UI Symbol', var(--font-noto_emoji), sans-serif;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  input:-webkit-autofill input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  textarea:-webkit-autofill:hover,
+  textarea:-webkit-autofill:focus,
+  select:-webkit-autofill,
+  select:-webkit-autofill:hover,
+  select:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
+    box-shadow: 0 0 0 1000px transparent inset !important;
+    -webkit-text-fill-color: #d6d6d6 !important;
+    color: #d6d6d6 !important;
+    caret-color: #d6d6d6 !important;
+    transition: background-color 9999s ease-out 0s;
+  }
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  justify-content: flex-start;
+  margin: auto;
+  width: 100%;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Firefox */
+* {
+  scrollbar-color: rgba(255, 255, 255, 0.18) rgba(255, 255, 255, 0.06);
+}
+
+/* Quill's list marker (.ql-ui) never inherits sibling text's background-color by
+   default; RichTextEditor copies it onto the marker's own inline style on save,
+   so this just lets the ::before pseudo-element pick that value back up. */
+.ql-editor li[data-list] > .ql-ui::before {
+  background-color: inherit;
+}
+
+.Toastify__toast {
+  font-family: var(--font-noto_sans_jp), 'Helvetica', 'Arial', sans-serif;
+  font-size: 16px;
+}
+/* Success */
+.Toastify__toast--success {
+  border: 1px solid #4a4a4a;
+  background: #222222 !important;
+  color: #00bbff;
+}
+
+/* Error */
+.Toastify__toast--error {
+  border: 1px solid #4a4a4a;
+  background: #222222 !important;
+  color: #f44;
+}
+
+/* Progress bar success */
+.Toastify__progress-bar--success {
+  background: #00bbff !important;
+}
+
+/* Progress bar error */
+.Toastify__progress-bar--error {
+  background: #f44;
+}
+
+/* Icon X (close button) */
+.Toastify__close-button {
+  color: #d6d6d6 !important; /* success */
+  opacity: 1;
+}
+
+/* Hover */
+.Toastify__close-button:hover {
+  color: #d6d6d6 !important;
+}

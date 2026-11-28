@@ -1,0 +1,69 @@
+/*
+ *  Copyright (c) 2025 SSR
+ *  All rights reserved.
+ */
+
+import { IOptionValue } from './interfaces/share.interface'
+import { Lang } from '@/i18n/lang'
+
+/**
+ * Min password
+ */
+export const PASSWORD_LIMIT = 8
+
+// key params redirect
+export const REDIRECT = 'redirect'
+// Pagination query key and the page used when it is invalid
+export const PAGE_PARAM = 'page'
+export const FIRST_PAGE = 1
+export const PAYLOAD = 'payload'
+export const STEP = 'step'
+export const KEY = 'key'
+
+// key cookie
+export const APP_IS_LOGGED = 'APP_IS_LOGGED'
+export const APP_REFRESH_EXPIRES_AT = 'APP_REFRESH_EXPIRES_AT'
+// User's preferred language, mirrored from userInfo.language. Read by
+// the proxy middleware to redirect mismatched URL locales server-side.
+export const USER_LANG = 'USER_LANG'
+
+// Refresh token renewal threshold (1 days)
+export const REFRESH_TOKEN_RENEW_THRESHOLD = 1 * 24 * 60 * 60 * 1000
+
+export const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5MB
+
+/**
+ * Application constants
+ */
+class Constants {
+  static readonly locales = {
+    vi: { name: 'vi', pathIcon: '', label: Lang.common.lang.vi },
+    en: { name: 'en', pathIcon: '', label: Lang.common.lang.en },
+  } as const
+
+  static readonly localeOptions: IOptionValue[] = Object.values(
+    Constants.locales,
+  ).map((local) => ({ value: local.name, label: local.label }))
+
+  static readonly defaultLocale = Constants.locales.vi
+}
+
+/**
+ * Authentication API paths (BE: /auth/*)
+ */
+export const PathAuthApi = {
+  login: '/login',
+  register: '/register',
+  refreshToken: '/refresh-token',
+  logout: '/logout',
+} as const
+
+/**
+ * API paths
+ */
+export const PathApi = {
+  health: '/health',
+  profile: '/user/profile',
+} as const
+
+export default Constants

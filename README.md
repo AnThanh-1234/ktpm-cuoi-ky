@@ -1,0 +1,85 @@
+# Ecommerce (KTPM cuối kỳ)
+
+Hai source độc lập, giao tiếp qua HTTP (OpenAPI/JSON):
+
+| Thư mục | Công nghệ | Cổng dev |
+| :-- | :-- | :-- |
+| [backend/](backend) | ASP.NET Core (.NET 10), EF Core + PostgreSQL | 5119 |
+| [frontend/](frontend) | Next.js 16 (App Router) + MUI + Redux + next-intl | 4000 |
+
+Kế hoạch và phân công: `Kế hoạch triển khai C# (.NET) cấu trúc, phân công, task.md`.
+
+## Chạy backend
+
+```powershell
+cd backend
+# Đặt mật khẩu PostgreSQL của máy bạn (không commit vào appsettings.json)
+dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=ecommerce;Username=postgres;Password=<mật khẩu>" --project src/Ecommerce.Api
+
+dotnet run --project src/Ecommerce.Api      # http://localhost:5119/health
+dotnet test                                  # chạy trên DB trong bộ nhớ, không cần PostgreSQL
+```
+
+Lần đầu: tạo database `ecommerce` trong PostgreSQL. Ở môi trường Development, API tự áp migration và
+tạo tài khoản Admin mẫu khi khởi động (`Seed:Admin` trong `appsettings.Development.json`):
+`admin@shop.local` / `Admin@123456`. Production phải đặt `Jwt__Key` (≥ 32 ký tự) bằng biến môi trường và không dùng tài khoản mẫu.
+
+Migration mới: `dotnet ef migrations add <Tên> --project src/Ecommerce.Api --output-dir Migrations`
+(công cụ `dotnet-ef` đã khai báo trong `dotnet-tools.json`, chạy `dotnet tool restore` một lần).
+
+### Identity (người dùng, đăng nhập, vai trò)
+
+| Endpoint | Quyền | Ghi chú |
+| :-- | :-- | :-- |
+| `POST /auth/register` | công khai | `name, email, password, confirmPassword, role?` (Customer mặc định, hoặc Seller; không tự chọn Admin) |
+| `POST /auth/login` | công khai | sai email/mật khẩu → 422 `emailPassword`; tài khoản khóa → 401 `user`/MSE00087 |
+| `GET /auth/refresh-token` | cookie refresh | xoay vòng refresh token; token cũ dùng lại bị từ chối |
+| `POST /auth/logout` | công khai | thu hồi refresh token, xóa cookie |
+| `GET /user/profile` | đã đăng nhập | |
+| `GET /admin/users?page&pageSize&keyword&role` | Admin | danh sách người dùng |
+| `POST /admin/users/{id}/lock` · `/unlock` | Admin | khóa là hiệu lực ngay (kể cả phiên đang mở); không tự khóa mình/Admin khác |
+
+Token nằm trong cookie httpOnly `APP_TOKEN` (15 phút) và `APP_TOKEN_REFRESH` (7 ngày); header `Authorization: Bearer` cũng dùng được (Postman).
+Module khác lấy người dùng hiện tại qua `ICurrentUser` (`Modules/Identity/Contracts`) để lọc theo `CustomerId`/`SellerId`.
+
+OpenAPI: `http://localhost:5119/openapi/v1.json` (môi trường Development).
+
+## Chạy frontend
+
+```powershell
+cd frontend
+copy .env.development.example .env.development   # NEXT_PUBLIC_DOMAIN_API=http://localhost:5119
+npm install
+npm run dev        # http://localhost:4000 (tự sinh src/i18n/lang.ts từ en.json)
+npm run lint
+```
+
+## Hợp đồng lỗi dùng chung (FE ⇄ BE)
+
+Mọi response (thành công và lỗi) có dạng `{ statusCode, message, data }`.
+
+| Tình huống | HTTP | `message` |
+| :-- | :-- | :-- |
+| Thành công | 200 | chuỗi đã dịch (`MSI…`), kèm `data` |
+| Sai dữ liệu form | 422 | `{ field: { code, message, param } }`, vd `{ email: { code: "MSE00001", param: ["email"] } }` |
+| Lỗi nghiệp vụ | 400 / 403 / 404 / 409 | `{ code, message, param }` |
+| Token hết hạn | 401 | `{ token: { code: "MSE00037" } }` → FE tự refresh rồi gọi lại |
+| Tài khoản bị khóa | 401 | `{ user: { code: "MSE00087" } }` → FE về trang đăng nhập |
+| Lỗi hệ thống | 500 | `{ code: "MSE00053", message }` (không lộ chi tiết) |
+
+- **BE:** ném `ApiException.FieldError(...)`, `.BadRequest(code, ...)`, `.NotFound("product")`... (xem `backend/src/Ecommerce.Api/Common/Errors`).
+  DTO dùng DataAnnotations (`[Required]`, `[EmailAddress]`, `[StrongPassword]`...) sẽ tự thành 422 theo trường.
+  Controller kế thừa `ApiControllerBase` và trả `Success()/Created()/Updated()/Deleted()`.
+- **FE:** `shared/api-client.ts` xử lý lỗi chung (dialog, 403/404/500, refresh token);
+  form dùng `handleUnprocessableErrors(error, fieldMap, dispatch)` trong `shared/error-handler.ts`
+  để đổ lỗi 422 về từng ô nhập (mẫu: `app/[locale]/(main)/login`, `register`).
+- **Mã thông điệp:** `backend/.../Common/Languages/lang.{vi,en}.json` và `frontend/src/i18n/languages/{vi,en}.json`
+  dùng chung các khóa `message` và `items`. Thêm mã mới ở **cả hai** nơi (mã riêng của shop bắt đầu từ `MSE10xxx`);
+  test `LanguageCatalogTests` đảm bảo vi/en ở BE khớp nhau và mọi `MessageCodes` đều có bản dịch.
+- Ngôn ngữ: FE gửi `Accept-Language` (vi mặc định, en); BE dịch theo header đó.
+
+## Quy tắc ranh giới
+
+- Backend: module chỉ được dùng `Contracts/` của module khác (test trong `backend/tests/Ecommerce.Tests/Architecture`).
+- Frontend: mỗi trang theo mẫu `index.ts` + `page.tsx` + `_use-*.ts` (logic) + `_styles.ts` + `_interface.ts`;
+  dùng chung qua `src/shared` và `src/components`. Import dùng alias `@/` (= `src/`).

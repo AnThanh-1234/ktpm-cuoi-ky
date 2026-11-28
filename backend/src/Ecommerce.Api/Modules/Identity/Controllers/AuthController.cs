@@ -1,0 +1,97 @@
+using System.ComponentModel.DataAnnotations;
+using Ecommerce.Api.Common.Errors;
+using Ecommerce.Api.Common.Languages;
+using Ecommerce.Api.Modules.Identity.Contracts;
+using Ecommerce.Api.Modules.Identity.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Ecommerce.Api.Modules.Identity.Controllers;
+
+public sealed class RegisterRequest
+{
+    [Required, StringLength(100)] public string? Name { get; set; }
+    [Required, EmailAddress, StringLength(255)] public string? Email { get; set; }
+    [Required, StrongPassword] public string? Password { get; set; }
+    [Required, Compare(nameof(Password))] public string? ConfirmPassword { get; set; }
+    /// <summary>Tùy chọn: Customer (mặc định) hoặc Seller.</summary>
+    public string? Role { get; set; }
+}
+
+public sealed class LoginRequest
+{
+    [Required, EmailAddress, StringLength(255)] public string? Email { get; set; }
+    [Required] public string? Password { get; set; }
+}
+
+[Route("auth")]
+public sealed class AuthController(AuthService auth, TokenService tokens, ILanguage lang) : ApiControllerBase
+{
+    [HttpPost("register"), AllowAnonymous]
+    public async Task<IActionResult> Register(RegisterRequest req, CancellationToken ct)
+    {
+        var result = await auth.RegisterAsync(
+            req.Name!, req.Email!, req.Password!, req.Role, lang.Code, ct);
+        AuthCookies.Append(Response, result, tokens);
+        return Created(result);
+    }
+
+    [HttpPost("login"), AllowAnonymous]
+    public async Task<IActionResult> Login(LoginRequest req, CancellationToken ct)
+    {
+        var result = await auth.LoginAsync(req.Email!, req.Password!, ct);
+        AuthCookies.Append(Response, result, tokens);
+        return Success(result);
+    }
+
+    /// <summary>FE gọi khi gặp 401 token hết hạn (GET) rồi gửi lại request ban đầu.</summary>
+    [HttpGet("refresh-token"), HttpPost("refresh-token"), AllowAnonymous]
+    public async Task<IActionResult> Refresh(CancellationToken ct)
+    {
+        var result = await auth.RefreshAsync(Request.Cookies[AuthCookies.Refresh], ct);
+        AuthCookies.Append(Response, result, tokens);
+        return Success(result);
+    }
+
+    [HttpPost("logout"), AllowAnonymous]
+    public async Task<IActionResult> Logout(CancellationToken ct)
+    {
+        await auth.LogoutAsync(Request.Cookies[AuthCookies.Refresh], ct);
+        AuthCookies.Clear(Response);
+        return Success();
+    }
+}
+
+[Route("user/profile")]
+[Authorize]
+public sealed class ProfileController(AuthService auth, ICurrentUser me) : ApiControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> Get(CancellationToken ct)
+        => Success(await auth.GetProfileAsync(me.Id, ct));
+}
+
+[Route("admin/users")]
+[Authorize(Roles = Roles.Admin)]
+public sealed class AdminUsersController(UserAdminService users, ICurrentUser me) : ApiControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> List(
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        [FromQuery] string? keyword = null, [FromQuery] string? role = null, CancellationToken ct = default)
+        => Success(await users.ListAsync(page, pageSize, keyword, role, ct));
+
+    [HttpPost("{id:guid}/lock")]
+    public async Task<IActionResult> Lock(Guid id, CancellationToken ct)
+    {
+        await users.SetLockedAsync(id, true, me.Id, ct);
+        return Updated();
+    }
+
+    [HttpPost("{id:guid}/unlock")]
+    public async Task<IActionResult> Unlock(Guid id, CancellationToken ct)
+    {
+        await users.SetLockedAsync(id, false, me.Id, ct);
+        return Updated();
+    }
+}

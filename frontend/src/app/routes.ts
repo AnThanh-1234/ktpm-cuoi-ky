@@ -1,0 +1,66 @@
+/*
+ *  Copyright (c) 2025 SSR
+ *  All rights reserved.
+ */
+import { Lang } from '@/i18n/lang'
+import Constants from '@/shared/constants'
+import { IRouter } from '@/shared/interfaces/share.interface'
+import { createNavigation } from 'next-intl/navigation'
+import { defineRouting } from 'next-intl/routing'
+
+export const routing = defineRouting({
+  // A list of all locales that are supported
+  locales: Object.keys(Constants.locales),
+  localePrefix: 'as-needed',
+  // Used when no locale matches
+  defaultLocale: Constants.defaultLocale.name,
+  localeDetection: true,
+})
+
+// Lightweight wrappers around Next.js' navigation
+// APIs that consider the routing configuration
+export const { Link, usePathname, useRouter } = createNavigation(routing)
+
+// Helper function to create a route with default values
+function createRoute(route: Partial<IRouter>): IRouter {
+  return {
+    name: route.name || '',
+    path: route.path || '/',
+    isPrivate: route.isPrivate ?? false,
+    isAuth: route.isAuth ?? false,
+    roles: route.roles,
+  }
+}
+
+export const routes: { [key: string]: IRouter } = {
+  register: createRoute({
+    name: Lang.register.name,
+    path: '/register',
+    isAuth: true,
+  }),
+  login: createRoute({
+    name: Lang.login.name,
+    path: '/login',
+    isAuth: true,
+  }),
+  home: createRoute({
+    name: Lang.home.name,
+    path: '/',
+  }),
+  notFound: createRoute({
+    name: 'NotFound',
+    path: '/404',
+  }),
+  forbidden: createRoute({
+    name: 'Forbidden',
+    path: '/403',
+  }),
+  internalServerError: createRoute({
+    name: 'InternalServerError',
+    path: '/500',
+  }),
+  badGateway: createRoute({
+    name: 'BadGateway',
+    path: '/502',
+  }),
+}

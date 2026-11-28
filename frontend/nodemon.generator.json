@@ -1,0 +1,5 @@
+{
+  "watch": ["./src/i18n/languages/en.json"],
+  "ext": "json",
+  "exec": "npx ts-node generator_lang.ts"
+}

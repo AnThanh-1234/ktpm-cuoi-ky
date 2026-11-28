@@ -1,0 +1,22 @@
+{
+  "typescript": true,
+  "icon": false,
+  "filenameCase": "kebab",
+  "svgo": true,
+  "memo": true,
+  "svgoConfig": {
+    "plugins": [
+      {
+        "name": "preset-default",
+        "params": {
+          "overrides": {
+            "removeViewBox": false,
+            "removeUnknownsAndDefaults": false,
+            "removeTitle": false,
+            "cleanupIds": false
+          }
+        }
+      }
+    ]
+  }
+}

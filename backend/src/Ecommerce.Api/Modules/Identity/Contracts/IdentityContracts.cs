@@ -1,0 +1,26 @@
+using Ecommerce.Api.Common.Events;
+
+namespace Ecommerce.Api.Modules.Identity.Contracts;
+
+/// <summary>Vai trò (khớp claim <c>role</c> trong JWT và enum <c>Role</c> ở FE).</summary>
+public static class Roles
+{
+    public const string Customer = "Customer";
+    public const string Seller = "Seller";
+    public const string Admin = "Admin";
+
+    public static readonly string[] All = [Customer, Seller, Admin];
+
+    /// <summary>Vai trò được tự chọn khi đăng ký (Admin chỉ được cấp bởi hệ thống).</summary>
+    public static readonly string[] SelfRegistrable = [Customer, Seller];
+}
+
+/// <summary>Người dùng hiện tại của request; module khác dùng để lọc theo CustomerId/SellerId.</summary>
+public interface ICurrentUser
+{
+    bool IsAuthenticated { get; }
+    Guid Id { get; }
+    string Role { get; }
+}
+
+public sealed record UserRegisteredEvent(Guid UserId, string Email, string Role) : DomainEvent;
