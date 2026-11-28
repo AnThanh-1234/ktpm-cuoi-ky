@@ -41,6 +41,8 @@ public class User : AggregateRoot
         if (locked) RevokeRefreshToken();   // khóa là đăng xuất ở mọi nơi
     }
 
+    public void SetLanguage(string language) => Language = language;
+
     public void SetRefreshToken(string hash, DateTime expiresAt)
     {
         RefreshTokenHash = hash;

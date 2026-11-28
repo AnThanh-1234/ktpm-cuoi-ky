@@ -4,13 +4,13 @@
  */
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { usePathname } from '@/app/routes'
 import { useAppDispatch, useAppSelector } from '@/stores/hooks'
 import { setLogged, setUserInfo } from '@/shared/shared.slice'
 import apiClient from '@/shared/api-client'
 import { APP_IS_LOGGED, PathApi, USER_LANG } from '@/shared/constants'
-import { getCookie, setCookie } from '@/shared/utils'
+import { checkIsLogged, getCookie, setCookie } from '@/shared/utils'
 import { getUserInfo, storeUserInfo } from '@/shared/local-store/user.store'
 import { IBaseResponse } from '@/shared/interfaces/api.interface'
 import { IUserInfo } from '@/shared/interfaces/share.interface'
@@ -20,13 +20,16 @@ import { IUserInfo } from '@/shared/interfaces/share.interface'
  * - syncs the logged flag from the APP_IS_LOGGED cookie and re-hydrates
  *   `userInfo` from localStorage AFTER mount. The store starts empty on both
  *   server and client so the first render matches (no hydration mismatch);
- * - fetches the profile to refresh `userInfo` (incl. language) and keeps
- *   USER_LANG / NEXT_LOCALE in sync.
+ * - fetches the profile to refresh `userInfo` (incl. role, language), also when
+ *   localStorage is empty, and keeps USER_LANG / NEXT_LOCALE in sync.
  */
 export function useSessionInit(): void {
   const pathname = usePathname()
   const dispatch = useAppDispatch()
   const { isLogged, userInfo } = useAppSelector((state) => state.shared)
+  // User id the profile was last fetched for ('' = none yet): avoids a refetch
+  // loop when the fetched profile updates `userInfo`.
+  const fetchedFor = useRef<string | null>(null)
 
   useEffect(() => {
     const logged = !!getCookie(APP_IS_LOGGED)
@@ -40,9 +43,15 @@ export function useSessionInit(): void {
   }, [pathname, dispatch])
 
   useEffect(() => {
-    // Gate on the Redux flags: right after login the APP_IS_LOGGED cookie may
-    // not be mirrored by the proxy yet, but the auth cookies are in place.
-    if (!isLogged || !userInfo?.id) return
+    // Right after login the APP_IS_LOGGED cookie is set by `setDataLogged`;
+    // guests have neither the cookie nor the flag, so they never hit the API.
+    if (!isLogged || !checkIsLogged()) {
+      fetchedFor.current = null
+      return
+    }
+    const key = userInfo?.id ?? ''
+    if (fetchedFor.current === key) return
+    fetchedFor.current = key
 
     const fetchProfile = async () => {
       try {
@@ -52,6 +61,7 @@ export function useSessionInit(): void {
         )
         const user = res?.data
         if (!user) return
+        fetchedFor.current = user.id
         storeUserInfo(user)
         dispatch(setUserInfo(user))
         if (user.language) {

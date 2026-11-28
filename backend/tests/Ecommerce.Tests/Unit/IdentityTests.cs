@@ -331,7 +331,11 @@ public class IdentityTests
 
         var j = await Json(await admin.GetAsync($"/admin/users?keyword={email}&role=Seller"));
         var data = j.GetProperty("data");
-        Assert.Equal(1, data.GetProperty("total").GetInt32());
+        Assert.Equal(1, data.GetProperty("totalItem").GetInt32());
+        Assert.Equal(1, data.GetProperty("page").GetInt32());
+        Assert.Equal(1, data.GetProperty("totalPage").GetInt32());
+        Assert.False(data.GetProperty("hasNextPage").GetBoolean());
+        Assert.False(data.GetProperty("hasPreviousPage").GetBoolean());
         Assert.Equal(email, data.GetProperty("data")[0].GetProperty("email").GetString());
         Assert.False(data.GetProperty("data")[0].GetProperty("isLocked").GetBoolean());
     }
@@ -359,6 +363,41 @@ public class IdentityTests
 
         Assert.Equal(HttpStatusCode.OK, (await Post(admin, $"/admin/users/{id}/unlock")).StatusCode);
         Assert.Equal(200, (await Login(NewClient(), email)).GetProperty("statusCode").GetInt32());
+    }
+
+    // ---------- ngôn ngữ ----------
+    [Fact]
+    public async Task Language_can_be_changed_and_is_persisted_in_the_profile()
+    {
+        var email = NewEmail();
+        await Register(NewClient(), email);
+        var c = await LoggedIn(email, Password);
+
+        var r = await c.PutAsJsonAsync("/user/language", new { language = "en" });
+        var j = await Json(r);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal("en", j.GetProperty("data").GetProperty("language").GetString());
+
+        var me = await Json(await c.GetAsync("/user/profile"));
+        Assert.Equal("en", me.GetProperty("data").GetProperty("language").GetString());
+    }
+
+    [Fact]
+    public async Task Language_rejects_unsupported_values_and_requires_login()
+    {
+        var email = NewEmail();
+        await Register(NewClient(), email);
+        var c = await LoggedIn(email, Password);
+
+        var bad = await c.PutAsJsonAsync("/user/language", new { language = "fr" });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, bad.StatusCode);
+        Assert.Equal(MessageCodes.EnterCorrect, Code(await Json(bad), "language"));
+
+        var empty = await c.PutAsJsonAsync("/user/language", new { });
+        Assert.Equal(MessageCodes.Required, Code(await Json(empty), "language"));
+
+        var guest = await NewClient().PutAsJsonAsync("/user/language", new { language = "en" });
+        Assert.Equal(HttpStatusCode.Unauthorized, guest.StatusCode);
     }
 
     [Fact]

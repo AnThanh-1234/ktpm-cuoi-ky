@@ -23,7 +23,8 @@
   },
   "header": {
     "brand": "Ecommerce",
-    "logout": "Đăng xuất"
+    "logout": "Đăng xuất",
+    "admin_users": "Người dùng"
   },
   "footer": {
     "copyright": "© {0} Ecommerce. Bảo lưu mọi quyền."
@@ -135,6 +136,31 @@
     "Confirm": "xác nhận",
     "Ship": "giao",
     "Deliver": "hoàn tất giao",
-    "Cancel": "hủy"
+    "Cancel": "hủy",
+    "language": "ngôn ngữ"
+  },
+  "admin_users": {
+    "name": "Quản lý người dùng",
+    "subtitle": "Xem tài khoản, khóa hoặc mở khóa truy cập",
+    "search": "Tìm theo tên hoặc email",
+    "role": "Vai trò",
+    "role_all": "Tất cả vai trò",
+    "role_customer": "Khách hàng",
+    "role_seller": "Người bán",
+    "role_admin": "Quản trị viên",
+    "col_name": "Tên",
+    "col_email": "Email",
+    "col_role": "Vai trò",
+    "col_status": "Trạng thái",
+    "col_created": "Ngày tạo",
+    "col_action": "Thao tác",
+    "status_active": "Hoạt động",
+    "status_locked": "Đã khóa",
+    "lock": "Khóa",
+    "unlock": "Mở khóa",
+    "confirm_lock": "Khóa *{0}*? Họ sẽ bị đăng xuất ngay và không đăng nhập được cho đến khi mở khóa.",
+    "confirm_unlock": "Mở khóa *{0}*? Họ sẽ đăng nhập lại được.",
+    "cannot_lock": "Không thể khóa tài khoản này",
+    "total": "{0} người dùng"
   }
 }

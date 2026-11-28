@@ -88,6 +88,19 @@ public sealed class AuthService(AppDbContext db, TokenService tokens)
         return UserInfo.From(user);
     }
 
+    /// <summary>Đổi ngôn ngữ ưa thích (FE dùng để chuyển locale khi đăng nhập).</summary>
+    public async Task<UserInfo> SetLanguageAsync(Guid id, string? language, CancellationToken ct)
+    {
+        if (language is not (LanguageService.Vi or LanguageService.En))
+            throw ApiException.FieldError("language", MessageCodes.EnterCorrect, "language");
+
+        var user = await Users.FirstOrDefaultAsync(u => u.Id == id, ct)
+                   ?? throw ApiException.NotFound("user");
+        user.SetLanguage(language);
+        await db.SaveChangesAsync(ct);
+        return UserInfo.From(user);
+    }
+
     private AuthResult IssueTokens(User user)
     {
         var (raw, hash) = tokens.CreateRefreshToken();

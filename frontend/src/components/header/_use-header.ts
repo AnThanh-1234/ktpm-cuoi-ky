@@ -4,14 +4,24 @@
  */
 'use client'
 
-import { apiAuthClient } from '@/shared/api-client'
-import { PathAuthApi } from '@/shared/constants'
-import { hideLoading, setLogged, showLoading } from '@/shared/shared.slice'
+import apiClient, { apiAuthClient } from '@/shared/api-client'
+import { PathApi, PathAuthApi, USER_LANG } from '@/shared/constants'
+import {
+  hideLoading,
+  setLogged,
+  setUserInfo,
+  showLoading,
+} from '@/shared/shared.slice'
+import { setCookie } from '@/shared/utils'
+import { storeUserInfo } from '@/shared/local-store/user.store'
+import { IBaseResponse } from '@/shared/interfaces/api.interface'
+import { IUserInfo } from '@/shared/interfaces/share.interface'
 import { pushScreen, requestLeaveConfirm } from '@/shared/utils.router'
 import { routes, usePathname, useRouter } from '@/app/routes'
 import { useAppDispatch, useAppSelector } from '@/stores/hooks'
 import { useLocale } from 'next-intl'
 import { useMounted } from '@/shared/hooks/use-mounted'
+import { Role } from '@/shared/shared.enum'
 
 /**
  * Routes whose pages render without the header (full-screen flows).
@@ -36,7 +46,29 @@ export function useHeader() {
   const isLogged = useAppSelector((s) => s.shared.isLogged)
 
   /** Switch the UI language, keeping the current page. */
-  const changeLocale = (next: string) => {
+  const changeLocale = async (next: string) => {
+    if (next === locale) return
+
+    // Logged in: the language is part of the profile and the proxy redirects to
+    // it (USER_LANG), so save it first and keep the cookies in sync.
+    if (isLogged && userInfo) {
+      dispatch(showLoading())
+      try {
+        const res = await apiClient.put<IUserInfo, IBaseResponse<IUserInfo>>(
+          PathApi.language,
+          { language: next },
+        )
+        if (!res?.data) return
+        storeUserInfo(res.data)
+        dispatch(setUserInfo(res.data))
+        setCookie(USER_LANG, next, { maxAgeSeconds: 31536000 })
+        setCookie('NEXT_LOCALE', next, { maxAgeSeconds: 31536000 })
+      } catch {
+        return // api-client already showed the error
+      } finally {
+        dispatch(hideLoading())
+      }
+    }
     router.replace(pathname, { locale: next })
   }
 
@@ -58,6 +90,7 @@ export function useHeader() {
     userInfo,
     mounted,
     isLogged: isLogged && !!userInfo,
+    isAdmin: isLogged && userInfo?.role === Role.ADMIN,
     changeLocale,
     submitLogout,
   }

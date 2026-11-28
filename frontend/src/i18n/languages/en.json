@@ -23,7 +23,8 @@
   },
   "header": {
     "brand": "Ecommerce",
-    "logout": "Log out"
+    "logout": "Log out",
+    "admin_users": "Users"
   },
   "footer": {
     "copyright": "© {0} Ecommerce. All rights reserved."
@@ -135,6 +136,31 @@
     "Confirm": "confirm",
     "Ship": "ship",
     "Deliver": "deliver",
-    "Cancel": "cancel"
+    "Cancel": "cancel",
+    "language": "language"
+  },
+  "admin_users": {
+    "name": "User management",
+    "subtitle": "View accounts, lock or unlock access",
+    "search": "Search by name or email",
+    "role": "Role",
+    "role_all": "All roles",
+    "role_customer": "Customer",
+    "role_seller": "Seller",
+    "role_admin": "Admin",
+    "col_name": "Name",
+    "col_email": "Email",
+    "col_role": "Role",
+    "col_status": "Status",
+    "col_created": "Created",
+    "col_action": "Action",
+    "status_active": "Active",
+    "status_locked": "Locked",
+    "lock": "Lock",
+    "unlock": "Unlock",
+    "confirm_lock": "Lock *{0}*? They will be signed out immediately and cannot log in until unlocked.",
+    "confirm_unlock": "Unlock *{0}*? They will be able to log in again.",
+    "cannot_lock": "This account cannot be locked",
+    "total": "{0} users"
   }
 }

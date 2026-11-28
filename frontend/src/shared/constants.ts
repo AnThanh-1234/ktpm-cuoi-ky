@@ -64,6 +64,10 @@ export const PathAuthApi = {
 export const PathApi = {
   health: '/health',
   profile: '/user/profile',
+  language: '/user/language',
+  adminUsers: '/admin/users',
+  adminUserLock: (id: string) => `/admin/users/${id}/lock`,
+  adminUserUnlock: (id: string) => `/admin/users/${id}/unlock`,
 } as const
 
 export default Constants

@@ -9,7 +9,9 @@ namespace Ecommerce.Api.Modules.Identity.Services;
 public sealed record UserSummary(
     string Id, string Name, string Email, string Role, bool IsLocked, DateTime CreatedAt);
 
-public sealed record Paged<T>(IReadOnlyList<T> Data, int Page, int PageSize, int Total, int TotalPage);
+/// <summary>Khớp `IPaginate` của FE (table + pagination dùng thẳng).</summary>
+public sealed record Paged<T>(
+    IReadOnlyList<T> Data, int Page, int Take, int TotalItem, int TotalPage, bool HasPreviousPage, bool HasNextPage);
 
 /// <summary>Quản lý người dùng cho Admin: danh sách, khóa/mở khóa.</summary>
 public sealed class UserAdminService(AppDbContext db)
@@ -36,7 +38,8 @@ public sealed class UserAdminService(AppDbContext db)
             .Select(u => new UserSummary(u.Id.ToString(), u.Name, u.Email, u.Role, u.IsLocked, u.CreatedAt))
             .ToListAsync(ct);
 
-        return new Paged<UserSummary>(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
+        var totalPage = (int)Math.Ceiling(total / (double)pageSize);
+        return new Paged<UserSummary>(items, page, pageSize, total, totalPage, page > 1, page < totalPage);
     }
 
     /// <summary>Khóa/mở khóa. Không cho Admin tự khóa mình hay khóa Admin khác.</summary>

@@ -63,6 +63,7 @@
     "user": "user",
     "token": "token",
     "role": "role",
+    "language": "language",
     "address": "address",
     "phone": "phone number",
     "product": "product",

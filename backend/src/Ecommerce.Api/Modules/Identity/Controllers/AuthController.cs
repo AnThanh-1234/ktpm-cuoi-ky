@@ -62,6 +62,11 @@ public sealed class AuthController(AuthService auth, TokenService tokens, ILangu
     }
 }
 
+public sealed class LanguageRequest
+{
+    [Required] public string? Language { get; set; }
+}
+
 [Route("user/profile")]
 [Authorize]
 public sealed class ProfileController(AuthService auth, ICurrentUser me) : ApiControllerBase
@@ -69,6 +74,10 @@ public sealed class ProfileController(AuthService auth, ICurrentUser me) : ApiCo
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)
         => Success(await auth.GetProfileAsync(me.Id, ct));
+
+    [HttpPut("~/user/language")]
+    public async Task<IActionResult> SetLanguage(LanguageRequest req, CancellationToken ct)
+        => Updated(await auth.SetLanguageAsync(me.Id, req.Language, ct));
 }
 
 [Route("admin/users")]

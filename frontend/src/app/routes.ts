@@ -47,6 +47,13 @@ export const routes: { [key: string]: IRouter } = {
     name: Lang.home.name,
     path: '/',
   }),
+  // Admin: chỉ vai trò Admin (FE chỉ ẩn/hiện và chặn render; BE mới là nơi kiểm quyền thật)
+  adminUsers: createRoute({
+    name: Lang.admin_users.name,
+    path: '/admin/users',
+    isPrivate: true,
+    roles: ['Admin'],
+  }),
   notFound: createRoute({
     name: 'NotFound',
     path: '/404',

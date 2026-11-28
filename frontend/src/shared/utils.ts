@@ -332,3 +332,19 @@ export function isEven(n: number) {
 export function isOdd(n: number) {
   return n % 2 !== 0
 }
+
+/**
+ * Format an ISO date-time for the given locale (e.g. 28/11/2026, 21:05).
+ */
+export const formatDateTime = (
+  iso: string | null | undefined,
+  locale = 'vi',
+) => {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  }).format(d)
+}

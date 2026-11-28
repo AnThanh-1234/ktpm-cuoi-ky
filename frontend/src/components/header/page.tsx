@@ -41,6 +41,15 @@ export default function Header() {
 
           {!header.mounted ? null : header.isLogged ? (
             <>
+              {header.isAdmin && (
+                <Button
+                  type="ghost"
+                  size="small"
+                  onClick={() => pushScreen(routes.adminUsers.path)}
+                >
+                  {trans(Lang.header.admin_users)}
+                </Button>
+              )}
               <Typography variant="t2" sx={styles.userName}>
                 {header.userInfo?.name}
               </Typography>

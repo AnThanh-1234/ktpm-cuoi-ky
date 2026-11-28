@@ -36,10 +36,14 @@ Migration mới: `dotnet ef migrations add <Tên> --project src/Ecommerce.Api --
 | `GET /auth/refresh-token` | cookie refresh | xoay vòng refresh token; token cũ dùng lại bị từ chối |
 | `POST /auth/logout` | công khai | thu hồi refresh token, xóa cookie |
 | `GET /user/profile` | đã đăng nhập | |
-| `GET /admin/users?page&pageSize&keyword&role` | Admin | danh sách người dùng |
+| `PUT /user/language` | đã đăng nhập | body `{ "language": "vi" }` hoặc `"en"`; lưu vào hồ sơ, FE dùng để chuyển locale (proxy luôn theo ngôn ngữ trong hồ sơ) |
+| `GET /admin/users?page&pageSize&keyword&role` | Admin | danh sách phân trang, trả `{ data, page, take, totalItem, totalPage, hasPreviousPage, hasNextPage }` (khớp `IPaginate` của FE) |
 | `POST /admin/users/{id}/lock` · `/unlock` | Admin | khóa là hiệu lực ngay (kể cả phiên đang mở); không tự khóa mình/Admin khác |
 
 Token nằm trong cookie httpOnly `APP_TOKEN` (15 phút) và `APP_TOKEN_REFRESH` (7 ngày); header `Authorization: Bearer` cũng dùng được (Postman).
+Giao diện Admin (FE): `/admin/users` gồm tìm theo tên/email, lọc vai trò, phân trang, khóa/mở khóa có hộp thoại xác nhận.
+Route là private; vai trò kiểm bằng `useRequireRole` (chỉ chặn render, BE mới là nơi kiểm quyền thật) và header chỉ hiện liên kết cho Admin.
+
 Module khác lấy người dùng hiện tại qua `ICurrentUser` (`Modules/Identity/Contracts`) để lọc theo `CustomerId`/`SellerId`.
 
 OpenAPI: `http://localhost:5119/openapi/v1.json` (môi trường Development).
