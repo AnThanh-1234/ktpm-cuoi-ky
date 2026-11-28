@@ -2,7 +2,15 @@ using Ecommerce.Api.Common.Errors;
 using Ecommerce.Api.Common.Events;
 using Ecommerce.Api.Common.Languages;
 using Ecommerce.Api.Common.Persistence;
+using Ecommerce.Api.Modules.Cart;
+using Ecommerce.Api.Modules.Catalog;
 using Ecommerce.Api.Modules.Identity;
+using Ecommerce.Api.Modules.Inventory;
+using Ecommerce.Api.Modules.Notification;
+using Ecommerce.Api.Modules.Ordering;
+using Ecommerce.Api.Modules.Payment;
+using Ecommerce.Api.Modules.Promotion;
+using Ecommerce.Api.Modules.Shipping;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -38,6 +46,14 @@ builder.Services.AddDbContext<AppDbContext>((sp, opt) => opt
 
 // --- Đăng ký module: mỗi chủ module thêm 1 dòng AddXxxModule() ở đây ---
 builder.Services.AddIdentityModule(builder.Configuration);   // A
+builder.Services.AddCatalogModule(builder.Configuration);    // B
+builder.Services.AddInventoryModule(builder.Configuration);  // B
+builder.Services.AddCartModule(builder.Configuration);       // C
+builder.Services.AddPromotionModule(builder.Configuration);  // C
+builder.Services.AddOrderingModule(builder.Configuration);   // D
+builder.Services.AddPaymentModule(builder.Configuration);    // D
+builder.Services.AddShippingModule(builder.Configuration);   // E
+builder.Services.AddNotificationModule(builder.Configuration); // E
 
 var app = builder.Build();
 

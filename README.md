@@ -107,6 +107,22 @@ Mọi response (thành công và lỗi) có dạng `{ statusCode, message, data 
   test `LanguageCatalogTests` đảm bảo vi/en ở BE khớp nhau và mọi `MessageCodes` đều có bản dịch.
 - Ngôn ngữ: FE gửi `Accept-Language` (vi mặc định, en); BE dịch theo header đó.
 
+## Khung cho module B–E
+
+Mỗi module có sẵn `Contracts/` (interface, DTO, event theo kế hoạch mục 6) và `XxxModule.cs` với `AddXxxModule()`
+đã gọi ở `Program.cs`. Chủ module chỉ cần điền phần `// TODO(x)` và thêm entity/migration/controller.
+
+| Người | Module | Contracts đã có |
+| :-- | :-- | :-- |
+| B | `Catalog`, `Inventory` | `ICatalogService`, `ICategoryNode`, `IInventoryService`, `ProductDeletedEvent` |
+| C | `Cart`, `Promotion` | `ICartService`, `IPriceComponent`/`PriceDecorator`, `IPromotionService` |
+| D | `Ordering`, `Payment` | `OrderStatus`, `OrderPlaced/Confirmed/CancelledEvent`, `IPaymentProvider`, `IPaymentService` |
+| E | `Shipping`, `Notification`, `Integration/` | `IShippingProvider`, `IShippingFeeStrategy`, `INotificationChannel`, `IIntegrationKit` |
+
+Quy ước: controller kế thừa `ApiControllerBase`, lỗi ném `ApiException`, danh sách dùng `PageOptions` + `ToPageAsync`,
+FE dùng `usePaginatedList` + `DataTable`/`GridView`; mã lỗi mới của module bắt đầu từ `MSE10xxx` (thêm ở cả BE và FE).
+Contracts là chỗ cả nhóm phụ thuộc: sửa của người khác phải báo chủ module trong PR.
+
 ## Quy tắc ranh giới
 
 - Backend: module chỉ được dùng `Contracts/` của module khác (test trong `backend/tests/Ecommerce.Tests/Architecture`).
