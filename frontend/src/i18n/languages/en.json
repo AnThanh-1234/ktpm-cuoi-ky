@@ -161,6 +161,8 @@
     "confirm_lock": "Lock *{0}*? They will be signed out immediately and cannot log in until unlocked.",
     "confirm_unlock": "Unlock *{0}*? They will be able to log in again.",
     "cannot_lock": "This account cannot be locked",
-    "total": "{0} users"
+    "total": "{0} users",
+    "view_table": "Table",
+    "view_grid": "Grid"
   }
 }

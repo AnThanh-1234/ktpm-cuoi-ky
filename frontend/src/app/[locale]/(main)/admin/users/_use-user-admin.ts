@@ -5,7 +5,7 @@
 'use client'
 
 import axios from 'axios'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocale } from 'next-intl'
 import { Lang } from '@/i18n/lang'
 import apiClient from '@/shared/api-client'
@@ -19,15 +19,26 @@ import {
   showSnackBar,
 } from '@/shared/shared.slice'
 import { IBaseResponse } from '@/shared/interfaces/api.interface'
-import { IOptionValue } from '@/shared/interfaces/share.interface'
-import { IPaginate } from '@/components/pagination'
+import {
+  IOptionValue,
+  ISearchParamConfig,
+} from '@/shared/interfaces/share.interface'
+import { useDebouncedValue } from '@/shared/hooks/use-debounced-value'
+import { usePaginatedList } from '@/shared/hooks/use-paginated-list'
 import { useRequireRole } from '@/shared/hooks/use-require-role'
 import { trans } from '@/shared/utils'
 import { useAppDispatch, useAppSelector } from '@/stores/hooks'
-import { IAdminUser, IUserAdminState } from '.'
+import { IAdminUser, IUserAdminForm, UserAdminView } from '.'
 
 const PAGE_SIZE = 10
-const SEARCH_DEBOUNCE_MS = 400
+
+const INITIAL_FORM: IUserAdminForm = { page: 1, keyword: '', role: '' }
+
+const URL_PARAMS: ISearchParamConfig<IUserAdminForm>[] = [
+  { key: 'page', type: 'number' },
+  { key: 'keyword', type: 'string' },
+  { key: 'role', type: 'string' },
+]
 
 /** Options of the role filter; labels are Lang keys (the Select translates them). */
 export const ROLE_OPTIONS: IOptionValue[] = [
@@ -42,62 +53,40 @@ export function useUserAdmin() {
   const locale = useLocale()
   const guard = useRequireRole([Role.ADMIN])
   const me = useAppSelector((s) => s.shared.userInfo)
+  const [view, setView] = useState<UserAdminView>('table')
 
-  const [state, setState] = useState<IUserAdminState>({
-    keyword: '',
-    role: ROLE_OPTIONS[0],
-    page: 1,
-    data: null,
+  // Common paginated-list form: filters + page + URL sync + API call.
+  const list = usePaginatedList<IAdminUser, IUserAdminForm>({
+    url: PathApi.adminUsers,
+    take: PAGE_SIZE,
+    initialForm: INITIAL_FORM,
+    urlParams: URL_PARAMS,
+    enabled: guard.allowed,
   })
-  // The keyword actually sent to the API (debounced), so we don't call per keystroke.
-  const [query, setQuery] = useState('')
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const setKeyword = (keyword: string) => {
-    setState((prev) => ({ ...prev, keyword }))
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = setTimeout(() => {
-      setQuery(keyword.trim())
-      setState((prev) => ({ ...prev, page: 1 }))
-    }, SEARCH_DEBOUNCE_MS)
-  }
-
-  const setRole = (role: IOptionValue) =>
-    setState((prev) => ({ ...prev, role, page: 1 }))
-
-  const setPage = (page: number) => setState((prev) => ({ ...prev, page }))
-
-  const load = useCallback(async () => {
-    if (!guard.allowed) return
-    try {
-      const res = await apiClient.get<
-        IPaginate<IAdminUser>,
-        IBaseResponse<IPaginate<IAdminUser>>
-      >(PathApi.adminUsers, {
-        params: {
-          page: state.page,
-          pageSize: PAGE_SIZE,
-          keyword: query || undefined,
-          role: state.role.value || undefined,
-        },
-      })
-      // A superseded (cancelled) request resolves with no data: keep what we have.
-      if (res?.data) setState((prev) => ({ ...prev, data: res.data }))
-    } catch {
-      // Errors are shown by api-client (403 -> 403 page, 5xx -> error dialog...).
-    }
-  }, [guard.allowed, state.page, state.role.value, query])
+  // Search box: typed text is debounced before it becomes a filter.
+  const [keywordInput, setKeywordInput] = useState(list.form.keyword)
+  const debouncedKeyword = useDebouncedValue(keywordInput.trim(), 400)
+  const { setFilters } = list
 
   useEffect(() => {
-    load()
-  }, [load])
+    if (debouncedKeyword !== list.form.keyword) {
+      setFilters({ keyword: debouncedKeyword })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedKeyword])
 
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current)
-    },
-    [],
-  )
+  // URL changed from outside (back/forward): show it in the box.
+  useEffect(() => {
+    if (list.form.keyword !== keywordInput.trim()) {
+      setKeywordInput(list.form.keyword)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list.form.keyword])
+
+  const role =
+    ROLE_OPTIONS.find((o) => o.value === list.form.role) ?? ROLE_OPTIONS[0]
+  const setRole = (o: IOptionValue) => setFilters({ role: String(o.value) })
 
   /** Admin accounts (and yourself) cannot be locked; the BE rejects it too. */
   const canToggle = (u: IAdminUser) => u.role !== Role.ADMIN && u.id !== me?.id
@@ -114,7 +103,7 @@ export function useUserAdmin() {
         { skipHandleForbidden: true },
       )
       if (typeof res?.message === 'string') dispatch(showSnackBar(res.message))
-      await load()
+      list.reload()
     } catch (e) {
       if (axios.isAxiosError(e)) {
         dispatch(
@@ -150,12 +139,16 @@ export function useUserAdmin() {
   }
 
   return {
-    ...state,
+    data: list.data,
     locale,
     guard,
-    setKeyword,
+    view,
+    setView,
+    keyword: keywordInput,
+    setKeyword: setKeywordInput,
+    role,
     setRole,
-    setPage,
+    setPage: list.setPage,
     canToggle,
     confirmToggle,
   }

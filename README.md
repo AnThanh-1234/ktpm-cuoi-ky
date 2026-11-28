@@ -37,7 +37,7 @@ Migration mới: `dotnet ef migrations add <Tên> --project src/Ecommerce.Api --
 | `POST /auth/logout` | công khai | thu hồi refresh token, xóa cookie |
 | `GET /user/profile` | đã đăng nhập | |
 | `PUT /user/language` | đã đăng nhập | body `{ "language": "vi" }` hoặc `"en"`; lưu vào hồ sơ, FE dùng để chuyển locale (proxy luôn theo ngôn ngữ trong hồ sơ) |
-| `GET /admin/users?page&pageSize&keyword&role` | Admin | danh sách phân trang, trả `{ data, page, take, totalItem, totalPage, hasPreviousPage, hasNextPage }` (khớp `IPaginate` của FE) |
+| `GET /admin/users?page&take&keyword&role` | Admin | danh sách phân trang, trả `{ data, page, take, totalItem, totalPage, hasPreviousPage, hasNextPage }` (khớp `IPaginate` của FE) |
 | `POST /admin/users/{id}/lock` · `/unlock` | Admin | khóa là hiệu lực ngay (kể cả phiên đang mở); không tự khóa mình/Admin khác |
 
 Token nằm trong cookie httpOnly `APP_TOKEN` (15 phút) và `APP_TOKEN_REFRESH` (7 ngày); header `Authorization: Bearer` cũng dùng được (Postman).
@@ -56,7 +56,32 @@ copy .env.development.example .env.development   # NEXT_PUBLIC_DOMAIN_API=http:/
 npm install
 npm run dev        # http://localhost:4000 (tự sinh src/i18n/lang.ts từ en.json)
 npm run lint
+npm run e2e        # kiểm tra trên trình duyệt thật (cần BE + FE đang chạy), xem frontend/e2e/README.md
 ```
+
+## Cơ sở dữ liệu
+
+- Tên bảng, cột, khóa, chỉ mục tự đổi sang `snake_case` ở `AppDbContext` (`users.refresh_token_hash`, `ix_users_email`...).
+  Module chỉ cần đặt tên C# bình thường; test `DatabaseNamingTests` bắt mọi tên sai quy ước của mọi module.
+- Bảng lịch sử migration: `__ef_migrations_history`.
+- Nếu bạn đã áp migration `InitIdentity` bản cũ (cột PascalCase), hãy xóa DB rồi áp lại:
+  `dotnet ef database drop --force --project src/Ecommerce.Api` → `dotnet ef database update --project src/Ecommerce.Api`.
+
+## Phân trang dùng chung (FE ⇄ BE)
+
+Một hợp đồng duy nhất, theo `PageOptionsDto`/`PageDto` của SSR:
+request `?page=1&take=20` (page ≥ 1, take 1–50, mặc định 20; sai → 422 theo trường) và response
+`{ page, take, totalItem, totalPage, pageRows, hasPreviousPage, hasNextPage, data }`.
+
+- **BE** (`Common/Paging`): `PageOptions` (DTO query, kế thừa nếu có bộ lọc), `PageDto<T>`, và
+  `query.ToPageAsync(options, ct)` cho mọi truy vấn EF (truyền truy vấn đã lọc + đã `OrderBy`).
+  Mẫu: `UserListQuery : PageOptions` và `UserAdminService.ListAsync`.
+- **FE:**
+  - `usePaginatedList` (`shared/hooks`): form dùng chung gồm bộ lọc + trang + đồng bộ URL (`?page=2&keyword=an`) + gọi API.
+    Màn hình chỉ khai báo bộ lọc rồi gọi `setFilters` (về trang 1) / `setPage`.
+  - `DataTable` và `GridView` (`components`): hiển thị cùng một `IPaginate<T>`, kèm dòng tổng và `Pagination` sẵn.
+    `DataTable` cho dạng bảng, `GridView` cho dạng lưới thẻ (cột theo breakpoint, `renderItem`).
+  - Mẫu dùng cả hai: `app/[locale]/(main)/admin/users` (nút chuyển Bảng ⇄ Lưới).
 
 ## Hợp đồng lỗi dùng chung (FE ⇄ BE)
 

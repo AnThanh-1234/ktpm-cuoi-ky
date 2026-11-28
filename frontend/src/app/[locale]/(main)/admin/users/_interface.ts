@@ -2,8 +2,7 @@
  *  Copyright (c) 2025 SSR
  *  All rights reserved.
  */
-import { IPaginate } from '@/components/pagination'
-import { IOptionValue } from '@/shared/interfaces/share.interface'
+import { IPageForm } from '@/shared/hooks/use-paginated-list'
 
 /** Row returned by BE `GET /admin/users` (UserSummary). */
 export interface IAdminUser {
@@ -15,9 +14,10 @@ export interface IAdminUser {
   createdAt: string
 }
 
-export interface IUserAdminState {
+/** List filters (mirrored in the URL: ?page=2&keyword=an&role=Seller). */
+export interface IUserAdminForm extends IPageForm {
   keyword: string
-  role: IOptionValue
-  page: number
-  data: IPaginate<IAdminUser> | null
+  role: string
 }
+
+export type UserAdminView = 'table' | 'grid'

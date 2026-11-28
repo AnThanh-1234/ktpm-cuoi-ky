@@ -85,10 +85,8 @@ public sealed class ProfileController(AuthService auth, ICurrentUser me) : ApiCo
 public sealed class AdminUsersController(UserAdminService users, ICurrentUser me) : ApiControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> List(
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
-        [FromQuery] string? keyword = null, [FromQuery] string? role = null, CancellationToken ct = default)
-        => Success(await users.ListAsync(page, pageSize, keyword, role, ct));
+    public async Task<IActionResult> List([FromQuery] UserListQuery query, CancellationToken ct)
+        => Success(await users.ListAsync(query, ct));
 
     [HttpPost("{id:guid}/lock")]
     public async Task<IActionResult> Lock(Guid id, CancellationToken ct)

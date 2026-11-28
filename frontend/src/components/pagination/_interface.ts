@@ -5,6 +5,8 @@
 export interface IPaginate<T = any> {
   page: number
   take: number
+  /** Number of rows on the current page */
+  pageRows?: number
   totalItem: number
   totalPage: number
   hasPreviousPage: boolean

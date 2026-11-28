@@ -161,6 +161,8 @@
     "confirm_lock": "Khóa *{0}*? Họ sẽ bị đăng xuất ngay và không đăng nhập được cho đến khi mở khóa.",
     "confirm_unlock": "Mở khóa *{0}*? Họ sẽ đăng nhập lại được.",
     "cannot_lock": "Không thể khóa tài khoản này",
-    "total": "{0} người dùng"
+    "total": "{0} người dùng",
+    "view_table": "Bảng",
+    "view_grid": "Lưới"
   }
 }

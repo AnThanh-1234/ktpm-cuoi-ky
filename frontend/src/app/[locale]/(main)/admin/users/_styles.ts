@@ -23,4 +23,21 @@ export const styles = {
   total: { alignSelf: 'center', color: 'text.secondary' },
   chip: { fontWeight: 600 },
   actionButton: { minWidth: pxToRem(96) },
+  viewToggle: { marginLeft: 'auto' },
+  card: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: pxToRem(8),
+    padding: pxToRem(16),
+    height: '100%',
+  },
+  cardHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: pxToRem(8),
+  },
+  cardName: { overflowWrap: 'anywhere' },
+  cardEmail: { color: 'text.secondary', overflowWrap: 'anywhere' },
+  cardActions: { marginTop: 'auto', paddingTop: pxToRem(8) },
 } as const satisfies Record<string, SxProps<Theme>>
