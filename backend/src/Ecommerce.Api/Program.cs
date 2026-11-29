@@ -2,6 +2,7 @@ using Ecommerce.Api.Common.Errors;
 using Ecommerce.Api.Common.Events;
 using Ecommerce.Api.Common.Languages;
 using Ecommerce.Api.Common.Persistence;
+using Ecommerce.Api.Integration;
 using Ecommerce.Api.Modules.Cart;
 using Ecommerce.Api.Modules.Catalog;
 using Ecommerce.Api.Modules.Identity;
@@ -54,6 +55,7 @@ builder.Services.AddOrderingModule(builder.Configuration);   // D
 builder.Services.AddPaymentModule(builder.Configuration);    // D
 builder.Services.AddShippingModule(builder.Configuration);   // E
 builder.Services.AddNotificationModule(builder.Configuration); // E
+builder.Services.AddIntegrationKit(builder.Configuration);   // E (AppMode=Mock)
 
 var app = builder.Build();
 
