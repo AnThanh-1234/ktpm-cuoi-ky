@@ -8,6 +8,7 @@
     "start": "PORT=4000 next start",
     "build": "npm run gen-lang && next build",
     "gen-lang": "npx ts-node generator_lang.ts",
+    "gen-api": "npm exec --yes --package=openapi-typescript@7.6.1 -- openapi-typescript http://localhost:5119/openapi/v1.json -o src/shared/types/openapi.d.ts",
     "gen-lang:watch": "nodemon --config nodemon.generator.json",
     "lint": "eslint",
     "e2e": "node e2e/run.mjs",
