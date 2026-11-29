@@ -11,5 +11,4 @@ public abstract class NotificationMessage
 public interface INotificationChannel
 {
     Task SendAsync(Guid userId, NotificationMessage m, CancellationToken ct);
-    // Task SendAsync(NotificationMessage m, CancellationToken ct);
 }
