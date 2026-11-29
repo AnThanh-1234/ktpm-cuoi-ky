@@ -4,7 +4,7 @@ namespace Ecommerce.Api.Modules.Notification.Channels;
 
 public sealed class MockNotificationChannel(ILogger<MockNotificationChannel> logger) : INotificationChannel
 {
-    public Task SendAsync(NotificationMessage m, CancellationToken ct)
+    public Task SendAsync(Guid userId, NotificationMessage m, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         logger.LogInformation("Mock notification: {Message}", m.Render());
