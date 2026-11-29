@@ -14,7 +14,6 @@ public abstract class PriceDecorator(IPriceComponent inner) : IPriceComponent
     public abstract decimal GetPrice();
 }
 
-/// <summary>Giảm tiền hàng và phí vận chuyển được tính riêng và giới hạn bởi khoản tương ứng.</summary>
 public sealed record PromotionResult(decimal ItemsDiscount, decimal ShippingDiscount, string? VoucherCode);
 
 public interface IPromotionService
