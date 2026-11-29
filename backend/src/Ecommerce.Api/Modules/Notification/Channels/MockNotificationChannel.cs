@@ -7,7 +7,7 @@ public sealed class MockNotificationChannel(ILogger<MockNotificationChannel> log
     public Task SendAsync(Guid userId, NotificationMessage m, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        logger.LogInformation("Mock notification: {Message}", m.Render());
+        logger.LogInformation("Mock notification to {UserId}: {Message}", userId, m.Render());
         return Task.CompletedTask;
     }
 }
