@@ -8,7 +8,7 @@ Nhánh `cart-promotion` bắt đầu từ `67be7fc`. Đã khảo sát cấu trú
 | 2 | Chưa bắt đầu | Cần qua cổng ngày 1, có Catalog chạy thật, chốt cách kiểm tra khả dụng và phối hợp migration. |
 | 3 | Chưa bắt đầu | Cần qua cổng ngày 2 và chốt dữ liệu voucher, quy tắc FreeShip và cách nhận phí ship. |
 | 4 | Chưa bắt đầu | Cần hợp đồng HTTP, trạng thái khả dụng của API và thông tin ảnh sản phẩm. |
-| 5 | Chưa bắt đầu | Cần Cart, Promotion, OpenAPI chạy thật và hợp đồng điều hướng checkout. |
+| 5 | Chưa bắt đầu | Cần Cart, Promotion, OpenAPI chạy thật và hợp đồng điều hướng checkout. Sinh và xem xét đưa bản type dùng chung vào repo khi API và schema phản hồi đã ổn định. |
 | 6 | Chưa bắt đầu | Cần mã nghiệp vụ, giao diện và môi trường chạy kiểm thử. |
 | 7 | Chưa bắt đầu | `API.md`, `REVIEW.md` và báo cáo kiến trúc sẽ dựa trên API đã triển khai hoặc hợp đồng đã chốt. |
 
@@ -16,8 +16,8 @@ Nhánh `cart-promotion` bắt đầu từ `67be7fc`. Đã khảo sát cấu trú
 
 - `backend/src/Ecommerce.Api/Modules/Cart/Contracts/CartContracts.cs` bổ sung hợp đồng `ICartItemService`, DTO thêm/cập nhật và `TotalQuantity`. `ICartService` tiếp tục là hợp đồng đọc và xóa giỏ cho checkout.
 - `backend/src/Ecommerce.Api/Modules/Promotion/Contracts/PromotionContracts.cs` giải thích hai khoản giảm độc lập trong `PromotionResult`.
-- `frontend/package.json` thêm `npm run gen-api`. Khi backend Development chạy trên cổng 5119, lệnh đọc `/openapi/v1.json`, sinh `frontend/src/shared/types/openapi.d.ts` và định dạng file bằng Prettier có sẵn.
-- `PROGRESS.md` ghi các phần đã thực hiện và điều kiện còn thiếu.
+- `frontend/package.json` thêm `npm run gen-api`. Lệnh dùng `openapi-typescript` 7.6.1 từ devDependencies, đọc `OPENAPI_URL` hoặc mặc định `http://localhost:5119/openapi/v1.json`, rồi sinh và định dạng `frontend/src/shared/types/openapi.d.ts` bằng Prettier. Trong phạm vi PR #3, file đầu ra được sinh cục bộ để kiểm chứng. Việc đưa type dùng chung vào repo chuyển sang Ngày 5.
+- `docs/cart-promotion-progress.md` ghi các phần đã thực hiện và điều kiện còn thiếu. Nhật ký này được chuyển từ root theo review PR #3.
 
 ## Kiểm chứng hợp đồng ngày 1
 
