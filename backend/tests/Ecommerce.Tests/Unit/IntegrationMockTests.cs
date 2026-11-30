@@ -1,8 +1,12 @@
+using System.Globalization;
+using System.Text.Json;
+using Ecommerce.Api.Common.Errors;
 using Ecommerce.Api.Integration;
 using Ecommerce.Api.Common.Events;
 using Ecommerce.Api.Common.Persistence;
 using Ecommerce.Api.Modules.Notification.Contracts;
 using Ecommerce.Api.Modules.Notification.Entities;
+using Ecommerce.Api.Modules.Notification.Messages;
 using Ecommerce.Api.Modules.Ordering.Contracts;
 using Ecommerce.Api.Modules.Shipping.Contracts;
 using Ecommerce.Api.Modules.Shipping.Providers;
@@ -58,9 +62,40 @@ public class IntegrationMockTests
         var notification = await scope.ServiceProvider.GetRequiredService<AppDbContext>()
             .Set<InAppNotification>()
             .SingleAsync(n => n.UserId == userId);
-        Assert.Contains(orderId.ToString(), notification.Content);
-        Assert.Contains("42,000", notification.Content);
+        Assert.Equal("order_placed", notification.Type);
+        using var payload = JsonDocument.Parse(notification.Payload);
+        Assert.Equal(orderId.ToString(), payload.RootElement.GetProperty("orderId").GetString());
+        Assert.Equal(42_000m, payload.RootElement.GetProperty("total").GetDecimal());
         Assert.False(notification.IsRead);
+
+        var feedService = scope.ServiceProvider.GetRequiredService<INotificationService>();
+        var feed = await feedService.ListForUserAsync(userId, new());
+        Assert.Equal(1, feed.UnreadCount);
+        Assert.Equal(notification.Id, Assert.Single(feed.Items.Data).Id);
+
+        await feedService.MarkReadAsync(userId, notification.Id);
+        var updatedFeed = await feedService.ListForUserAsync(userId, new());
+        Assert.Equal(0, updatedFeed.UnreadCount);
+        Assert.True(Assert.Single(updatedFeed.Items.Data).IsRead);
+
+        await Assert.ThrowsAsync<ApiException>(
+            () => feedService.MarkReadAsync(Guid.NewGuid(), notification.Id));
+    }
+
+    [Fact]
+    public void Order_placed_message_rendering_is_culture_independent()
+    {
+        var originalCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("vi-VN");
+            var message = new OrderPlacedNotificationMessage(Guid.Empty, 42_000m);
+            Assert.Contains("42,000", message.Render());
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+        }
     }
 
     [Fact]

@@ -11,9 +11,10 @@ public sealed class InAppNotificationChannel(
     public async Task SendAsync(Guid userId, NotificationMessage m, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var content = m.Render();
-        db.Set<InAppNotification>().Add(InAppNotification.Create(userId, content));
+        var payload = m.SerializePayload();
+        db.Set<InAppNotification>().Add(InAppNotification.Create(userId, m.Type, payload));
+        // Phải resolve channel trong scope riêng vì SaveChanges lưu mọi entity đang được theo dõi.
         await db.SaveChangesAsync(ct);
-        logger.LogInformation("Stored in-app notification for {UserId}: {Content}", userId, content);
+        logger.LogInformation("Stored in-app notification {Type} for {UserId}", m.Type, userId);
     }
 }

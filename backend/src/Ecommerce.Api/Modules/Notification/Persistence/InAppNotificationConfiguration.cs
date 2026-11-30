@@ -10,7 +10,8 @@ public sealed class InAppNotificationConfiguration : IEntityTypeConfiguration<In
     {
         b.ToTable("notifications");
         b.HasKey(x => x.Id);
-        b.Property(x => x.Content).HasMaxLength(1000).IsRequired();
+        b.Property(x => x.Type).HasMaxLength(100).IsRequired();
+        b.Property(x => x.Payload).HasColumnType("jsonb").IsRequired();
         b.Property(x => x.CreatedAt).IsRequired();
         b.HasIndex(x => new { x.UserId, x.CreatedAt });
     }
