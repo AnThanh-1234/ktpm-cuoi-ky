@@ -382,6 +382,6 @@ public sealed class OrderingPaymentTests
     {
         public Task<PromotionResult> ApplyAsync(
             string? voucherCode, decimal subtotal, decimal shippingFee, CancellationToken ct = default)
-            => Task.FromResult(new PromotionResult(itemDiscount, shippingDiscount, voucherCode));
+            => Task.FromResult(new PromotionResult(subtotal, shippingFee, itemDiscount, shippingDiscount, voucherCode));
     }
 }

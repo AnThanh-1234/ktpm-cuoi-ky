@@ -8,14 +8,19 @@
 | --- | --- | --- |
 | 1 | Chốt contracts Cart/Promotion, validation DTO và generator OpenAPI. | Layout Admin trong hàng tiến độ chung chưa hoàn thành. |
 | 2 | Có entity, DI, migration `AddCart` và API tải, thêm dồn, sửa, xóa giỏ của Customer. Tính subtotal, tổng số lượng, kiểm tra tồn và xử lý ghi chồng. | Áp và kiểm tra migration trên PostgreSQL thử nghiệm. |
-| 3 | Có `PromotionService`, Strategy giảm cố định/phần trăm, chuỗi `VoucherDecorator` và `FreeShipDecorator`. Có kiểm tra mã và giới hạn giảm theo tiền hàng/phí ship. | Cần cấu hình voucher dùng cho demo và phí ship thật từ E. |
-| 4 | Có `/cart` với trạng thái tải, trống, lỗi, tăng/giảm số lượng, xóa và thông báo “Lỗi: hết hàng”. | Chưa có VoucherInput xem trước. Nút thêm trên màn hình Catalog và ảnh trong giỏ cần phối hợp B. |
-| 5 | CartPage gọi Cart API thật qua shared `apiClient` và SWR. Type được sinh từ schema OpenAPI đã chạy. | Checkout COD trọn luồng vẫn chờ `IShippingService` và kiểm tra trên PostgreSQL. |
+| 3 | Có `PromotionService`, Strategy giảm cố định/phần trăm, chuỗi `VoucherDecorator` và `FreeShipDecorator`. Admin có CRUD voucher/FreeShip trong DB. | Áp `AddPromotionVouchers` lên PostgreSQL thử nghiệm và tạo mã dùng cho demo. |
+| 4 | Có `/cart` với trạng thái tải, trống, lỗi, tăng/giảm số lượng, xóa và thông báo “Lỗi: hết hàng”. | Admin UI và VoucherInput có thể nối các API mới. Nút thêm trên màn hình Catalog và ảnh trong giỏ cần phối hợp B. |
+| 5 | CartPage gọi Cart API thật qua shared `apiClient` và SWR. Customer có `POST /promotions/apply` để xem trước mã giảm giá hoặc FreeShip. | D nối thao tác áp mã trên UI. Checkout COD trọn luồng vẫn chờ `IShippingService` và kiểm tra trên PostgreSQL. |
 | 6 | Có test DTO, HTTP Cart, cạnh tranh trên SQLite, Promotion và module boundary. | Chưa có kết quả browser E2E trên PostgreSQL. |
 | 7 | Có API.md, REVIEW.md, sơ đồ 4+1 và kịch bản demo phạm vi C. | Demo chung vẫn chờ các điểm tích hợp. |
 
 ### Bằng chứng kiểm tra
 
+- Review PR #8: `dotnet build` và toàn bộ suite **159/159** đạt. Kiểm tra thêm kết quả giảm đúng bằng khoản gốc, khoản âm/vượt giới hạn, voucher tắt và seed lặp lại trong Development. Production không seed kể cả khi bật cờ. `PromotionResult` dùng constructor bắt buộc; hai fixture Ordering được cập nhật theo contract, phần triển khai Ordering giữ nguyên.
+- Sinh type từ OpenAPI Development, `npm run build` và `npm run lint` đạt. Lint có 0 lỗi và 196 cảnh báo. Next.js production smoke test trả `307` từ `/cart` về `/login?redirect=%2Fcart` khi chưa đăng nhập. Loading, empty và error đã được rà mã và kiểm tra qua build; chưa kiểm chứng các trạng thái này trong trình duyệt với phiên đăng nhập và PostgreSQL.
+- Mã demo `DEMO10` và `DEMOSHIP` dùng cùng bảng `promotion_vouchers` khi bật `Seed__PromotionVouchers=true` trong Development. Xem điều kiện và thời hạn tại [API Cart/Promotion](cart-promotion/API.md#mã-demo-development).
+- [PR #8](https://github.com/AnThanh-1234/ktpm-cuoi-ky/pull/8) đang mở trên `8a0d47a`. CRUD, preview, migration voucher và thay đổi review mới vẫn là diff cục bộ. Đối chiếu danh sách file từ [PR #7](https://github.com/AnThanh-1234/ktpm-cuoi-ky/pull/7) xác nhận hai PR cùng sửa snapshot, route, header, `en.json`/`vi.json` và `tien-do-full.md`. Chưa thực hiện tích hợp hai nhánh.
+- Lượt bổ sung Admin CRUD và Customer áp mã: **148/148 test backend đạt**. Test HTTP bao phủ phân quyền, tạo/đọc/sửa/xóa, mã trùng, FreeShip, giảm tiền hàng và hiệu lực ngay sau khi sửa/xóa. OpenAPI Development công bố cả sáu thao tác mới. EF xác nhận snapshot khớp và SQL từ `AddCart` chỉ tạo `promotion_vouchers`. PostgreSQL local chưa lắng nghe cổng 5432 nên migration chưa được áp.
 - Lượt triển khai gần nhất: backend build và **147/147 test** đạt, frontend build và lint đạt với **0 lỗi, 196 cảnh báo**. Lượt cập nhật tài liệu này đối chiếu các kết quả đã ghi và mã đang có, chưa chạy lại suite.
 - EF xác nhận snapshot khớp model. SQL nâng cấp từ `AddCatalogInventory` chỉ tạo `carts` và `cart_items`. PostgreSQL local từ chối kết nối trong lượt xác minh trước, nên kết quả SQL và SQLite chưa thay thế được kiểm tra migration trên PostgreSQL thật.
 - Tiến độ chung đánh dấu xanh ba đầu việc riêng của C gồm Cart CRUD, Promotion/Strategy và Decorator. Dòng CartPage/VoucherInput còn gộp phần preview chưa có, nên giữ trạng thái cũ. Các ghi chú lịch sử cạnh dấu tick được giữ theo quy tắc chỉ sửa ký hiệu ngoài phần Tổng quan.
@@ -24,11 +29,11 @@
 
 | Nội dung | Nguồn đối chiếu và câu hỏi còn mở |
 | --- | --- |
-| API giỏ, mã lỗi và cách cấu hình voucher | [API Cart/Promotion](cart-promotion/API.md). Xem các route `/cart`, `MSE10001`, `MSE10002` và `Promotion:Vouchers:<CODE>`. |
+| API giỏ, CRUD voucher và áp mã | [API Cart/Promotion](cart-promotion/API.md). Xem các route `/cart`, `/admin/vouchers`, `/promotions/apply` và mã lỗi `MSE10001`, `MSE10002`. |
 | Kiến trúc, pattern và kịch bản demo | [Review Cart/Promotion](cart-promotion/REVIEW.md). Đối chiếu với test HTTP Cart, SQLite và Promotion khi chuẩn bị trình bày. |
 | PostgreSQL và migration | [README](../README.md) và migration `AddCart`. Cần kiểm tra đường nâng từ `AddCatalogInventory` trên PostgreSQL thử nghiệm trước khi xác nhận chạy đầy đủ. |
 | Catalog và ảnh | `ICatalogService`, `IStockReader`, `ProductDto`, `ProductResponse`. B cần phối hợp điểm nối nút thêm từ trang sản phẩm và nguồn ảnh cho Cart. |
-| Checkout, Shipping và VoucherInput | [Tài liệu Ordering/Payment](part-d-ordering-payment.md), `CheckoutFacade` và `IShippingService`. Cần quote phí trước khi có đơn cho phần xem trước và xác minh checkout COD khi DI Shipping sẵn sàng. |
+| Checkout, Shipping và VoucherInput | [Tài liệu Ordering/Payment](part-d-ordering-payment.md), `CheckoutFacade` và `IShippingService`. Nối UI với `/promotions/apply`. Xác minh checkout COD khi DI Shipping sẵn sàng. |
 
 <details>
 <summary>Lịch sử khảo sát và triển khai</summary>

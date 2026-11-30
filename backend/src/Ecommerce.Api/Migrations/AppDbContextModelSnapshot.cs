@@ -363,6 +363,47 @@ namespace Ecommerce.Api.Migrations
                     b.ToTable("order_line");
                 });
 
+            modelBuilder.Entity("Ecommerce.Api.Modules.Promotion.Entities.Voucher", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<bool>("FreeShipping")
+                        .HasColumnType("boolean")
+                        .HasColumnName("free_shipping");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<decimal>("MinimumSubtotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("minimum_subtotal");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Code")
+                        .HasName("pk_promotion_vouchers");
+
+                    b.ToTable("promotion_vouchers", (string)null);
+                });
+
             modelBuilder.Entity("Ecommerce.Api.Modules.Cart.Entities.CartItem", b =>
                 {
                     b.HasOne("Ecommerce.Api.Modules.Cart.Entities.Cart", null)

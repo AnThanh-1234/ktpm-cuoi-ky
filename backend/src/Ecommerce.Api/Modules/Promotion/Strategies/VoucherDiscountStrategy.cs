@@ -1,6 +1,6 @@
-namespace Ecommerce.Api.Modules.Promotion.Strategies;
+using Ecommerce.Api.Modules.Promotion.Contracts;
 
-public enum VoucherDiscountKind { None, Fixed, Percentage }
+namespace Ecommerce.Api.Modules.Promotion.Strategies;
 
 internal interface IVoucherDiscountStrategy
 {

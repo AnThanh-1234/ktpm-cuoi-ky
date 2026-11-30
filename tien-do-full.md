@@ -12,7 +12,7 @@
 | Ordering + Payment (D) | ~90% ✅ | từ ~70%: PR #5 đã sửa 2 lỗi nghiêm trọng và merge | Còn kiểm tra FE (PaymentResult, CancelDialog, seller xem đơn) |
 | Catalog + Inventory (B) | ~85% 🟡 | từ ~5%: backend + FE xong trên nhánh | Còn `seller/SellerOrdersPage`; chờ mở PR và merge |
 | Shipping + Notification + Integration (E) | ~40% | — | Mock + DI xong; thiếu service, handler, FE |
-| Cart + Promotion (C) | ~15% | Chỉ có Contracts; chưa có nhánh mới |
+| Cart + Promotion (C) | ~75% (ước tính) | PR #8 đã có Cart CRUD và CartPage. Working tree bổ sung Admin CRUD voucher/FreeShip, API xem trước và seed Development. Chờ tích hợp Catalog Variant, Checkout, Shipping và xác minh migration PostgreSQL. |
 | Frontend | ~50% | từ ~15% | Auth, Admin users, Checkout/Orders (D, đã merge), Catalog + Seller (nhánh) |
 | **Cả dự án (luồng demo)** | **~55%** | từ ~35% | Luồng mua hàng chưa chạy được do thiếu Cart/Shipping/Promotion |
 

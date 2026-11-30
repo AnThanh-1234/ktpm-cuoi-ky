@@ -21,12 +21,62 @@ Các route yêu cầu role `Customer`. `CustomerId` lấy từ `ICurrentUser.Id`
 | `409` | Cập nhật xung đột với một lần ghi khác. Đọc lại giỏ trước khi thử lại. |
 | `422` | Lỗi theo từng trường, ví dụ số lượng ngoài khoảng hoặc mã sản phẩm rỗng trong body thêm. |
 
+## Admin quản lý mã giảm giá và FreeShip
+
+Tất cả các route dưới đây yêu cầu role `Admin`. Mã chỉ dùng chữ Latin, số, `-` hoặc `_`, tối đa 50 ký tự và được lưu viết hoa. Mã là khóa của voucher. `PUT` cập nhật quy tắc theo mã đã có.
+
+| Method và route | Request | Response `data` |
+| --- | --- | --- |
+| `GET /admin/vouchers` | Không có | Danh sách voucher, gồm mã đang tắt hoặc hết hạn. |
+| `GET /admin/vouchers/{code}` | Mã trên route | Chi tiết `VoucherDto`. |
+| `POST /admin/vouchers` | `code` và quy tắc giảm giá | Voucher vừa tạo. |
+| `PUT /admin/vouchers/{code}` | Quy tắc giảm giá và `isActive` | Voucher sau cập nhật. |
+| `DELETE /admin/vouchers/{code}` | Mã trên route | Xác nhận xóa. Mã ngừng áp dụng ngay sau khi xóa. |
+
+Ví dụ tạo một mã FreeShip bằng `POST /admin/vouchers`:
+
+```json
+{
+  "code": "SHIPFREE",
+  "kind": "None",
+  "value": 0,
+  "freeShipping": true,
+  "minimumSubtotal": 100000,
+  "expiresAt": null,
+  "isActive": true
+}
+```
+
+Để tạo mã giảm hàng, dùng `kind: "Fixed"` hoặc `"Percentage"` và `value` dương. Phần trăm tối đa là 100. Một mã có thể bật `freeShipping` cùng với một khoản giảm hàng. `422` báo quy tắc hoặc mã sai, `404` báo thiếu mã khi đọc/sửa/xóa và `409` báo mã trùng hoặc bản ghi đã bị xóa khi đang sửa.
+
+## Customer xem trước khi áp mã
+
+`POST /promotions/apply` yêu cầu role `Customer` và body `{ "voucherCode": "SHIPFREE", "address": "123 Đường ABC" }`. Server lấy giỏ theo phiên của khách, tính subtotal và báo phí giao hàng. Client chỉ gửi mã và địa chỉ. `data` trả `subtotal`, `shippingFee` và `promotion` với chi tiết hai khoản giảm và tổng sau giảm.
+
+Endpoint này dùng để cập nhật số tiền dự kiến trên màn checkout. Lượt xem trước không tạo đơn, giữ hàng hay tiêu thụ mã. Khi xác nhận, FE gửi lại `voucherCode` trong `POST /orders/checkout`. D đã có lời gọi `IPromotionService.ApplyAsync` trong `CheckoutFacade` để tính lại với giá và phí ship của đơn. Mã thuần FreeShip, mã giảm hàng và mã kết hợp đều đi qua cùng flow. Contract checkout hiện nhận một `voucherCode`.
+
+Quote dùng `IShippingService` khi đã đăng ký, hoặc `IShippingProvider` đang được đăng ký bởi `MockIntegrationKit` để xem trước trong chế độ Mock. Checkout thực tế của D vẫn cần `IShippingService`.
+
 ## Promotion nội bộ
 
 `IPromotionService.ApplyAsync(code, subtotal, shippingFee, ct)` nhận phí ship từ caller. Kết quả gồm `ItemsDiscount`, `ShippingDiscount`, `VoucherCode`, `OriginalPrice`, `TotalDiscount` và `FinalPrice`.
 
-Mã rỗng hoặc chỉ có khoảng trắng nghĩa là không dùng voucher. Mã được trim và tra không phân biệt hoa thường. Mã không có trong cấu hình, hết hạn hoặc không đạt điều kiện trả lỗi `422` ở trường `voucherCode` (`MSE10002`). Tiền hàng và phí ship đầu vào phải không âm.
+Mã rỗng hoặc chỉ có khoảng trắng nghĩa là không dùng voucher. Mã được trim và tra trong database theo dạng viết hoa. Mã không tồn tại, bị tắt, hết hạn hoặc không đạt điều kiện trả lỗi `422` ở trường `voucherCode` (`MSE10002`). Tiền hàng và phí ship đầu vào phải không âm.
 
-Cấu hình một voucher bằng `Promotion:Vouchers:<CODE>` hoặc các biến môi trường tương ứng `Promotion__Vouchers__<CODE>__<Field>`. Một mã có thể áp giảm tiền hàng, FreeShip hoặc cả hai. Các trường hỗ trợ gồm `Kind` (`None`, `Fixed`, `Percentage`), `Value`, `MinimumSubtotal`, `ExpiresAt` và `FreeShipping`. Gói triển khai không kèm mã mặc định. Phạm vi hiện tại xử lý một mã mỗi lần và chưa có quản trị voucher hay quota sử dụng.
+Mã được lưu trong bảng `promotion_vouchers` sau migration `AddPromotionVouchers`. Admin tạo và sửa mã qua Admin API. Development có thể seed mã mẫu bằng cờ bên dưới. Bản hiện tại xử lý một mã mỗi lần. Chưa có ngày bắt đầu hiệu lực, tổng lượt sử dụng, giới hạn mỗi khách hoặc bước ghi nhận tiêu thụ voucher trong transaction checkout.
 
-Chưa có endpoint preview Promotion/Shipping. Checkout đã gọi hợp đồng Promotion hiện tại, nhưng thực thi đầy đủ vẫn cần `IShippingService` của Shipping.
+### Mã demo Development
+
+Từ `backend`, sau khi có database và migration voucher, bật `Seed__PromotionVouchers` cho một lượt chạy:
+
+```powershell
+$env:Seed__PromotionVouchers = 'true'
+dotnet run --project src/Ecommerce.Api --launch-profile http
+```
+
+| Mã | Điều kiện |
+| --- | --- |
+| `DEMO10` | Giảm 10% tiền hàng, subtotal từ 100.000. |
+| `DEMOSHIP` | Miễn phí phần phí ship đã quote, subtotal từ 100.000. |
+
+Mỗi mã hết hạn sau 30 ngày tính từ lần tạo. Seed chỉ chạy trong Development khi bật cờ, dùng cùng bảng với CRUD và giữ nguyên mã đã tồn tại. Tắt cờ sau lần khởi tạo nếu muốn giữ các thao tác xóa mã qua lần khởi động tiếp theo. Production bỏ qua cờ seed.

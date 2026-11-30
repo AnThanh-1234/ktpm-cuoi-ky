@@ -37,6 +37,200 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/admin/vouchers': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'text/plain': components['schemas']['VoucherListResponse']
+            'application/json': components['schemas']['VoucherListResponse']
+            'text/json': components['schemas']['VoucherListResponse']
+          }
+        }
+      }
+    }
+    put?: never
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['CreateVoucherRequest']
+          'text/json': components['schemas']['CreateVoucherRequest']
+          'application/*+json': components['schemas']['CreateVoucherRequest']
+        }
+      }
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'text/plain': components['schemas']['VoucherResponse']
+            'application/json': components['schemas']['VoucherResponse']
+            'text/json': components['schemas']['VoucherResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/admin/vouchers/{code}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          code: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'text/plain': components['schemas']['VoucherResponse']
+            'application/json': components['schemas']['VoucherResponse']
+            'text/json': components['schemas']['VoucherResponse']
+          }
+        }
+      }
+    }
+    put: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          code: string
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['VoucherRequest']
+          'text/json': components['schemas']['VoucherRequest']
+          'application/*+json': components['schemas']['VoucherRequest']
+        }
+      }
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'text/plain': components['schemas']['VoucherResponse']
+            'application/json': components['schemas']['VoucherResponse']
+            'text/json': components['schemas']['VoucherResponse']
+          }
+        }
+      }
+    }
+    post?: never
+    delete: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          code: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+      }
+    }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/promotions/apply': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['ApplyPromotionRequest']
+          'text/json': components['schemas']['ApplyPromotionRequest']
+          'application/*+json': components['schemas']['ApplyPromotionRequest']
+        }
+      }
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'text/plain': components['schemas']['PromotionPreviewResponse']
+            'application/json': components['schemas']['PromotionPreviewResponse']
+            'text/json': components['schemas']['PromotionPreviewResponse']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/payments/{method}/callback': {
     parameters: {
       query?: never
@@ -1420,6 +1614,10 @@ export interface components {
       /** Format: int32 */
       quantity?: number | string
     }
+    ApplyPromotionRequest: {
+      voucherCode: null | string
+      address: null | string
+    }
     CartDto: {
       /** Format: uuid */
       customerId: string
@@ -1455,6 +1653,18 @@ export interface components {
       paymentMethod: string
       voucherCode?: null | string
     }
+    CreateVoucherRequest: {
+      code: null | string
+      kind?: components['schemas']['VoucherDiscountKind']
+      /** Format: double */
+      value?: number | string
+      /** Format: double */
+      minimumSubtotal?: number | string
+      /** Format: date-time */
+      expiresAt?: null | string
+      freeShipping?: boolean
+      isActive?: boolean
+    }
     LanguageRequest: {
       language: null | string
     }
@@ -1482,6 +1692,32 @@ export interface components {
       /** Format: int32 */
       stock?: number | string
     }
+    PromotionPreview: {
+      /** Format: double */
+      subtotal: number | string
+      /** Format: double */
+      shippingFee: number | string
+      promotion: components['schemas']['PromotionResult']
+    }
+    PromotionPreviewResponse: {
+      /** Format: int32 */
+      statusCode: number | string
+      message: string
+      data: components['schemas']['PromotionPreview']
+    }
+    PromotionResult: {
+      /** Format: double */
+      itemsDiscount: number | string
+      /** Format: double */
+      shippingDiscount: number | string
+      voucherCode: null | string
+      /** Format: double */
+      originalPrice?: number | string
+      /** Format: double */
+      totalDiscount?: number | string
+      /** Format: double */
+      finalPrice?: number | string
+    }
     RegisterRequest: {
       name: null | string
       email: null | string
@@ -1505,6 +1741,43 @@ export interface components {
     }
     UpdateOrderStatusRequest: {
       status: components['schemas']['OrderStatus']
+    }
+    /** @enum {string} */
+    VoucherDiscountKind: 'None' | 'Fixed' | 'Percentage'
+    VoucherDto: {
+      code: string
+      kind: components['schemas']['VoucherDiscountKind']
+      /** Format: double */
+      value: number | string
+      /** Format: double */
+      minimumSubtotal: number | string
+      /** Format: date-time */
+      expiresAt: null | string
+      freeShipping: boolean
+      isActive: boolean
+    }
+    VoucherListResponse: {
+      /** Format: int32 */
+      statusCode: number | string
+      message: string
+      data: components['schemas']['VoucherDto'][]
+    }
+    VoucherRequest: {
+      kind?: components['schemas']['VoucherDiscountKind']
+      /** Format: double */
+      value?: number | string
+      /** Format: double */
+      minimumSubtotal?: number | string
+      /** Format: date-time */
+      expiresAt?: null | string
+      freeShipping?: boolean
+      isActive?: boolean
+    }
+    VoucherResponse: {
+      /** Format: int32 */
+      statusCode: number | string
+      message: string
+      data: components['schemas']['VoucherDto']
     }
   }
   responses: never
