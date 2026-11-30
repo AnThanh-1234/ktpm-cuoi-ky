@@ -10,6 +10,12 @@ public sealed record PaymentResult(bool Success, string? PayUrl, string? Referen
 
 public sealed record CallbackResult(bool IsValid, Guid OrderId, bool Paid, string? Reference);
 
+public static class PaymentMethods
+{
+    public const string CashOnDelivery = "cod";
+    public const string Momo = "momo";
+}
+
 /// <summary>Strategy + Adapter: COD, Momo.</summary>
 public interface IPaymentProvider
 {

@@ -68,6 +68,10 @@ export const PathApi = {
   adminUsers: '/admin/users',
   adminUserLock: (id: string) => `/admin/users/${id}/lock`,
   adminUserUnlock: (id: string) => `/admin/users/${id}/unlock`,
+  orderCheckout: '/orders/checkout',
+  orders: '/orders',
+  order: (id: string) => `/orders/${id}`,
+  orderCancel: (id: string) => `/orders/${id}/cancel`,
 } as const
 
 export default Constants

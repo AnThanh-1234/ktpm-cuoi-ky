@@ -47,6 +47,18 @@ export const routes: { [key: string]: IRouter } = {
     name: Lang.home.name,
     path: '/',
   }),
+  checkout: createRoute({
+    name: Lang.checkout.name,
+    path: '/checkout',
+    isPrivate: true,
+    roles: ['Customer'],
+  }),
+  orders: createRoute({
+    name: Lang.orders.name,
+    path: '/orders',
+    isPrivate: true,
+    roles: ['Customer'],
+  }),
   // Admin: chỉ vai trò Admin (FE chỉ ẩn/hiện và chặn render; BE mới là nơi kiểm quyền thật)
   adminUsers: createRoute({
     name: Lang.admin_users.name,

@@ -24,7 +24,8 @@
   "header": {
     "brand": "Ecommerce",
     "logout": "Đăng xuất",
-    "admin_users": "Người dùng"
+    "admin_users": "Người dùng",
+    "orders": "Đơn hàng"
   },
   "footer": {
     "copyright": "© {0} Ecommerce. Bảo lưu mọi quyền."
@@ -50,6 +51,39 @@
     "confirm_password": "Xác nhận mật khẩu",
     "have_account": "Đã có tài khoản?",
     "login_here": "Đăng nhập tại đây"
+  },
+  "checkout": {
+    "name": "Đặt hàng",
+    "subtitle": "Nhập địa chỉ giao hàng và chọn phương thức thanh toán.",
+    "address": "Địa chỉ giao hàng",
+    "payment_method": "Phương thức thanh toán",
+    "cod": "Thanh toán khi nhận hàng (COD)",
+    "momo": "Momo (mô phỏng)",
+    "voucher": "Mã giảm giá",
+    "submit": "Tạo đơn hàng",
+    "result": "Đơn hàng đã được tạo",
+    "mock_payment": "Đây là liên kết thanh toán mô phỏng, không thu tiền thật."
+  },
+  "orders": {
+    "name": "Đơn hàng",
+    "subtitle": "Theo dõi đơn hàng và trạng thái xử lý.",
+    "empty": "Bạn chưa có đơn hàng nào.",
+    "detail": "Chi tiết đơn",
+    "address": "Địa chỉ giao hàng",
+    "status": "Trạng thái",
+    "payment_method": "Thanh toán",
+    "subtotal": "Tiền hàng",
+    "shipping_fee": "Phí giao hàng",
+    "discount": "Giảm giá",
+    "total": "Tổng cộng",
+    "created_at": "Ngày tạo",
+    "cancel": "Hủy đơn hàng",
+    "cancel_confirm": "Bạn có chắc muốn hủy đơn hàng đang chờ xử lý?",
+    "back_to_list": "Về danh sách đơn hàng",
+    "view_detail": "Xem chi tiết",
+    "seller_title": "Đơn hàng của cửa hàng",
+    "admin_title": "Quản lý đơn hàng",
+    "update_status": "Cập nhật trạng thái"
   },
   "message": {
     "MSE00001": "Vui lòng nhập {0}.",

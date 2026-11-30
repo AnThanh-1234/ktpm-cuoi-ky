@@ -116,7 +116,7 @@ Mỗi module có sẵn `Contracts/` (interface, DTO, event theo kế hoạch m�
 | :-- | :-- | :-- |
 | B | `Catalog`, `Inventory` | `ICatalogService`, `ICategoryNode`, `IInventoryService`, `ProductDeletedEvent` |
 | C | `Cart`, `Promotion` | `ICartService`, `IPriceComponent`/`PriceDecorator`, `IPromotionService` |
-| D | `Ordering`, `Payment` | `OrderStatus`, `OrderPlaced/Confirmed/CancelledEvent`, `IPaymentProvider`, `IPaymentService` |
+| D | `Ordering`, `Payment` | Đã có checkout facade, state machine, COD/Momo mock providers, callbacks, phân quyền API và migration. Xem [hướng dẫn phần D](docs/part-d-ordering-payment.md). |
 | E | `Shipping`, `Notification`, `Integration/` | `IShippingProvider`, `IShippingFeeStrategy`, `INotificationChannel`, `IIntegrationKit` |
 
 Quy ước: controller kế thừa `ApiControllerBase`, lỗi ném `ApiException`, danh sách dùng `PageOptions` + `ToPageAsync`,

@@ -1,8 +1,10 @@
 using Ecommerce.Api.Common.Persistence;
+using Ecommerce.Api.Modules.Inventory.Contracts;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Ecommerce.Tests;
 
@@ -21,7 +23,17 @@ public static class TestHost
             s.AddDbContext<AppDbContext>((sp, o) => o
                 .UseInMemoryDatabase(name)
                 .AddInterceptors(sp.GetRequiredService<DomainEventInterceptor>()));
+            s.TryAddSingleton<IInventoryService, TestInventoryService>();
 
             configure?.Invoke(s);
         }));
+}
+
+internal sealed class TestInventoryService : IInventoryService
+{
+    public Task<bool> TryReserveAsync(IReadOnlyList<StockLine> lines, CancellationToken ct = default)
+        => Task.FromResult(true);
+
+    public Task ReleaseAsync(IReadOnlyList<StockLine> lines, CancellationToken ct = default)
+        => Task.CompletedTask;
 }

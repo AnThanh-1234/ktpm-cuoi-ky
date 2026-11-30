@@ -1,0 +1,63 @@
+@baseUrl = http://localhost:5119
+@orderId = REPLACE_WITH_ORDER_GUID
+
+### Đặt đơn COD (cần đăng nhập bằng Customer)
+POST {{baseUrl}}/orders/checkout
+Content-Type: application/json
+
+{
+  "address": "12 Nguyen Trai, Quan 1, TP Ho Chi Minh",
+  "paymentMethod": "cod",
+  "voucherCode": null
+}
+
+### Đặt đơn Momo giả lập (cần đăng nhập bằng Customer)
+POST {{baseUrl}}/orders/checkout
+Content-Type: application/json
+
+{
+  "address": "12 Nguyen Trai, Quan 1, TP Ho Chi Minh",
+  "paymentMethod": "momo",
+  "voucherCode": null
+}
+
+### Xem đơn của tôi
+GET {{baseUrl}}/orders?page=1&take=20
+
+### Xem chi tiết đơn của tôi
+GET {{baseUrl}}/orders/{{orderId}}
+
+### Hủy đơn Pending và hoàn kho
+POST {{baseUrl}}/orders/{{orderId}}/cancel
+
+### Momo callback giả lập (chỉ dành cho chế độ demo)
+POST {{baseUrl}}/payments/momo/callback
+Content-Type: application/json
+
+{
+  "orderId": "{{orderId}}",
+  "paid": "true",
+  "reference": "MOMO-demo-reference"
+}
+
+### Seller xem các đơn có sản phẩm của shop
+GET {{baseUrl}}/seller/orders?page=1&take=20
+
+### Seller xác nhận đơn
+POST {{baseUrl}}/seller/orders/{{orderId}}/status
+Content-Type: application/json
+
+{
+  "status": "Confirmed"
+}
+
+### Admin xem mọi đơn
+GET {{baseUrl}}/admin/orders?page=1&take=20
+
+### Admin chuyển đơn sang đang giao (chỉ khi trạng thái hiện tại là Confirmed)
+POST {{baseUrl}}/admin/orders/{{orderId}}/status
+Content-Type: application/json
+
+{
+  "status": "Shipping"
+}

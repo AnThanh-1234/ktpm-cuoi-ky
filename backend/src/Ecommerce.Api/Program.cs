@@ -13,6 +13,7 @@ using Ecommerce.Api.Modules.Payment;
 using Ecommerce.Api.Modules.Promotion;
 using Ecommerce.Api.Modules.Shipping;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +24,7 @@ builder.Services
         o.Filters.Add<ValidationFilter>();                              // DataAnnotations -> 422 theo trường
         o.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true; // chỉ [Required] tường minh mới bắt buộc
     })
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(null, false)))
     .ConfigureApiBehaviorOptions(o => o.SuppressModelStateInvalidFilter = true);   // ValidationFilter thay thế
 
 builder.Services.AddOpenApi();

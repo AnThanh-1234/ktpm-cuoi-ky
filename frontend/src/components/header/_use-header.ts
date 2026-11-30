@@ -91,6 +91,7 @@ export function useHeader() {
     mounted,
     isLogged: isLogged && !!userInfo,
     isAdmin: isLogged && userInfo?.role === Role.ADMIN,
+    isCustomer: isLogged && userInfo?.role === Role.CUSTOMER,
     changeLocale,
     submitLogout,
   }

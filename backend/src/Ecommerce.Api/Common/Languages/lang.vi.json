@@ -73,6 +73,7 @@
     "quantity": "số lượng",
     "cart": "giỏ hàng",
     "voucher": "voucher",
+    "paymentMethod": "phương thức thanh toán",
     "order": "đơn hàng",
     "status": "trạng thái",
     "Pending": "chờ xử lý",
