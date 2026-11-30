@@ -290,6 +290,22 @@ public class IdentityTests
     }
 
     [Fact]
+    public async Task Refresh_with_invalid_cookie_returns_401_and_clears_auth_cookies()
+    {
+        var plain = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var req = new HttpRequestMessage(HttpMethod.Get, "/auth/refresh-token");
+        req.Headers.Add("Cookie", "APP_TOKEN=stale-jwt; APP_TOKEN_REFRESH=corrupted-refresh-token");
+
+        var res = await plain.SendAsync(req);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
+        Assert.Equal(MessageCodes.Unauthenticated, Code(await Json(res), "token"));
+        var setCookies = res.Headers.GetValues("Set-Cookie").ToList();
+        Assert.Contains(setCookies, c => c.StartsWith("APP_TOKEN=") && c.Contains("expires=Thu, 01 Jan 1970", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(setCookies, c => c.StartsWith("APP_TOKEN_REFRESH=") && c.Contains("expires=Thu, 01 Jan 1970", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public async Task Logout_revokes_the_refresh_token_and_clears_cookies()
     {
         var email = NewEmail();

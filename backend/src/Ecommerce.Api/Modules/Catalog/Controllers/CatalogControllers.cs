@@ -34,13 +34,11 @@ public sealed class CategoriesController(CatalogService catalog) : ApiController
 /// <summary>Seller chỉ thao tác trên sản phẩm của chính mình (SellerId lấy từ phiên đăng nhập).</summary>
 [Route("seller/products")]
 [Authorize(Roles = Roles.Seller)]
-public sealed class SellerProductsController(CatalogService catalog, ICurrentUser me, IWebHostEnvironment env) : ApiControllerBase
+public sealed class SellerProductsController(
+    CatalogService catalog,
+    ICurrentUser me,
+    IProductImageStorage imageStorage) : ApiControllerBase
 {
-    private const long MaxImageBytes = 5 * 1024 * 1024;
-    private const int MaxImagesPerRequest = 10;
-    private static readonly HashSet<string> AllowedExtensions =
-        new(StringComparer.OrdinalIgnoreCase) { ".jpg", ".jpeg", ".png", ".webp", ".gif" };
-
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] ProductListQuery query, CancellationToken ct)
         => Success(await catalog.ListAsync(query, ProductScope.Seller, me.Id, ct));
@@ -69,32 +67,25 @@ public sealed class SellerProductsController(CatalogService catalog, ICurrentUse
     [RequestSizeLimit(55_000_000)]
     public async Task<IActionResult> UploadImages([FromForm] List<IFormFile> files, CancellationToken ct)
     {
-        if (files is null || files.Count == 0 || files.Count > MaxImagesPerRequest)
-            throw ApiException.BadRequest(MessageCodes.BadBody);
-
-        var root = env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot");
-        var folder = Path.Combine(root, "uploads", "products");
-        Directory.CreateDirectory(folder);
-
-        var urls = new List<string>(files.Count);
-        foreach (var file in files)
-        {
-            var ext = Path.GetExtension(file.FileName);
-            if (file.Length <= 0 || file.Length > MaxImageBytes
-                || !AllowedExtensions.Contains(ext)
-                || !file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
-            {
-                throw ApiException.BadRequest(MessageCodes.BadBody);
-            }
-
-            var fileName = $"{Guid.NewGuid():N}{ext.ToLowerInvariant()}";
-            var fullPath = Path.Combine(folder, fileName);
-            await using var stream = System.IO.File.Create(fullPath);
-            await file.CopyToAsync(stream, ct);
-            urls.Add($"/uploads/products/{fileName}");
-        }
-
+        var urls = await imageStorage.SaveAsync(files, ct);
         return Success(new { urls });
+    }
+}
+
+/// <summary>Phục vụ file ảnh đã upload (hỗ trợ cả Uploads:Root tùy biến và tạo thư mục lười khi container read-only).</summary>
+[Route("uploads/products")]
+[AllowAnonymous]
+[ApiExplorerSettings(IgnoreApi = true)]
+public sealed class ProductUploadsController(IProductImageStorage imageStorage) : ControllerBase
+{
+    [HttpGet("{fileName}")]
+    public IActionResult GetImage(string fileName)
+    {
+        if (!imageStorage.TryOpenRead(fileName, out var stream, out var contentType) || stream is null)
+            return NotFound();
+
+        Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        return File(stream, contentType);
     }
 }
 

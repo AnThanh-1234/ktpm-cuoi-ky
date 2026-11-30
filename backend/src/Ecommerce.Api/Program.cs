@@ -66,8 +66,6 @@ app.UseApiStatusCodeResponses();                         // 401/403/404 trống 
 if (app.Environment.IsDevelopment()) app.MapOpenApi();   // /openapi/v1.json
 
 app.UseCors();
-var uploadsDir = Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "uploads");
-Directory.CreateDirectory(uploadsDir);
 app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();

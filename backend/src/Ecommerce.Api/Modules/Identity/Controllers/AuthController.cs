@@ -54,11 +54,16 @@ public sealed class AuthController(AuthService auth, TokenService tokens, ILangu
             AuthCookies.Append(Response, result, tokens);
             return Success(result);
         }
-        catch (ApiException)
+        catch (ApiException ex)
         {
-            // Xóa cookie phiên đã hỏng/hết hạn để proxy phía FE không chặn /login rồi chuyển vòng về /.
+            // Xóa cookie phiên đã hỏng/hết hạn và trả trực tiếp Responsive lỗi
+            // (không re-throw vì ExceptionHandlerMiddleware sẽ gọi Response.Clear() làm mất header Set-Cookie).
             AuthCookies.Clear(Response);
-            throw;
+            return StatusCode(ex.StatusCode, new Responsive
+            {
+                StatusCode = ex.StatusCode,
+                Message = ApiExceptionHandler.Render(ex.Messages, lang),
+            });
         }
     }
 

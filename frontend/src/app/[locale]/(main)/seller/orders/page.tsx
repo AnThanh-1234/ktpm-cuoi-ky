@@ -227,8 +227,17 @@ export default function SellerOrders() {
                   </thead>
                   <tbody>
                     {so.selected.items.map((item) => (
-                      <tr key={item.productId}>
-                        <td>{item.productName}</td>
+                      <tr key={`${item.productId}-${item.variantId ?? 'base'}`}>
+                        <td>
+                          <Typography variant="c2">
+                            {item.productName}
+                          </Typography>
+                          {item.variantLabel && (
+                            <Typography variant="c4" sx={styles.muted}>
+                              {item.variantLabel}
+                            </Typography>
+                          )}
+                        </td>
                         <td>{formatMoney(item.unitPrice)}</td>
                         <td>{item.quantity}</td>
                         <td>{formatMoney(item.lineTotal)}</td>

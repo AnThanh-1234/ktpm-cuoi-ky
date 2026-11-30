@@ -69,6 +69,8 @@
     "product": "product",
     "description": "description",
     "variants": "product variants",
+    "variant": "product variant",
+    "imageUrls": "image URLs",
     "category": "category",
     "price": "price",
     "stock": "stock",

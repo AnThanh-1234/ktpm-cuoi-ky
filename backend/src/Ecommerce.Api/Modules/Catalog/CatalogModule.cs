@@ -8,6 +8,9 @@ public static class CatalogModule
 {
     public static IServiceCollection AddCatalogModule(this IServiceCollection services, IConfiguration config)
     {
+        services.AddSingleton<IProductVariantValidator, ProductVariantValidator>();
+        services.AddSingleton<IProductImageValidator, ProductImageValidator>();
+        services.AddSingleton<IProductImageStorage, LocalProductImageStorage>();
         services.AddScoped<CatalogService>();
         services.AddScoped<ICatalogService>(sp => sp.GetRequiredService<CatalogService>());
         return services;

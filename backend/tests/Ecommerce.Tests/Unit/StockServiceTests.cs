@@ -131,6 +131,41 @@ public sealed class StockServiceTests : IDisposable
         await Assert.ThrowsAnyAsync<Exception>(() =>
             db.Database.ExecuteSqlRawAsync($"UPDATE stock_items SET quantity = -1 WHERE product_id = '{id.ToString().ToUpperInvariant()}'"));
     }
+
+    [Fact]
+    public async Task Variant_stock_is_isolated_and_concurrent_buyers_cannot_oversell_a_variant()
+    {
+        var productId = Guid.NewGuid();
+        var v1 = Guid.NewGuid();
+        var v2 = Guid.NewGuid();
+        await using (var db = NewDb())
+        {
+            db.Set<StockItem>().AddRange(
+                StockItem.Create(productId, 5, v1),
+                StockItem.Create(productId, 10, v2));
+            await db.SaveChangesAsync();
+        }
+
+        const int buyers = 20;
+        var results = await Task.WhenAll(Enumerable.Range(0, buyers)
+            .Select(_ => Task.Run(() => Reserve(new StockLine(productId, 1, v1)))));
+
+        Assert.Equal(5, results.Count(x => x));
+        Assert.Equal(buyers - 5, results.Count(x => !x));
+
+        await using (var db = NewDb())
+        {
+            var reader = new StockService(db);
+            var stocks = await reader.GetVariantStockAsync([v1, v2]);
+            Assert.Equal(0, stocks[v1]);
+            Assert.Equal(10, stocks[v2]); // biến thể còn lại không bị ảnh hưởng
+
+            await reader.ReleaseAsync([new StockLine(productId, 2, v1)]);
+            var afterRelease = await reader.GetVariantStockAsync([v1, v2]);
+            Assert.Equal(2, afterRelease[v1]);
+            Assert.Equal(10, afterRelease[v2]);
+        }
+    }
 }
 
 public sealed class DevDataSeederTests : IDisposable

@@ -28,8 +28,9 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
 
         foreach (var line in merged)
         {
+            var variantKey = StockItem.NormalizeVariantKey(line.VariantId);
             var affected = await db.Set<StockItem>()
-                .Where(s => s.ProductId == line.ProductId && s.Quantity >= line.Quantity)
+                .Where(s => s.ProductId == line.ProductId && s.VariantId == variantKey && s.Quantity >= line.Quantity)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.Quantity, x => x.Quantity - line.Quantity), ct);
             if (affected == 0)
             {
@@ -51,53 +52,81 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
         if (!db.Database.IsRelational())
         {
             foreach (var line in merged)
-                if (await db.Set<StockItem>().FindAsync([line.ProductId], ct) is { } item)
+            {
+                var variantKey = StockItem.NormalizeVariantKey(line.VariantId);
+                if (await db.Set<StockItem>().FindAsync([line.ProductId, variantKey], ct) is { } item)
                     item.Set(item.Quantity + line.Quantity);
+            }
             await db.SaveChangesAsync(ct);
             return;
         }
 
         foreach (var line in merged)
-            await db.Set<StockItem>().Where(s => s.ProductId == line.ProductId)
+        {
+            var variantKey = StockItem.NormalizeVariantKey(line.VariantId);
+            await db.Set<StockItem>()
+                .Where(s => s.ProductId == line.ProductId && s.VariantId == variantKey)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.Quantity, x => x.Quantity + line.Quantity), ct);
+        }
     }
 
     public async Task<IReadOnlyDictionary<Guid, int>> GetStockAsync(IEnumerable<Guid> productIds, CancellationToken ct = default)
     {
         var ids = productIds.Distinct().ToArray();
-        return await db.Set<StockItem>().AsNoTracking().Where(s => ids.Contains(s.ProductId))
+        if (ids.Length == 0) return new Dictionary<Guid, int>();
+
+        return await db.Set<StockItem>().AsNoTracking()
+            .Where(s => ids.Contains(s.ProductId) && s.VariantId == Guid.Empty)
             .ToDictionaryAsync(s => s.ProductId, s => s.Quantity, ct);
     }
 
-    /// <summary>Đặt tồn kho tuyệt đối (seller/admin chỉnh); tạo dòng nếu chưa có.</summary>
-    public async Task SetStockAsync(Guid productId, int quantity, CancellationToken ct = default)
+    public async Task<IReadOnlyDictionary<Guid, int>> GetVariantStockAsync(IEnumerable<Guid> variantIds, CancellationToken ct = default)
+    {
+        var ids = variantIds.Where(id => id != Guid.Empty).Distinct().ToArray();
+        if (ids.Length == 0) return new Dictionary<Guid, int>();
+
+        return await db.Set<StockItem>().AsNoTracking()
+            .Where(s => ids.Contains(s.VariantId) && s.VariantId != Guid.Empty)
+            .ToDictionaryAsync(s => s.VariantId, s => s.Quantity, ct);
+    }
+
+    /// <summary>Đặt tồn kho tuyệt đối (seller/admin chỉnh qua endpoint tồn kho); tạo dòng nếu chưa có.</summary>
+    public async Task SetStockAsync(Guid productId, int quantity, Guid? variantId = null, CancellationToken ct = default)
     {
         if (quantity < 0) throw ApiException.FieldError("quantity", MessageCodes.OutOfRange, "quantity");
 
+        var variantKey = StockItem.NormalizeVariantKey(variantId);
         if (db.Database.IsRelational())
         {
-            var affected = await db.Set<StockItem>().Where(s => s.ProductId == productId)
+            var affected = await db.Set<StockItem>()
+                .Where(s => s.ProductId == productId && s.VariantId == variantKey)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.Quantity, quantity), ct);
             if (affected > 0) return;
         }
-        else if (await db.Set<StockItem>().FindAsync([productId], ct) is { } existing)
+        else if (await db.Set<StockItem>().FindAsync([productId, variantKey], ct) is { } existing)
         {
             existing.Set(quantity);
             await db.SaveChangesAsync(ct);
             return;
         }
 
-        db.Set<StockItem>().Add(StockItem.Create(productId, quantity));
+        db.Set<StockItem>().Add(StockItem.Create(productId, quantity, variantId));
         await db.SaveChangesAsync(ct);
     }
 
     private static StockLine[] Merge(IReadOnlyList<StockLine> lines)
     {
         if (lines.Any(l => l.Quantity <= 0)) throw ApiException.BadRequest(MessageCodes.BadBody);
-        // Gộp cùng sản phẩm và sắp theo id để mọi giao dịch khóa dòng theo cùng một thứ tự (tránh deadlock).
-        return lines.GroupBy(l => l.ProductId)
-            .Select(g => new StockLine(g.Key, g.Sum(l => l.Quantity)))
-            .OrderBy(l => l.ProductId).ToArray();
+        // Gộp cùng (ProductId, VariantId) và sắp theo khóa để mọi giao dịch khóa dòng theo cùng một thứ tự (tránh deadlock).
+        return lines
+            .GroupBy(l => (l.ProductId, VariantKey: StockItem.NormalizeVariantKey(l.VariantId)))
+            .Select(g => new StockLine(
+                g.Key.ProductId,
+                g.Sum(l => l.Quantity),
+                g.Key.VariantKey == Guid.Empty ? null : g.Key.VariantKey))
+            .OrderBy(l => l.ProductId)
+            .ThenBy(l => StockItem.NormalizeVariantKey(l.VariantId))
+            .ToArray();
     }
 
     private async Task<bool> ReserveTrackedAsync(StockLine[] lines, CancellationToken ct)
@@ -105,7 +134,8 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
         var items = new List<(StockItem Item, int Quantity)>();
         foreach (var line in lines)
         {
-            var item = await db.Set<StockItem>().FindAsync([line.ProductId], ct);
+            var variantKey = StockItem.NormalizeVariantKey(line.VariantId);
+            var item = await db.Set<StockItem>().FindAsync([line.ProductId, variantKey], ct);
             if (item is null || item.Quantity < line.Quantity) return false;
             items.Add((item, line.Quantity));
         }

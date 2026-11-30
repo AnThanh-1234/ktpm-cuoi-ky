@@ -5,11 +5,11 @@
 'use client'
 
 import axios from 'axios'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocale } from 'next-intl'
 import { Lang } from '@/i18n/lang'
 import apiClient from '@/shared/api-client'
-import { MAX_FILE_SIZE, PathApi } from '@/shared/constants'
+import { PathApi } from '@/shared/constants'
 import {
   FieldErrorMapper,
   extractErrorMessage,
@@ -35,21 +35,23 @@ import { useRequireRole } from '@/shared/hooks/use-require-role'
 import { trans } from '@/shared/utils'
 import { useAppDispatch } from '@/stores/hooks'
 import {
-  IBulkSkuDraft,
-  IOptionGroupDraft,
   IProductFormState,
   ISellerProductForm,
-  ISkuCellDraft,
-  ISkuRow,
   ProductFormErrors,
   ProductFormField,
   ProductFormTextField,
-} from '.'
+} from './_interface'
+import { useProductImages } from './_use-product-images'
+import { useProductVariants } from './_use-product-variants'
+import {
+  reconstructFromProduct,
+  validateProductForm,
+  variantComboKey,
+} from './_variant-matrix'
+
+export { variantComboKey }
 
 const PAGE_SIZE = 10
-const MAX_IMAGES = 10
-const MAX_OPTION_GROUPS = 2
-const MAX_VALUES_PER_GROUP = 10
 
 const INITIAL_FORM: ISellerProductForm = { page: 1, keyword: '' }
 
@@ -67,96 +69,6 @@ const EMPTY_FORM: IProductFormState = {
   imageUrls: [],
   optionGroups: [],
   skuMap: {},
-}
-
-const EMPTY_BULK: IBulkSkuDraft = { price: '', stock: '', sku: '' }
-
-const EMPTY_CELL: ISkuCellDraft = { price: '', stock: '0', sku: '' }
-
-export function variantComboKey(attributes: Record<string, string>): string {
-  return Object.entries(attributes)
-    .map(([k, v]) => `${k.trim().toLowerCase()}=${v.trim().toLowerCase()}`)
-    .sort()
-    .join('|')
-}
-
-function buildSkuRows(
-  groups: IOptionGroupDraft[],
-  skuMap: Record<string, ISkuCellDraft>,
-): ISkuRow[] {
-  const active = groups
-    .map((g) => ({ name: g.name.trim(), values: g.values }))
-    .filter((g) => g.name.length > 0 && g.values.length > 0)
-  if (active.length === 0) return []
-
-  type Combo = { values: string[]; attributes: Record<string, string> }
-  let combos: Combo[] = [{ values: [], attributes: {} }]
-
-  for (const g of active) {
-    const next: Combo[] = []
-    for (const c of combos) {
-      for (const val of g.values) {
-        next.push({
-          values: [...c.values, val],
-          attributes: { ...c.attributes, [g.name]: val },
-        })
-      }
-    }
-    combos = next
-  }
-
-  return combos.map((c) => {
-    const key = variantComboKey(c.attributes)
-    return {
-      key,
-      label: c.values.join(' - '),
-      values: c.values,
-      attributes: c.attributes,
-      cell: skuMap[key] ?? EMPTY_CELL,
-    }
-  })
-}
-
-function reconstructFromProduct(p: IProduct): {
-  optionGroups: IOptionGroupDraft[]
-  skuMap: Record<string, ISkuCellDraft>
-} {
-  const variants = p.variants ?? []
-  if (variants.length === 0) return { optionGroups: [], skuMap: {} }
-
-  const groupOrder: string[] = []
-  const groupValues = new Map<string, string[]>()
-  const skuMap: Record<string, ISkuCellDraft> = {}
-
-  for (const v of variants) {
-    for (const [k, val] of Object.entries(v.attributes ?? {})) {
-      if (!groupValues.has(k)) {
-        groupOrder.push(k)
-        groupValues.set(k, [])
-      }
-      const list = groupValues.get(k)!
-      if (!list.some((x) => x.toLowerCase() === val.toLowerCase())) {
-        list.push(val)
-      }
-    }
-    const key = variantComboKey(v.attributes ?? {})
-    skuMap[key] = {
-      id: v.id,
-      price: String(v.price),
-      stock: String(v.stock),
-      sku: v.sku ?? '',
-    }
-  }
-
-  const optionGroups: IOptionGroupDraft[] = groupOrder
-    .slice(0, MAX_OPTION_GROUPS)
-    .map((name) => ({
-      name,
-      values: (groupValues.get(name) ?? []).slice(0, MAX_VALUES_PER_GROUP),
-      pendingValue: '',
-    }))
-
-  return { optionGroups, skuMap }
 }
 
 export function useSellerProducts() {
@@ -192,14 +104,10 @@ export function useSellerProducts() {
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<IProduct | null>(null)
   const [form, setForm] = useState<IProductFormState>(EMPTY_FORM)
-  const [bulk, setBulk] = useState<IBulkSkuDraft>(EMPTY_BULK)
   const [errors, setErrors] = useState<ProductFormErrors>({})
-  const [uploading, setUploading] = useState(false)
 
-  const skuRows = useMemo(
-    () => buildSkuRows(form.optionGroups, form.skuMap),
-    [form.optionGroups, form.skuMap],
-  )
+  const images = useProductImages(form.imageUrls, setForm, setErrors)
+  const variants = useProductVariants(form, setForm, setErrors)
 
   const setField = (field: ProductFormTextField, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }))
@@ -209,7 +117,7 @@ export function useSellerProducts() {
   const openCreate = () => {
     setEditing(null)
     setForm(EMPTY_FORM)
-    setBulk(EMPTY_BULK)
+    variants.resetBulk()
     setErrors({})
     setOpen(true)
   }
@@ -233,195 +141,12 @@ export function useSellerProducts() {
       optionGroups,
       skuMap,
     })
-    setBulk(EMPTY_BULK)
+    variants.resetBulk()
     setErrors({})
     setOpen(true)
   }
 
   const close = () => setOpen(false)
-
-  // ---- option groups (max 2) & SKU matrix ----
-  const addOptionGroup = () => {
-    setForm((prev) => {
-      if (prev.optionGroups.length >= MAX_OPTION_GROUPS) return prev
-      return {
-        ...prev,
-        optionGroups: [
-          ...prev.optionGroups,
-          { name: '', values: [], pendingValue: '' },
-        ],
-      }
-    })
-    setErrors((prev) => ({ ...prev, variants: '' }))
-  }
-
-  const removeOptionGroup = (groupIndex: number) => {
-    setForm((prev) => ({
-      ...prev,
-      optionGroups: prev.optionGroups.filter((_, i) => i !== groupIndex),
-    }))
-    setErrors((prev) => ({ ...prev, variants: '' }))
-  }
-
-  const setOptionGroupName = (groupIndex: number, name: string) => {
-    setForm((prev) => ({
-      ...prev,
-      optionGroups: prev.optionGroups.map((g, i) =>
-        i === groupIndex ? { ...g, name } : g,
-      ),
-    }))
-    setErrors((prev) => ({ ...prev, variants: '' }))
-  }
-
-  const setOptionPendingValue = (groupIndex: number, pendingValue: string) => {
-    setForm((prev) => ({
-      ...prev,
-      optionGroups: prev.optionGroups.map((g, i) =>
-        i === groupIndex ? { ...g, pendingValue } : g,
-      ),
-    }))
-  }
-
-  const addOptionValues = (groupIndex: number) => {
-    setForm((prev) => ({
-      ...prev,
-      optionGroups: prev.optionGroups.map((g, i) => {
-        if (i !== groupIndex) return g
-        const incoming = g.pendingValue
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean)
-        if (incoming.length === 0) return g
-        const nextValues = [...g.values]
-        for (const val of incoming) {
-          if (nextValues.length >= MAX_VALUES_PER_GROUP) break
-          if (!nextValues.some((v) => v.toLowerCase() === val.toLowerCase())) {
-            nextValues.push(val)
-          }
-        }
-        return { ...g, values: nextValues, pendingValue: '' }
-      }),
-    }))
-    setErrors((prev) => ({ ...prev, variants: '' }))
-  }
-
-  const removeOptionValue = (groupIndex: number, valueIndex: number) => {
-    setForm((prev) => ({
-      ...prev,
-      optionGroups: prev.optionGroups.map((g, i) =>
-        i === groupIndex
-          ? { ...g, values: g.values.filter((_, vi) => vi !== valueIndex) }
-          : g,
-      ),
-    }))
-    setErrors((prev) => ({ ...prev, variants: '' }))
-  }
-
-  const setSkuCell = (
-    key: string,
-    field: 'price' | 'stock' | 'sku',
-    value: string,
-  ) => {
-    setForm((prev) => ({
-      ...prev,
-      skuMap: {
-        ...prev.skuMap,
-        [key]: { ...(prev.skuMap[key] ?? EMPTY_CELL), [field]: value },
-      },
-    }))
-    setErrors((prev) => ({ ...prev, variants: '' }))
-  }
-
-  const setBulkField = (field: keyof IBulkSkuDraft, value: string) => {
-    setBulk((prev) => ({ ...prev, [field]: value }))
-  }
-
-  const applyBulkToAll = () => {
-    if (skuRows.length === 0) return
-    const priceVal = bulk.price.trim()
-    const stockVal = bulk.stock.trim()
-    const skuPrefix = bulk.sku.trim()
-    if (!priceVal && !stockVal && !skuPrefix) return
-
-    setForm((prev) => {
-      const nextMap = { ...prev.skuMap }
-      skuRows.forEach((row) => {
-        const cur = nextMap[row.key] ?? EMPTY_CELL
-        nextMap[row.key] = {
-          ...cur,
-          ...(priceVal ? { price: priceVal } : {}),
-          ...(stockVal ? { stock: stockVal } : {}),
-          ...(skuPrefix ? { sku: `${skuPrefix}-${row.values.join('-')}` } : {}),
-        }
-      })
-      return { ...prev, skuMap: nextMap }
-    })
-    setErrors((prev) => ({ ...prev, variants: '' }))
-  }
-
-  // ---- images ----
-  const uploadImages = async (fileList: FileList | null) => {
-    if (!fileList || fileList.length === 0) return
-    const files = Array.from(fileList)
-    if (form.imageUrls.length + files.length > MAX_IMAGES) {
-      setErrors((prev) => ({
-        ...prev,
-        imageUrls: trans(Lang.seller_products.max_images_error),
-      }))
-      return
-    }
-    const invalid = files.some(
-      (f) =>
-        !f.type.startsWith('image/') || f.size <= 0 || f.size > MAX_FILE_SIZE,
-    )
-    if (invalid) {
-      setErrors((prev) => ({
-        ...prev,
-        imageUrls: trans(Lang.seller_products.invalid_image_error),
-      }))
-      return
-    }
-
-    const body = new FormData()
-    files.forEach((f) => body.append('files', f))
-
-    setUploading(true)
-    setErrors((prev) => ({ ...prev, imageUrls: '' }))
-    try {
-      const res = await apiClient.post<
-        unknown,
-        IBaseResponse<{ urls: string[] }>
-      >(PathApi.sellerProductImages, body, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
-      const urls = res?.data?.urls ?? []
-      if (urls.length > 0) {
-        setForm((prev) => ({
-          ...prev,
-          imageUrls: [...prev.imageUrls, ...urls].slice(0, MAX_IMAGES),
-        }))
-      }
-    } catch {
-      // apiClient shows the shared error dialog.
-    } finally {
-      setUploading(false)
-    }
-  }
-
-  const removeImage = (url: string) => {
-    setForm((prev) => ({
-      ...prev,
-      imageUrls: prev.imageUrls.filter((u) => u !== url),
-    }))
-    setErrors((prev) => ({ ...prev, imageUrls: '' }))
-  }
-
-  const setPrimaryImage = (url: string) => {
-    setForm((prev) => ({
-      ...prev,
-      imageUrls: [url, ...prev.imageUrls.filter((u) => u !== url)],
-    }))
-  }
 
   const category: IOptionValue | undefined = categories.options.find(
     (o) => o.value === form.categoryId,
@@ -429,59 +154,12 @@ export function useSellerProducts() {
   const setCategory = (o: IOptionValue) =>
     setField('categoryId', String(o.value))
 
-  const required = (label: string) => trans(Lang.message.MSE00001, [label])
-
-  /** Cheap client checks; the BE validates everything again (422 per field). */
-  const validate = () => {
-    const next: ProductFormErrors = {}
-    if (!form.name.trim())
-      next.name = required(trans(Lang.seller_products.f_name))
-    if (!form.description.trim())
-      next.description = required(trans(Lang.seller_products.f_description))
-    if (!(Number(form.price) > 0))
-      next.price = required(trans(Lang.seller_products.f_price))
-    if (!form.categoryId)
-      next.categoryId = required(trans(Lang.seller_products.f_category))
-
-    if (form.optionGroups.length > 0) {
-      const groupNames = new Set<string>()
-      let badGroup = false
-      for (const g of form.optionGroups) {
-        const trimmed = g.name.trim()
-        if (!trimmed || g.values.length === 0) {
-          badGroup = true
-          break
-        }
-        const lower = trimmed.toLowerCase()
-        if (groupNames.has(lower)) {
-          badGroup = true
-          break
-        }
-        groupNames.add(lower)
-      }
-      if (badGroup) {
-        next.variants = trans(Lang.seller_products.option_group_invalid)
-      } else {
-        for (const row of skuRows) {
-          const priceStr = row.cell.price.trim()
-          const priceOk = priceStr === '' || Number(priceStr) > 0
-          const stockNum = Number(row.cell.stock === '' ? '0' : row.cell.stock)
-          if (!priceOk || Number.isNaN(stockNum) || stockNum < 0) {
-            next.variants = trans(Lang.seller_products.variant_invalid)
-            break
-          }
-        }
-      }
-    }
-
-    setErrors(next)
-    return Object.keys(next).length === 0
-  }
-
   const submit = async () => {
-    if (!validate()) return
+    const validationErrors = validateProductForm(form, variants.skuRows)
+    setErrors(validationErrors)
+    if (Object.keys(validationErrors).length > 0) return
 
-    const variants = skuRows.map((row) => {
+    const variantPayloads = variants.skuRows.map((row) => {
       const priceStr = row.cell.price.trim()
       return {
         ...(row.cell.id ? { id: row.cell.id } : {}),
@@ -492,9 +170,9 @@ export function useSellerProducts() {
       }
     })
 
-    const hasVariants = variants.length > 0
+    const hasVariants = variantPayloads.length > 0
     const computedStock = hasVariants
-      ? variants.reduce((sum, v) => sum + v.stock, 0)
+      ? variantPayloads.reduce((sum, v) => sum + v.stock, 0)
       : Number(form.stock || 0)
 
     const body = {
@@ -504,7 +182,7 @@ export function useSellerProducts() {
       categoryId: form.categoryId,
       imageUrl: form.imageUrls[0] ?? null,
       imageUrls: form.imageUrls,
-      variants,
+      variants: variantPayloads,
       stock: computedStock,
     }
 
@@ -520,11 +198,28 @@ export function useSellerProducts() {
             body,
           )
 
-      // Editing without variants: stock has its own endpoint (absolute value).
-      if (editing && !hasVariants && body.stock !== editing.stock) {
-        await apiClient.put(PathApi.productStock(editing.id), {
-          quantity: body.stock,
-        })
+      // Tồn kho thực tế do Inventory quản lý; chỉ gọi PUT /products/{id}/stock
+      // cho sản phẩm/biến thể cũ có số lượng thay đổi tường minh.
+      if (editing) {
+        if (!hasVariants && body.stock !== editing.stock) {
+          await apiClient.put(PathApi.productStock(editing.id), {
+            quantity: body.stock,
+          })
+        } else if (hasVariants) {
+          const prevStockByVariantId = new Map(
+            (editing.variants ?? []).map((v) => [v.id, v.stock]),
+          )
+          const changedExisting = variantPayloads.filter(
+            (v): v is typeof v & { id: string } =>
+              Boolean(v.id) && prevStockByVariantId.get(v.id!) !== v.stock,
+          )
+          for (const v of changedExisting) {
+            await apiClient.put(PathApi.productStock(editing.id), {
+              quantity: v.stock,
+              variantId: v.id,
+            })
+          }
+        }
       }
 
       if (typeof res?.message === 'string') dispatch(showSnackBar(res.message))
@@ -618,29 +313,17 @@ export function useSellerProducts() {
     open,
     editing,
     form,
-    bulk,
-    skuRows,
     errors,
-    uploading,
     category,
     setField,
     setCategory,
-    uploadImages,
-    removeImage,
-    setPrimaryImage,
-    addOptionGroup,
-    removeOptionGroup,
-    setOptionGroupName,
-    setOptionPendingValue,
-    addOptionValues,
-    removeOptionValue,
-    setSkuCell,
-    setBulkField,
-    applyBulkToAll,
     openCreate,
     openEdit,
     close,
     submit,
     confirmRemove,
+    // images & variants sub-hooks
+    ...images,
+    ...variants,
   }
 }

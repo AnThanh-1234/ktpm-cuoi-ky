@@ -11,9 +11,11 @@ namespace Ecommerce.Api.Modules.Inventory.Controllers;
 public sealed class SetStockRequest
 {
     [Range(0, 100_000)] public int Quantity { get; set; }
+    /// <summary>Để trống để chỉnh tồn kho sản phẩm đơn; truyền VariantId để chỉnh tồn kho biến thể cụ thể.</summary>
+    public Guid? VariantId { get; set; }
 }
 
-/// <summary>Seller chỉnh tồn kho sản phẩm của mình; Admin chỉnh được mọi sản phẩm.</summary>
+/// <summary>Seller chỉnh tồn kho sản phẩm/biến thể của mình; Admin chỉnh được mọi sản phẩm.</summary>
 [Route("products/{id:guid}/stock")]
 [Authorize(Roles = $"{Roles.Seller},{Roles.Admin}")]
 public sealed class StockController(StockService stock, ICatalogService catalog, ICurrentUser me) : ApiControllerBase
@@ -26,7 +28,16 @@ public sealed class StockController(StockService stock, ICatalogService catalog,
         if (product is null || (me.Role == Roles.Seller && product.SellerId != me.Id))
             throw ApiException.NotFound("product");
 
-        await stock.SetStockAsync(id, request.Quantity, ct);
+        if (request.VariantId is { } variantId)
+        {
+            if (variantId == Guid.Empty || product.Variants?.Any(v => v.Id == variantId) != true)
+                throw ApiException.NotFound("variant");
+
+            await stock.SetStockAsync(id, request.Quantity, variantId, ct);
+            return Updated(new { productId = id, variantId, quantity = request.Quantity });
+        }
+
+        await stock.SetStockAsync(id, request.Quantity, null, ct);
         return Updated(new { productId = id, quantity = request.Quantity });
     }
 }

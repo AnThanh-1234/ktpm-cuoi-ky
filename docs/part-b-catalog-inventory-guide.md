@@ -22,10 +22,10 @@ Tài liệu này tổng hợp toàn bộ công việc của **Thành viên B** t
 | :- | :--- | :--- | :--- |
 | **1** | **Trang quản lý đơn hàng của Seller (`/seller/orders`)** | Xem danh sách đơn có sản phẩm của shop (phân trang `DataTable` + đồng bộ URL), xem modal chi tiết địa chỉ & mặt hàng của shop (`sellerSubtotal`), chuyển trạng thái đơn hợp lệ theo State machine của D (`Pending + COD → Confirmed → Shipping → Delivered`, `Paid → Confirmed`; đơn `Pending + Momo` hiện *"Chờ thanh toán"*), xử lý riêng lỗi `403` đơn nhiều seller bằng dialog thay vì chuyển `/403`, bảo vệ route bằng `useRequireRole([Role.SELLER])`. | **FE mới:**<br>- [`seller/orders/page.tsx`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/orders/page.tsx)<br>- [`seller/orders/_use-seller-orders.ts`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/orders/_use-seller-orders.ts)<br>- [`seller/orders/_styles.ts`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/orders/_styles.ts)<br>- [`seller/orders/_interface.ts`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/orders/_interface.ts)<br>- [`seller/orders/index.ts`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/orders/index.ts)<br>**FE sửa:**<br>- [`routes.ts`](../frontend/src/app/routes.ts)<br>- [`constants.ts`](../frontend/src/shared/constants.ts)<br>- [`order.interface.ts`](../frontend/src/shared/interfaces/order.interface.ts)<br>- [`header/page.tsx`](../frontend/src/components/header/page.tsx)<br>- [`vi.json`](../frontend/src/i18n/languages/vi.json), [`en.json`](../frontend/src/i18n/languages/en.json) |
 | **2** | **Hover & click vào hàng sản phẩm để xem/sửa** | Bỏ nút `"Sửa"` (trước đó bị cắt thành `S...`) ở bảng `/seller/products`; thêm hiệu ứng hover mượt và click trực tiếp vào hàng để mở hộp thoại xem & sửa; chặn `stopPropagation()` ở nút `"Xóa"` để không mở nhầm form sửa. | **FE sửa:**<br>- [`components/table/_interface.ts`](../frontend/src/components/table/_interface.ts)<br>- [`components/table/_styles.ts`](../frontend/src/components/table/_styles.ts)<br>- [`components/table/page.tsx`](../frontend/src/components/table/page.tsx)<br>- [`seller/products/page.tsx`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/products/page.tsx)<br>- [`e2e/catalog.mjs`](../frontend/e2e/catalog.mjs) |
-| **3** | **Upload nhiều ảnh sản phẩm & Gallery** | Thay ô nhập URL bằng upload nhiều file ảnh thật (`POST /seller/products/images`, `multipart/form-data`, tối đa 10 ảnh/SP, ≤ 5MB/ảnh, JPG/PNG/WEBP/GIF, lưu `wwwroot/uploads/products/` và phục vụ qua `UseStaticFiles()`). Seller xem trước thumbnail, chọn **Ảnh chính**, xóa từng ảnh; Trang chủ hiển thị ảnh chính qua `resolveMediaUrl`; Trang chi tiết có **dải thumbnail gallery** chuyển ảnh. | **BE sửa/mới:**<br>- [`Product.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Entities/Product.cs)<br>- [`CatalogConfiguration.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Persistence/CatalogConfiguration.cs)<br>- [`CatalogContracts.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Contracts/CatalogContracts.cs)<br>- [`CatalogControllers.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Controllers/CatalogControllers.cs)<br>- [`CatalogService.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Services/CatalogService.cs)<br>- [`Program.cs`](../backend/src/Ecommerce.Api/Program.cs)<br>- Migration [`20261130122838_AddProductImages.cs`](../backend/src/Ecommerce.Api/Migrations/20261130122838_AddProductImages.cs)<br>- [`.gitignore`](../.gitignore)<br>**FE sửa:**<br>- [`environment.ts`](../frontend/src/shared/environment.ts), [`constants.ts`](../frontend/src/shared/constants.ts), [`product.interface.ts`](../frontend/src/shared/interfaces/product.interface.ts)<br>- [`seller/products/*`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/products/page.tsx)<br>- [`(home)/page.tsx`](../frontend/src/app/%5Blocale%5D/%28main%29/%28home%29/page.tsx)<br>- [`products/[id]/page.tsx`](../frontend/src/app/%5Blocale%5D/%28main%29/products/%5Bid%5D/page.tsx), [`_styles.ts`](../frontend/src/app/%5Blocale%5D/%28main%29/products/%5Bid%5D/_styles.ts) |
-| **4** | **Bắt buộc nhập mô tả chi tiết sản phẩm** | Không cho phép bỏ trống `Description` khi tạo/sửa sản phẩm: BE trả `422` theo trường `description`, FE gắn `isRequired` và validate client; đồng bộ bản dịch `items.description` cả vi/en. | **BE sửa:**<br>- [`CatalogContracts.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Contracts/CatalogContracts.cs)<br>- [`lang.vi.json`](../backend/src/Ecommerce.Api/Common/Languages/lang.vi.json), [`lang.en.json`](../backend/src/Ecommerce.Api/Common/Languages/lang.en.json)<br>- [`CatalogTests.cs`](../backend/tests/Ecommerce.Tests/Unit/CatalogTests.cs)<br>**FE sửa:**<br>- [`seller/products/page.tsx`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/products/page.tsx), [`_use-seller-products.ts`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/products/_use-seller-products.ts)<br>- [`vi.json`](../frontend/src/i18n/languages/vi.json), [`en.json`](../frontend/src/i18n/languages/en.json)<br>- [`e2e/catalog.mjs`](../frontend/e2e/catalog.mjs) |
-| **5** | **Tùy chọn thuộc tính (2 nhóm → Bảng SKU) & Mua hàng (Variants & Actions)** | **Seller:** thêm tối đa **2 nhóm tùy chọn** (vd `Size`: `M, L` và `Màu`: `Đen, Đỏ`; tối đa 10 giá trị/nhóm) → hệ thống tự nhân tổ hợp sinh bảng **4 SKU** (`M - Đen`, `M - Đỏ`, `L - Đen`, `L - Đỏ`), mỗi dòng nhập **Giá** *(bỏ trống kế thừa giá gốc)*, **Tồn kho**, **Mã SKU**, kèm thanh **"Áp dụng cho tất cả"**. Tự đồng bộ tổng tồn kho sang `Inventory` qua Observer `ProductStockSyncedEvent`.<br>**Customer (`/products/[id]`):** hiển thị từng nhóm tùy chọn riêng; bắt buộc chọn đủ trước khi mua; chọn biến thể cập nhật ngay giá/tồn kho/mã SKU; **khóa và làm mờ** nút *Thêm vào giỏ hàng* & *Mua ngay* khi hết hàng. | **BE mới/sửa:**<br>- [`ProductVariant.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Entities/ProductVariant.cs) *(mới)*<br>- [`Product.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Entities/Product.cs), [`CatalogConfiguration.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Persistence/CatalogConfiguration.cs)<br>- [`CatalogContracts.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Contracts/CatalogContracts.cs), [`CatalogService.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Services/CatalogService.cs)<br>- [`ProductStockHandlers.cs`](../backend/src/Ecommerce.Api/Modules/Inventory/Handlers/ProductStockHandlers.cs)<br>- Migrations [`AddProductVariants`](../backend/src/Ecommerce.Api/Migrations/20261130132156_AddProductVariants.cs) & [`AddProductVariantSku`](../backend/src/Ecommerce.Api/Migrations/20261130134300_AddProductVariantSku.cs)<br>- [`CatalogTests.cs`](../backend/tests/Ecommerce.Tests/Unit/CatalogTests.cs)<br>**FE sửa:**<br>- [`product.interface.ts`](../frontend/src/shared/interfaces/product.interface.ts)<br>- [`seller/products/*`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/products/page.tsx)<br>- [`products/[id]/page.tsx`](../frontend/src/app/%5Blocale%5D/%28main%29/products/%5Bid%5D/page.tsx), [`_styles.ts`](../frontend/src/app/%5Blocale%5D/%28main%29/products/%5Bid%5D/_styles.ts)<br>- [`(home)/page.tsx`](../frontend/src/app/%5Blocale%5D/%28main%29/%28home%29/page.tsx)<br>- [`vi.json`](../frontend/src/i18n/languages/vi.json), [`en.json`](../frontend/src/i18n/languages/en.json) |
-| **6** | **Sửa lỗi vòng lặp redirect khi cookie phiên hết hạn** *(bổ trợ chung)* | Khi `GET /auth/refresh-token` lỗi `401`, BE xóa cookie httpOnly (`AuthCookies.Clear`) và FE `redirectToLogin()` xóa `APP_IS_LOGGED` + gọi `POST /auth/logout` trước khi chuyển `/login`, tránh `proxy.ts` đẩy ngược `/login → /` vô hạn. | **BE sửa:** [`AuthController.cs`](../backend/src/Ecommerce.Api/Modules/Identity/Controllers/AuthController.cs)<br>**FE sửa:** [`api-refresh-token.ts`](../frontend/src/shared/api-refresh-token.ts) |
+| **3** | **Upload nhiều ảnh sản phẩm, bảo mật magic bytes & dọn ảnh mồ côi** | Upload nhiều file ảnh (`POST /seller/products/images`, `multipart/form-data`, ≤ 10 ảnh/SP, ≤ 5MB/ảnh, JPG/PNG/WEBP/GIF). Tách `IProductImageValidator` (kiểm tra chữ ký nhị phân **magic bytes** thật khớp đuôi tệp + allowlist URL `/uploads/products/...` hoặc `https://`) và `IProductImageStorage` (lưu theo `Uploads:Root`, tạo thư mục lười lúc upload thay vì ở `Program.cs`, phục vụ qua `ProductUploadsController`, tự động xóa file mồ côi khi gỡ ảnh hoặc xóa sản phẩm). | **BE mới/sửa:**<br>- [`ProductImageValidator.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Services/ProductImageValidator.cs) *(mới)*<br>- [`IProductImageStorage.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Services/IProductImageStorage.cs) *(mới)*<br>- [`Product.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Entities/Product.cs), [`CatalogConfiguration.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Persistence/CatalogConfiguration.cs)<br>- [`CatalogContracts.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Contracts/CatalogContracts.cs), [`CatalogControllers.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Controllers/CatalogControllers.cs), [`CatalogService.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Services/CatalogService.cs)<br>- [`Program.cs`](../backend/src/Ecommerce.Api/Program.cs), [`.gitignore`](../.gitignore)<br>**FE sửa:**<br>- [`environment.ts`](../frontend/src/shared/environment.ts), [`constants.ts`](../frontend/src/shared/constants.ts), [`product.interface.ts`](../frontend/src/shared/interfaces/product.interface.ts)<br>- [`seller/products/_use-product-images.ts`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/products/_use-product-images.ts), [`_product-images-field.tsx`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/products/_product-images-field.tsx)<br>- [`(home)/page.tsx`](../frontend/src/app/%5Blocale%5D/%28main%29/%28home%29/page.tsx), [`products/[id]/page.tsx`](../frontend/src/app/%5Blocale%5D/%28main%29/products/%5Bid%5D/page.tsx) |
+| **4** | **Bắt buộc nhập mô tả chi tiết sản phẩm** | Không cho phép bỏ trống `Description` khi tạo/sửa sản phẩm: BE trả `422` theo trường `description`, FE gắn `isRequired` và validate client; đồng bộ bản dịch `items.description`, `items.variant`, `items.imageUrls` cả vi/en. | **BE sửa:**<br>- [`CatalogContracts.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Contracts/CatalogContracts.cs)<br>- [`lang.vi.json`](../backend/src/Ecommerce.Api/Common/Languages/lang.vi.json), [`lang.en.json`](../backend/src/Ecommerce.Api/Common/Languages/lang.en.json)<br>- [`CatalogTests.cs`](../backend/tests/Ecommerce.Tests/Unit/CatalogTests.cs)<br>**FE sửa:**<br>- [`seller/products/page.tsx`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/products/page.tsx), [`_variant-matrix.ts`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/products/_variant-matrix.ts)<br>- [`vi.json`](../frontend/src/i18n/languages/vi.json), [`en.json`](../frontend/src/i18n/languages/en.json)<br>- [`e2e/catalog.mjs`](../frontend/e2e/catalog.mjs) |
+| **5** | **Biến thể SKU xuyên suốt Catalog → Inventory → Cart → Ordering (Option B)** | **Single Source of Truth:** bỏ `ProductVariant.Stock` và `ProductStockSyncedEvent`; bảng `stock_items` dùng khóa kép `(product_id, variant_id)` (`Guid.Empty` cho sản phẩm đơn). Sửa thông tin sản phẩm **không bao giờ ghi đè tồn kho thật**; chỉnh tồn kho biến thể đi qua `PUT /products/{id}/stock` (`{ quantity, variantId }`). `variants: null` giữ nguyên biến thể; `variants: []` gỡ hết biến thể và dọn dòng tồn kho. `CartContracts` + `Ordering` (`OrderLine.VariantId/VariantLabel`, `CheckoutFacade`, `OrderService.CancelForCustomerAsync`) tính giá đúng SKU, trừ/hoàn kho đúng `VariantId`. Gộp 3 migration thành 1 migration duy nhất. Tách gọn FE `seller/products/` theo SRP. | **BE mới/sửa:**<br>- [`ProductVariant.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Entities/ProductVariant.cs), [`ProductVariantValidator.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Services/ProductVariantValidator.cs) *(mới)*<br>- [`CatalogContracts.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Contracts/CatalogContracts.cs), [`CatalogService.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Services/CatalogService.cs)<br>- [`InventoryContracts.cs`](../backend/src/Ecommerce.Api/Modules/Inventory/Contracts/InventoryContracts.cs), [`StockItem.cs`](../backend/src/Ecommerce.Api/Modules/Inventory/Entities/StockItem.cs), [`StockService.cs`](../backend/src/Ecommerce.Api/Modules/Inventory/Services/StockService.cs), [`StockController.cs`](../backend/src/Ecommerce.Api/Modules/Inventory/Controllers/StockController.cs), [`ProductStockHandlers.cs`](../backend/src/Ecommerce.Api/Modules/Inventory/Handlers/ProductStockHandlers.cs)<br>- [`CartContracts.cs`](../backend/src/Ecommerce.Api/Modules/Cart/Contracts/CartContracts.cs)<br>- [`Order.cs`](../backend/src/Ecommerce.Api/Modules/Ordering/Entities/Order.cs), [`OrderConfiguration.cs`](../backend/src/Ecommerce.Api/Modules/Ordering/Persistence/OrderConfiguration.cs), [`OrderingContracts.cs`](../backend/src/Ecommerce.Api/Modules/Ordering/Contracts/OrderingContracts.cs), [`OrderMapper.cs`](../backend/src/Ecommerce.Api/Modules/Ordering/Services/OrderMapper.cs), [`CheckoutFacade.cs`](../backend/src/Ecommerce.Api/Modules/Ordering/Services/CheckoutFacade.cs), [`OrderService.cs`](../backend/src/Ecommerce.Api/Modules/Ordering/Services/OrderService.cs)<br>- Migration duy nhất [`20261130155802_AddProductMediaVariantsAndOrderVariant.cs`](../backend/src/Ecommerce.Api/Migrations/20261130155802_AddProductMediaVariantsAndOrderVariant.cs)<br>- Tests: [`CatalogTests.cs`](../backend/tests/Ecommerce.Tests/Unit/CatalogTests.cs), [`StockServiceTests.cs`](../backend/tests/Ecommerce.Tests/Unit/StockServiceTests.cs), [`OrderingPaymentTests.cs`](../backend/tests/Ecommerce.Tests/Unit/OrderingPaymentTests.cs)<br>**FE sửa/mới:**<br>- [`seller/products/_variant-matrix.ts`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/products/_variant-matrix.ts), [`_use-product-variants.ts`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/products/_use-product-variants.ts), [`_product-variants-field.tsx`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/products/_product-variants-field.tsx), [`_use-seller-products.ts`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/products/_use-seller-products.ts), [`page.tsx`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/products/page.tsx)<br>- [`order.interface.ts`](../frontend/src/shared/interfaces/order.interface.ts), [`seller/orders/page.tsx`](../frontend/src/app/%5Blocale%5D/%28main%29/seller/orders/page.tsx), [`products/[id]/page.tsx`](../frontend/src/app/%5Blocale%5D/%28main%29/products/%5Bid%5D/page.tsx) |
+| **6** | **Sửa lỗi vòng lặp redirect khi cookie phiên hết hạn** *(kèm test)* | Khi `GET /auth/refresh-token` lỗi `401`, `AuthController.Refresh` xóa cookie httpOnly (`AuthCookies.Clear`) và trả trực tiếp `Responsive` (không re-throw để `ExceptionHandlerMiddleware` không gọi `Response.Clear()` làm mất `Set-Cookie`), FE `redirectToLogin()` xóa `APP_IS_LOGGED` + gọi `POST /auth/logout`. Đã thêm unit test kiểm chứng `Set-Cookie` hết hạn. | **BE sửa:** [`AuthController.cs`](../backend/src/Ecommerce.Api/Modules/Identity/Controllers/AuthController.cs), [`IdentityTests.cs`](../backend/tests/Ecommerce.Tests/Unit/IdentityTests.cs)<br>**FE sửa:** [`api-refresh-token.ts`](../frontend/src/shared/api-refresh-token.ts) |
 
 ---
 
@@ -38,52 +38,54 @@ backend/
 ├─ src/Ecommerce.Api/
 │  ├─ Modules/
 │  │  ├─ Catalog/
-│  │  │  ├─ CatalogModule.cs              # Đăng ký DI (CatalogService, ICatalogService)
+│  │  │  ├─ CatalogModule.cs              # Đăng ký DI (CatalogService, Validators, ImageStorage)
 │  │  │  ├─ Contracts/
-│  │  │  │  └─ CatalogContracts.cs        # ICatalogService, ICategoryNode, DTOs, DomainEvents
+│  │  │  │  └─ CatalogContracts.cs        # ICatalogService (+Variants), ICategoryNode, DTOs, DomainEvents
 │  │  │  ├─ Composite/
 │  │  │  │  └─ CategoryNode.cs            # Composite Pattern: CategoryNode (nút) + ProductLeaf (lá)
 │  │  │  ├─ Controllers/
-│  │  │  │  └─ CatalogControllers.cs      # Products, Categories, SellerProducts (+upload ảnh), AdminProducts, AdminCategories
+│  │  │  │  └─ CatalogControllers.cs      # Products, Categories, SellerProducts, ProductUploads, Admin*
 │  │  │  ├─ Entities/
 │  │  │  │  ├─ Category.cs                # Entity danh mục (ParentId tự tham chiếu)
-│  │  │  │  ├─ Product.cs                 # Aggregate Root (ImageUrls, phát DomainEvents)
-│  │  │  │  └─ ProductVariant.cs          # Entity biến thể/SKU (Sku, Price, Stock, Attributes JSON)
+│  │  │  │  ├─ Product.cs                 # Aggregate Root (ImageUrls, phát DomainEvents, domain guards)
+│  │  │  │  └─ ProductVariant.cs          # Entity biến thể/SKU (Sku, Price, Attributes JSON — không giữ Stock)
 │  │  │  ├─ Persistence/
-│  │  │  │  └─ CatalogConfiguration.cs    # EF Core mapping, snake_case, JSON ValueConverter, CHECK stock >= 0
+│  │  │  │  └─ CatalogConfiguration.cs    # EF Core mapping, snake_case, JSON ValueConverter
 │  │  │  └─ Services/
-│  │  │     └─ CatalogService.cs          # Tìm kiếm, lọc nhánh Composite, CRUD Seller/Admin, validate 2-tier Variants
+│  │  │     ├─ CatalogService.cs          # Tìm kiếm, lọc Composite, CRUD Seller/Admin, đọc tồn kho sống
+│  │  │     ├─ ProductVariantValidator.cs # SRP: validate 2 nhóm tùy chọn, ≤10 giá trị/nhóm, không trùng tổ hợp
+│  │  │     ├─ ProductImageValidator.cs   # SRP/OCP: kiểm tra magic bytes (JPG/PNG/GIF/WebP) + URL allowlist
+│  │  │     └─ IProductImageStorage.cs    # DIP/ISP: lưu file lười theo Uploads:Root, phục vụ đọc, dọn file mồ côi
 │  │  └─ Inventory/
 │  │     ├─ InventoryModule.cs            # Đăng ký DI (StockService, IInventoryService, IStockReader)
 │  │     ├─ Contracts/
-│  │     │  └─ InventoryContracts.cs      # IInventoryService, IStockReader, StockLine
+│  │     │  └─ InventoryContracts.cs      # IInventoryService, IStockReader (+VariantStock), StockLine(+VariantId)
 │  │     ├─ Controllers/
-│  │     │  └─ StockController.cs         # PUT /products/{id}/stock (Seller của mình / Admin)
+│  │     │  └─ StockController.cs         # PUT /products/{id}/stock ({ quantity, variantId? })
 │  │     ├─ Entities/
-│  │     │  └─ StockItem.cs               # Entity tồn kho (ProductId PK, Quantity >= 0)
+│  │     │  └─ StockItem.cs               # Nguồn sự thật duy nhất về tồn kho: PK (ProductId, VariantId)
 │  │     ├─ Handlers/
-│  │     │  └─ ProductStockHandlers.cs    # Observer handlers: Created, StockSynced, Deleted
+│  │     │  └─ ProductStockHandlers.cs    # Observer idempotent: Created, VariantCreated, VariantDeleted, Deleted
 │  │     ├─ Persistence/
-│  │     │  └─ StockItemConfiguration.cs  # EF Core mapping + CHECK (quantity >= 0)
+│  │     │  └─ StockItemConfiguration.cs  # EF Core composite PK + CHECK (quantity >= 0)
 │  │     └─ Services/
-│  │        └─ StockService.cs            # Trừ kho nguyên tử ExecuteUpdateAsync + Transaction + ReleaseAsync
+│  │        └─ StockService.cs            # Trừ kho nguyên tử theo (ProductId, VariantId) + Transaction + ReleaseAsync
 │  └─ Migrations/
 │     ├─ 20261130084527_AddCatalogInventory.cs
-│     ├─ 20261130122838_AddProductImages.cs
-│     ├─ 20261130132156_AddProductVariants.cs
-│     └─ 20261130134300_AddProductVariantSku.cs
+│     └─ 20261130155802_AddProductMediaVariantsAndOrderVariant.cs
 └─ tests/Ecommerce.Tests/Unit/
-   ├─ CatalogTests.cs                     # API CRUD, RBAC, 422, Composite, Variants/SKU, Observer
-   └─ StockServiceTests.cs                # SQLite thật: trừ kho nguyên tử, 30 người mua đồng thời, rollback, DB check
+   ├─ CatalogTests.cs                     # CRUD, RBAC, 422, Composite, Variants không ghi đè tồn kho, magic bytes & dọn ảnh
+   ├─ StockServiceTests.cs                # SQLite thật: 30 buyer sản phẩm đơn & 20 buyer biến thể song song, rollback
+   └─ OrderingPaymentTests.cs             # Checkout biến thể: giá SKU, trừ & hoàn kho đúng VariantId
 
 frontend/src/app/[locale]/(main)/
 ├─ (home)/                                # Trang chủ: tìm kiếm, lọc cây danh mục, lưới sản phẩm, giá "Từ..."
 ├─ products/[id]/                         # Chi tiết sản phẩm: gallery nhiều ảnh, chọn 2 nhóm tùy chọn, mua hàng/làm mờ hết hàng
-├─ seller/products/                       # Seller CRUD sản phẩm: hover/click hàng để sửa, upload nhiều ảnh, ma trận 2 nhóm -> SKU
-└─ seller/orders/                         # Seller quản lý đơn của shop: xem đơn, chi tiết mặt hàng, chuyển trạng thái
+├─ seller/products/                       # SRP: _variant-matrix.ts, _use-product-images.ts, _use-product-variants.ts, _product-images-field.tsx, _product-variants-field.tsx, _use-seller-products.ts, page.tsx
+└─ seller/orders/                         # Seller quản lý đơn của shop: xem đơn, chi tiết mặt hàng (kèm variantLabel), chuyển trạng thái
 ```
 
-> **Quy tắc ranh giới (Modular Monolith):** `Catalog` chỉ gọi `IStockReader` (thuộc `Inventory.Contracts`); `Inventory` chỉ nghe sự kiện từ `Catalog.Contracts` (`ProductCreatedEvent`, `ProductStockSyncedEvent`, `ProductDeletedEvent`) và gọi `ICatalogService` (thuộc `Catalog.Contracts`). Không module nào chạm vào Entity/Service nội bộ của module khác — được kiểm tự động bằng **NetArchTest** ([ModuleBoundaryTests.cs](../backend/tests/Ecommerce.Tests/Architecture/ModuleBoundaryTests.cs)).
+> **Quy tắc ranh giới (Modular Monolith):** `Catalog` chỉ gọi `IStockReader` (thuộc `Inventory.Contracts`); `Inventory` chỉ nghe sự kiện từ `Catalog.Contracts` (`ProductCreatedEvent`, `ProductVariantCreatedEvent`, `ProductVariantDeletedEvent`, `ProductDeletedEvent`) và gọi `ICatalogService` (thuộc `Catalog.Contracts`). Không module nào chạm vào Entity/Service nội bộ của module khác — được kiểm tự động bằng **NetArchTest** ([ModuleBoundaryTests.cs](../backend/tests/Ecommerce.Tests/Architecture/ModuleBoundaryTests.cs)).
 
 ---
 
@@ -286,10 +288,12 @@ flowchart TD
 ![Sơ đồ Observer Pattern (EventBus) và Cơ chế Trừ kho Nguyên tử](./images/part-b-observer-atomic-stock.png)
 
 - **File cài đặt:** [`Product.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Entities/Product.cs) (phát event qua `AggregateRoot.Raise`), `DomainEventInterceptor` (phát **sau khi** `SaveChangesAsync` commit thành công), và [`ProductStockHandlers.cs`](../backend/src/Ecommerce.Api/Modules/Inventory/Handlers/ProductStockHandlers.cs).
-- **Lý do dùng:** `Catalog` không cần biết bảng `stock_items` tồn tại. Mọi thay đổi vòng đời sản phẩm đều giao tiếp lỏng lẻo qua sự kiện miền:
-  - Tạo sản phẩm → `ProductCreatedEvent` → `CreateStockOnProductCreated` tạo dòng tồn kho (idempotent).
-  - Cập nhật tồn kho biến thể → `ProductStockSyncedEvent` → `SyncStockOnProductStockSynced` cập nhật lại tổng tồn kho.
-  - Xóa sản phẩm → `ProductDeletedEvent` → `RemoveStockOnProductDeleted` dọn dòng tồn kho.
+- **Lý do dùng & nguyên tắc không ghi đè tồn kho thật:** `Catalog` không sở hữu số lượng tồn kho (đã bỏ cột `ProductVariant.Stock` và sự kiện `ProductStockSyncedEvent`). Mọi thay đổi vòng đời chỉ tạo mới hoặc dọn dẹp (idempotent):
+  - Tạo sản phẩm → `ProductCreatedEvent` (kèm `VariantStocks?`) → `CreateStockOnProductCreated` tạo dòng tồn kho ban đầu cho sản phẩm đơn hoặc từng biến thể.
+  - Thêm biến thể mới vào sản phẩm cũ → `ProductVariantCreatedEvent` → `CreateStockOnProductVariantCreated` chỉ `INSERT` mới (tuyệt đối không ghi đè tồn kho biến thể đã có).
+  - Gỡ biến thể (kể cả `variants: []`) → `ProductVariantDeletedEvent` → `RemoveStockOnProductVariantDeleted` dọn đúng dòng `stock_items` mồ côi.
+  - Xóa sản phẩm → `ProductDeletedEvent` → `RemoveStockOnProductDeleted` dọn toàn bộ `stock_items` của sản phẩm và mọi biến thể.
+  - Muốn chỉnh tồn kho của sản phẩm/biến thể đã tồn tại, Seller/Admin gọi tường minh `PUT /products/{id}/stock` (`{ quantity, variantId? }`).
 
 ```mermaid
 sequenceDiagram
@@ -313,7 +317,7 @@ sequenceDiagram
 
 ---
 
-### 2.5. Kỹ thuật cốt lõi: Trừ kho nguyên tử (Atomic Stock Deduction)
+### 2.5. Kỹ thuật cốt lõi: Trừ kho nguyên tử theo `(ProductId, VariantId)` (Atomic Stock Deduction)
 
 - **File cài đặt:** [`StockService.cs`](../backend/src/Ecommerce.Api/Modules/Inventory/Services/StockService.cs) và [`StockItemConfiguration.cs`](../backend/src/Ecommerce.Api/Modules/Inventory/Persistence/StockItemConfiguration.cs).
 - **Bài toán:** Nếu dùng cách thông thường *"đọc `quantity` lên C# → kiểm tra `if (quantity >= n)` → trừ rồi `SaveChanges`"* (read-modify-write), khi 30 người mua đồng thời sản phẩm còn 10 cái, nhiều request cùng đọc thấy `10` và trừ thành công → **bán vượt tồn kho (oversell / tồn kho âm)**.
@@ -322,12 +326,23 @@ sequenceDiagram
      ```sql
      UPDATE stock_items
      SET quantity = quantity - @n
-     WHERE product_id = @id AND quantity >= @n;
+     WHERE product_id = @pid AND variant_id = @vid AND quantity >= @n;
      ```
-     Database tự khóa dòng nguyên tử; nếu `affected == 0` nghĩa là không đủ hàng.
-  2. **Transaction cho nhiều mặt hàng:** Nếu một đơn có 2 sản phẩm mà sản phẩm thứ 2 hết hàng (`affected == 0`), toàn bộ transaction được **rollback** — sản phẩm thứ 1 không bị trừ oan.
-  3. **Gộp dòng & sắp xếp theo `ProductId` (`Merge`):** Luôn khóa các dòng `stock_items` theo cùng một thứ tự tăng dần của `ProductId` để **tránh deadlock** khi 2 đơn đặt ngược thứ tự sản phẩm (Đơn 1 mua A rồi B, Đơn 2 mua B rồi A).
-  4. **Ràng buộc mức DB (`CHECK` constraint):** `ck_stock_items_non_negative` (`quantity >= 0`) và `ck_product_variants_non_negative_stock` (`stock >= 0`) làm chốt chặn cuối cùng.
+     Database tự khóa dòng nguyên tử (sản phẩm đơn dùng `variant_id = Guid.Empty`, biến thể dùng `variant_id = Variant.Id`); nếu `affected == 0` nghĩa là không đủ hàng.
+  2. **Transaction cho nhiều mặt hàng:** Nếu một đơn có 2 dòng mà dòng thứ 2 hết hàng (`affected == 0`), toàn bộ transaction được **rollback** — dòng thứ 1 không bị trừ oan.
+  3. **Gộp dòng & sắp xếp theo `(ProductId, VariantId)` (`Merge`):** Luôn khóa các dòng `stock_items` theo cùng một thứ tự tăng dần để **tránh deadlock** khi 2 đơn đặt ngược thứ tự sản phẩm/SKU.
+  4. **Ràng buộc mức DB (`CHECK` constraint):** `ck_stock_items_quantity_non_negative` (`quantity >= 0`) làm chốt chặn cuối cùng.
+
+### 2.7. Tuân thủ nguyên tắc OOP & SOLID
+
+| Nguyên tắc | Cách áp dụng cụ thể trong code Phần B |
+| :--- | :--- |
+| **Encapsulation (Đóng gói)** | Mọi entity (`Product`, `ProductVariant`, `Category`, `StockItem`, `OrderLine`) dùng `private set`, factory method `Create(...)` và guard kiểm tra invariant (`price > 0`, `quantity >= 0`, `name` khác rỗng). `ProductVariantDto.FormatLabel()` đóng gói cách hiển thị nhãn biến thể (*Tell, Don't Ask*). |
+| **S — Single Responsibility** | `Catalog` chỉ giữ metadata/giá sản phẩm; `Inventory` là nguồn sự thật duy nhất về tồn kho. Tách riêng `ProductVariantValidator`, `ProductImageValidator` (magic bytes + URL), `LocalProductImageStorage` (lưu/xóa file) khỏi `CatalogService` và `SellerProductsController`. FE tách `_variant-matrix.ts`, `_use-product-images.ts`, `_use-product-variants.ts`, `_product-images-field.tsx`, `_product-variants-field.tsx`. |
+| **O — Open/Closed** | Thêm định dạng ảnh mới chỉ thêm 1 dòng quy tắc vào `ProductImageValidator.FormatRules`; đổi nơi lưu ảnh sang S3/GCS chỉ thêm class mới cài `IProductImageStorage` không sửa Controller/Service; thêm tầng danh mục mới không sửa `CatalogService` nhờ `ICategoryNode`. |
+| **L — Liskov Substitution** | `CategoryNode` và `ProductLeaf` thay thế hoàn toàn nhau qua `ICategoryNode`; `StockService` thay thế `TestInventoryService` qua `IInventoryService`. |
+| **I — Interface Segregation** | Tách `IStockReader` (chỉ đọc cho Catalog) khỏi `IInventoryService` (ghi/trừ/hoàn kho cho Ordering); tách `IProductImageValidator` khỏi `IProductImageStorage`. |
+| **D — Dependency Inversion** | `CatalogService` và `SellerProductsController` phụ thuộc vào abstraction (`IStockReader`, `IProductVariantValidator`, `IProductImageValidator`, `IProductImageStorage`), đăng ký DI trong `CatalogModule` & `InventoryModule`; ranh giới module kiểm chứng bằng `NetArchTest`. |
 
 ```mermaid
 sequenceDiagram
@@ -411,17 +426,17 @@ flowchart LR
 3. **Hỏi: Tại sao trong `StockServiceTests` lại dùng SQLite mà không dùng EF InMemory như `CatalogTests`?**
    - *Trả lời:* Vì EF Core InMemory provider **không hỗ trợ `ExecuteUpdateAsync` và transaction thật**, cũng không kiểm tra `CHECK` constraint của DB. Dùng file SQLite tạm với nhiều kết nối song song (`Pooling=False`) cho phép test chạy đúng nhánh SQL quan hệ thật mà vẫn không cần cài PostgreSQL trong CI.
 
-4. **Hỏi: Catalog và Inventory là hai module riêng, làm sao khi tạo/sửa/xóa sản phẩm thì tồn kho tự đồng bộ mà không vi phạm ranh giới module?**
-   - *Trả lời:* Em dùng **Observer Pattern** qua `InMemoryEventBus`. `Product` phát `ProductCreatedEvent`, `ProductStockSyncedEvent`, `ProductDeletedEvent` (khai báo trong `Catalog.Contracts`). `DomainEventInterceptor` chỉ phát event **sau khi** DB commit thành công. Bên `Inventory`, `ProductStockHandlers` đăng ký `IEventHandler<T>` và mở `IServiceScopeFactory` riêng để cập nhật `stock_items`. Test `ModuleBoundaryTests` (NetArchTest) xác nhận 0 vi phạm phụ thuộc chéo.
+4. **Hỏi: Catalog và Inventory là hai module riêng, làm sao khi tạo/sửa/xóa sản phẩm thì tồn kho tự đồng bộ mà không vi phạm ranh giới module và không ghi đè hàng đã bán?**
+   - *Trả lời:* Em dùng **Observer Pattern** qua `InMemoryEventBus` kết hợp nguyên tắc **Single Source of Truth**. `ProductVariant` không lưu cột `Stock`; toàn bộ tồn kho (sản phẩm đơn lẫn biến thể) chỉ nằm duy nhất trong `stock_items` với khóa kép `(product_id, variant_id)`. Khi tạo mới hoặc thêm/xóa biến thể, `Product` phát `ProductCreatedEvent`, `ProductVariantCreatedEvent`, `ProductVariantDeletedEvent`, `ProductDeletedEvent` sau khi DB commit thành công (`DomainEventInterceptor`). Handler bên Inventory chỉ `INSERT` biến thể mới hoặc `DELETE` biến thể đã gỡ (tuyệt đối không ghi đè tồn kho biến thể cũ khi seller chỉ sửa tên/giá). Muốn chỉnh tồn kho, seller gọi tường minh `PUT /products/{id}/stock` kèm `variantId`. Test `ModuleBoundaryTests` (NetArchTest) xác nhận 0 vi phạm phụ thuộc chéo.
 
 5. **Hỏi: Tại sao khi Seller A cố sửa/xóa sản phẩm của Seller B, API trả về `404` thay vì `403`?**
    - *Trả lời:* Để tránh lộ thông tin sự tồn tại (ID enumeration) của sản phẩm thuộc shop khác. `SellerId` luôn được lấy từ JWT claims qua `ICurrentUser`, tuyệt đối không tin dữ liệu client gửi lên.
 
 6. **Hỏi: Tại sao thiết kế luồng biến thể là tối đa 2 nhóm tùy chọn rồi tự sinh bảng SKU?**
-   - *Trả lời:* Đây là mô hình chuẩn của các sàn TMĐT (Shopee/Lazada): Seller không phải nhập tay lại tên thuộc tính cho từng dòng mà chỉ khai báo tối đa 2 chiều (vd *Size* × *Màu*, tối đa 10 giá trị/nhóm → tối đa 100 SKU), hệ thống tự tính tích Descartes và giữ lại giá trị đã nhập. Dòng nào bỏ trống giá sẽ kế thừa giá gốc của sản phẩm (`decimal? Price` fallback `r.Price` ở BE). Phía Customer chọn riêng từng chiều thuộc tính để tra đúng 1 SKU có giá, tồn kho và mã SKU riêng; nếu hết hàng sẽ khóa & làm mờ nút mua.
+   - *Trả lời:* Đây là mô hình chuẩn của các sàn TMĐT (Shopee/Lazada): Seller không phải nhập tay lại tên thuộc tính cho từng dòng mà chỉ khai báo tối đa 2 chiều (vd *Size* × *Màu*, tối đa 10 giá trị/nhóm → tối đa 100 SKU), hệ thống tự tính tích Descartes và giữ lại giá trị đã nhập. Dòng nào bỏ trống giá sẽ kế thừa giá gốc của sản phẩm (`decimal? Price` fallback `r.Price` ở BE). Phía Customer chọn riêng từng chiều thuộc tính để tra đúng 1 SKU có giá, tồn kho sống từ `Inventory` và mã SKU riêng; khi checkout `CheckoutFacade` lấy đúng giá biến thể và trừ/hoàn kho nguyên tử đúng `VariantId`.
 
 7. **Hỏi: Ảnh upload được lưu ở đâu và tránh lỗi bảo mật thế nào?**
-   - *Trả lời:* Endpoint `POST /seller/products/images` yêu cầu quyền `Seller`, kiểm tra định dạng đuôi file (`.jpg/.jpeg/.png/.webp/.gif`), `Content-Type` (`image/*`), dung lượng ≤ 5MB và tối đa 10 file/lượt. Tên file gốc từ client (có thể chứa tiếng Việt hoặc `../`) **không được dùng để lưu**; server đổi thành `{Guid:N}{ext}` trong `wwwroot/uploads/products/`, tránh hoàn toàn lỗi path traversal và lỗi mã hóa URL.
+   - *Trả lời:* Endpoint `POST /seller/products/images` yêu cầu quyền `Seller`, ủy quyền cho `IProductImageValidator` kiểm tra chữ ký nhị phân thật (**magic bytes** JPEG/PNG/WebP/GIF khớp đuôi tệp — chặn giả mạo `Content-Type`), dung lượng ≤ 5MB và tối đa 10 file/lượt. Tên file gốc từ client **không bao giờ dùng** mà đổi thành `{Guid:N}{ext}`, lưu vào thư mục cấu hình `Uploads:Root` (tạo thư mục lười khi có upload, không gọi `Directory.CreateDirectory` lúc khởi động `Program.cs`), và phục vụ qua `ProductUploadsController`. `ImageUrls` chỉ chấp nhận `/uploads/products/<hex32>.<ext>` hoặc `https://`. Khi gỡ ảnh hoặc xóa sản phẩm, `IProductImageStorage` tự động xóa file mồ côi trên đĩa.
 
 8. **Hỏi: Phân quyền ở Frontend có đủ an toàn không?**
    - *Trả lời:* Không. `useRequireRole` và ẩn nút trên Header chỉ phục vụ trải nghiệm UX. Mọi API đều kiểm tra quyền thật ở Backend bằng `[Authorize(Roles = ...)]` và lọc dữ liệu theo `ICurrentUser.Id` (`SellerId`).
@@ -439,7 +454,7 @@ flowchart LR
    - Chọn tổ hợp **hết hàng** → giá đổi theo SKU, chip chuyển **Hết hàng**, nút mua tự **khóa & làm mờ**.
    - Chọn tổ hợp **còn hàng** → giá đổi (hoặc kế thừa giá gốc), hiện **Mã SKU**, nút mua sáng lại.
 4. **Đơn hàng của shop (`/seller/orders`):** xem danh sách đơn, mở **Chi tiết** xem địa chỉ & mặt hàng shop, chuyển trạng thái đơn COD `Chờ xử lý → Đã xác nhận → Đang giao → Đã giao`; chỉ cho thầy thấy đơn Momo chưa thanh toán hiện *Chờ thanh toán*.
-5. **Chứng minh bằng Test:** chạy `dotnet test` (**138/138 passed**, nổi bật `CatalogTests`, `StockServiceTests` 30 buyers song song, `ModuleBoundaryTests`, `DatabaseNamingTests`).
+5. **Chứng minh bằng Test:** chạy `dotnet test` (**145/145 passed**, nổi bật `CatalogTests`, `StockServiceTests` 30 buyer đơn & 20 buyer biến thể song song, `OrderingPaymentTests` checkout biến thể, `IdentityTests` xóa cookie khi refresh hỏng, `ModuleBoundaryTests`, `DatabaseNamingTests`).
 
 ---
 
@@ -447,10 +462,11 @@ flowchart LR
 
 | Bộ kiểm thử | Lệnh chạy | Kết quả |
 | :--- | :--- | :--- |
-| Backend Unit + Integration + Architecture | `dotnet test backend/tests/Ecommerce.Tests/Ecommerce.Tests.csproj` | **138/138 passed** |
-| Frontend ESLint | `npm --prefix frontend run lint` | **0 errors** |
+| Backend Unit + Integration + Architecture | `dotnet test backend/tests/Ecommerce.Tests/Ecommerce.Tests.csproj` | **145/145 passed** |
+| Frontend ESLint & TypeScript | `npm --prefix frontend run lint` & `tsc --noEmit` | **0 errors** |
+| Frontend Production Build | `npm --prefix frontend run build` | **Passed** |
 | E2E Catalog & Seller Products (row-click edit, required description, RBAC) | `node frontend/e2e/catalog.mjs` | **34/34 passed** |
+| E2E Admin Users (`DataTable` regression check) | `node frontend/e2e/admin-users.mjs` | **38/38 passed** |
 | E2E Seller Orders (`/seller/orders`, modal chi tiết, chuyển trạng thái COD, Momo chờ thanh toán, RBAC) | Playwright E2E | **14/14 passed** |
 | E2E Upload nhiều ảnh thật (`JPG`/`PNG`/tên tiếng Việt) & Gallery | Playwright E2E | **11/11 passed** |
 | E2E Ma trận 2 nhóm tùy chọn → 4 SKU, Áp dụng cho tất cả, làm mờ nút hết hàng | Playwright E2E | **11/11 passed** |
-| E2E Phục hồi cookie phiên hết hạn (không lặp redirect `/login → /`) | Playwright E2E | **14/14 passed** |

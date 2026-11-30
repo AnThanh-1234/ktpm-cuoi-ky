@@ -20,12 +20,17 @@ public sealed class Product : AggregateRoot
     public DateTimeOffset UpdatedAt { get; private set; }
 
     public static Product Create(Guid sellerId, Guid categoryId, string name, string? description,
-        decimal price, string? imageUrl, int initialStock, IEnumerable<string>? imageUrls = null)
+        decimal price, string? imageUrl, int initialStock, IEnumerable<string>? imageUrls = null,
+        Guid? id = null, IReadOnlyList<InitialVariantStock>? variantStocks = null)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(price, 0m);
+        ArgumentOutOfRangeException.ThrowIfNegative(initialStock);
+
         var images = NormalizeImages(imageUrls, imageUrl);
         var p = new Product
         {
-            Id = Guid.NewGuid(),
+            Id = id ?? Guid.NewGuid(),
             SellerId = sellerId,
             CategoryId = categoryId,
             Name = name.Trim(),
@@ -36,13 +41,16 @@ public sealed class Product : AggregateRoot
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow,
         };
-        p.Raise(new ProductCreatedEvent(p.Id, sellerId, initialStock));
+        p.Raise(new ProductCreatedEvent(p.Id, sellerId, initialStock, variantStocks));
         return p;
     }
 
     public void Update(Guid categoryId, string name, string? description, decimal price,
         string? imageUrl, IEnumerable<string>? imageUrls = null)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(price, 0m);
+
         var images = NormalizeImages(imageUrls, imageUrl);
         CategoryId = categoryId;
         Name = name.Trim();
@@ -73,8 +81,14 @@ public sealed class Product : AggregateRoot
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 
-    public void SyncTotalStock(int totalStock) => Raise(new ProductStockSyncedEvent(Id, totalStock));
+    /// <summary>Phát sự kiện khi thêm biến thể mới để Inventory khởi tạo dòng tồn kho riêng.</summary>
+    public void NotifyVariantCreated(Guid variantId, int initialStock)
+        => Raise(new ProductVariantCreatedEvent(Id, variantId, initialStock));
 
-    /// <summary>Gọi trước khi xóa để phát event (Inventory dọn dòng tồn kho).</summary>
+    /// <summary>Phát sự kiện khi gỡ bỏ biến thể để Inventory dọn dòng tồn kho mồ côi.</summary>
+    public void NotifyVariantDeleted(Guid variantId)
+        => Raise(new ProductVariantDeletedEvent(Id, variantId));
+
+    /// <summary>Gọi trước khi xóa để phát event (Inventory dọn toàn bộ dòng tồn kho).</summary>
     public void MarkDeleted() => Raise(new ProductDeletedEvent(Id, SellerId));
 }

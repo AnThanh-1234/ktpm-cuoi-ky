@@ -69,6 +69,8 @@
     "product": "sản phẩm",
     "description": "mô tả",
     "variants": "tùy chọn sản phẩm",
+    "variant": "biến thể sản phẩm",
+    "imageUrls": "đường dẫn ảnh",
     "category": "danh mục",
     "price": "giá",
     "stock": "tồn kho",

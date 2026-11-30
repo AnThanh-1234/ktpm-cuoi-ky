@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Ecommerce.Api.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261130132156_AddProductVariants")]
-    partial class AddProductVariants
+    [Migration("20261130155802_AddProductMediaVariantsAndOrderVariant")]
+    partial class AddProductMediaVariantsAndOrderVariant
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -137,13 +137,14 @@ namespace Ecommerce.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("product_id");
 
+                    b.Property<string>("Sku")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sku");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
-
-                    b.Property<int>("Stock")
-                        .HasColumnType("integer")
-                        .HasColumnName("stock");
 
                     b.HasKey("Id")
                         .HasName("pk_product_variants");
@@ -151,10 +152,7 @@ namespace Ecommerce.Api.Migrations
                     b.HasIndex("ProductId")
                         .HasDatabaseName("ix_product_variants_product_id");
 
-                    b.ToTable("product_variants", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_product_variants_non_negative_stock", "stock >= 0");
-                        });
+                    b.ToTable("product_variants", (string)null);
                 });
 
             modelBuilder.Entity("Ecommerce.Api.Modules.Identity.Entities.User", b =>
@@ -230,12 +228,19 @@ namespace Ecommerce.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("product_id");
 
+                    b.Property<Guid>("VariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variant_id");
+
                     b.Property<int>("Quantity")
                         .HasColumnType("integer")
                         .HasColumnName("quantity");
 
-                    b.HasKey("ProductId")
+                    b.HasKey("ProductId", "VariantId")
                         .HasName("pk_stock_items");
+
+                    b.HasIndex("VariantId")
+                        .HasDatabaseName("ix_stock_items_variant_id");
 
                     b.ToTable("stock_items", null, t =>
                         {
@@ -362,6 +367,15 @@ namespace Ecommerce.Api.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("unit_price");
+
+                    b.Property<Guid?>("VariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variant_id");
+
+                    b.Property<string>("VariantLabel")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("variant_label");
 
                     b.HasKey("Id")
                         .HasName("pk_order_line");

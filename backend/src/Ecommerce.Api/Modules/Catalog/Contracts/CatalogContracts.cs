@@ -6,9 +6,28 @@ namespace Ecommerce.Api.Modules.Catalog.Contracts;
 
 // Chủ module: B. Sửa file này phải báo B trong PR.
 
-public sealed record ProductDto(Guid Id, Guid SellerId, Guid CategoryId, string Name, decimal Price, bool IsHidden);
+public sealed record ProductVariantDto(
+    Guid Id,
+    Guid ProductId,
+    string? Sku,
+    decimal Price,
+    IReadOnlyDictionary<string, string> Attributes)
+{
+    /// <summary>Hiển thị nhãn gọn của tổ hợp biến thể (vd: "Size: M · Màu: Đen").</summary>
+    public string FormatLabel()
+        => string.Join(" · ", Attributes.Select(kv => $"{kv.Key}: {kv.Value}"));
+}
 
-/// <summary>Module khác (Cart, Ordering) đọc sản phẩm qua interface này.</summary>
+public sealed record ProductDto(
+    Guid Id,
+    Guid SellerId,
+    Guid CategoryId,
+    string Name,
+    decimal Price,
+    bool IsHidden,
+    IReadOnlyList<ProductVariantDto>? Variants = null);
+
+/// <summary>Module khác (Cart, Ordering, Inventory) đọc sản phẩm qua interface này.</summary>
 public interface ICatalogService
 {
     Task<ProductDto?> GetProductAsync(Guid productId, CancellationToken ct = default);
@@ -22,13 +41,22 @@ public interface ICategoryNode
     int ProductCount { get; }
 }
 
+public sealed record InitialVariantStock(Guid VariantId, int InitialStock);
+
 public sealed record ProductDeletedEvent(Guid ProductId, Guid SellerId) : DomainEvent;
 
-/// <summary>Phát khi tạo sản phẩm; Inventory nghe để tạo dòng tồn kho với số lượng ban đầu.</summary>
-public sealed record ProductCreatedEvent(Guid ProductId, Guid SellerId, int InitialStock) : DomainEvent;
+/// <summary>Phát khi tạo sản phẩm; Inventory nghe để tạo dòng tồn kho ban đầu (sản phẩm đơn hoặc từng biến thể).</summary>
+public sealed record ProductCreatedEvent(
+    Guid ProductId,
+    Guid SellerId,
+    int InitialStock,
+    IReadOnlyList<InitialVariantStock>? VariantStocks = null) : DomainEvent;
 
-/// <summary>Phát khi cập nhật sản phẩm có biến thể để Inventory đồng bộ lại tổng tồn kho.</summary>
-public sealed record ProductStockSyncedEvent(Guid ProductId, int TotalStock) : DomainEvent;
+/// <summary>Phát khi thêm biến thể mới vào sản phẩm đã có; Inventory chỉ tạo mới dòng tồn kho (không ghi đè dòng cũ).</summary>
+public sealed record ProductVariantCreatedEvent(Guid ProductId, Guid VariantId, int InitialStock) : DomainEvent;
+
+/// <summary>Phát khi xóa biến thể khỏi sản phẩm; Inventory dọn dòng tồn kho tương ứng.</summary>
+public sealed record ProductVariantDeletedEvent(Guid ProductId, Guid VariantId) : DomainEvent;
 
 // ---- API (FE) ----
 

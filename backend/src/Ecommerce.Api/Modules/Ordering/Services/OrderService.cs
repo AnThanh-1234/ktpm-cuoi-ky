@@ -48,8 +48,8 @@ public sealed class OrderService(
 
         order.Cancel();
         var stockLines = order.Items
-            .GroupBy(i => i.ProductId)
-            .Select(group => new StockLine(group.Key, group.Sum(i => i.Quantity)))
+            .GroupBy(i => (i.ProductId, i.VariantId))
+            .Select(group => new StockLine(group.Key.ProductId, group.Sum(i => i.Quantity), group.Key.VariantId))
             .ToArray();
 
         try

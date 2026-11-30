@@ -33,6 +33,7 @@ public sealed class OrderLineConfiguration : IEntityTypeConfiguration<OrderLine>
     public void Configure(EntityTypeBuilder<OrderLine> builder)
     {
         builder.HasKey(i => i.Id);
+        builder.Property(i => i.VariantLabel).HasMaxLength(200);
         builder.Property(i => i.ProductName).HasMaxLength(200).IsRequired();
         builder.Property(i => i.UnitPrice).HasPrecision(18, 2);
         builder.Property(i => i.Quantity).IsRequired();

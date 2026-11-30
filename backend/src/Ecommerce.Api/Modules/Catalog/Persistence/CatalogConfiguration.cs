@@ -48,12 +48,10 @@ public sealed class ProductVariantConfiguration : IEntityTypeConfiguration<Produ
 {
     public void Configure(EntityTypeBuilder<ProductVariant> b)
     {
-        b.ToTable("product_variants",
-            t => t.HasCheckConstraint("ck_product_variants_non_negative_stock", "stock >= 0"));
+        b.ToTable("product_variants");
         b.HasKey(x => x.Id);
         b.Property(x => x.Sku).HasMaxLength(64);
         b.Property(x => x.Price).HasPrecision(18, 2);
-        b.Property(x => x.Stock).IsRequired();
         b.Property(x => x.SortOrder).IsRequired();
         b.Property(x => x.Attributes)
             .HasConversion(
