@@ -25,6 +25,16 @@ export interface IOrder {
   items: IOrderLine[]
 }
 
+export interface ISellerOrder {
+  id: string
+  address: string
+  status: OrderStatus
+  paymentMethod: PaymentMethod
+  sellerSubtotal: number
+  createdAt: string
+  items: IOrderLine[]
+}
+
 export interface ICheckoutResult {
   order: IOrder
   paymentUrl: string | null

@@ -78,6 +78,8 @@ export const PathApi = {
   sellerProducts: '/seller/products',
   sellerProduct: (id: string) => `/seller/products/${id}`,
   productStock: (id: string) => `/products/${id}/stock`,
+  sellerOrders: '/seller/orders',
+  sellerOrderStatus: (id: string) => `/seller/orders/${id}/status`,
 } as const
 
 export default Constants

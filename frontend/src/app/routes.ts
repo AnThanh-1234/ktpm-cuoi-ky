@@ -66,6 +66,13 @@ export const routes: { [key: string]: IRouter } = {
     isPrivate: true,
     roles: ['Seller'],
   }),
+  // Seller: xem và cập nhật trạng thái đơn có sản phẩm của shop mình
+  sellerOrders: createRoute({
+    name: Lang.seller_orders.name,
+    path: '/seller/orders',
+    isPrivate: true,
+    roles: ['Seller'],
+  }),
   // Admin: chỉ vai trò Admin (FE chỉ ẩn/hiện và chặn render; BE mới là nơi kiểm quyền thật)
   adminUsers: createRoute({
     name: Lang.admin_users.name,

@@ -26,7 +26,8 @@
     "logout": "Đăng xuất",
     "admin_users": "Người dùng",
     "orders": "Đơn hàng",
-    "seller_products": "Sản phẩm của tôi"
+    "seller_products": "Sản phẩm của tôi",
+    "seller_orders": "Đơn hàng của shop"
   },
   "footer": {
     "copyright": "© {0} Ecommerce. Bảo lưu mọi quyền."
@@ -242,5 +243,43 @@
     "f_image": "Đường dẫn ảnh",
     "confirm_delete": "Xóa \"{0}\"? Thao tác này không thể hoàn tác.",
     "search": "Tìm theo tên"
+  },
+  "seller_orders": {
+    "name": "Đơn hàng của shop",
+    "subtitle": "Xem các đơn có sản phẩm của bạn và cập nhật trạng thái xử lý",
+    "total": "{0} đơn hàng",
+    "col_order": "Mã đơn",
+    "col_created": "Ngày đặt",
+    "col_items": "Sản phẩm",
+    "col_payment": "Thanh toán",
+    "col_subtotal": "Tiền hàng shop",
+    "col_status": "Trạng thái",
+    "col_action": "Thao tác",
+    "more_items": "+{0} sản phẩm khác",
+    "view_detail": "Chi tiết",
+    "detail_title": "Chi tiết đơn #{0}",
+    "address": "Địa chỉ giao hàng",
+    "payment_method": "Phương thức thanh toán",
+    "payment_cod": "COD",
+    "payment_momo": "Momo",
+    "items_title": "Sản phẩm thuộc shop",
+    "item_product": "Sản phẩm",
+    "item_unit_price": "Đơn giá",
+    "item_qty": "SL",
+    "item_total": "Thành tiền",
+    "shop_subtotal": "Tổng tiền hàng của shop",
+    "close": "Đóng",
+    "action_confirm": "Xác nhận",
+    "action_ship": "Giao hàng",
+    "action_deliver": "Đã giao",
+    "awaiting_payment": "Chờ thanh toán",
+    "confirm_transition": "Chuyển đơn #{0} sang trạng thái \"{1}\"?",
+    "multi_seller_forbidden": "Đơn hàng có sản phẩm của nhiều người bán khác nhau. Vui lòng liên hệ quản trị viên để cập nhật trạng thái.",
+    "status_pending": "Chờ xử lý",
+    "status_paid": "Đã thanh toán",
+    "status_confirmed": "Đã xác nhận",
+    "status_shipping": "Đang giao",
+    "status_delivered": "Đã giao",
+    "status_cancelled": "Đã hủy"
   }
 }
