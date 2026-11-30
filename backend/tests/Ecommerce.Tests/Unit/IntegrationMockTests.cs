@@ -1,8 +1,13 @@
 using Ecommerce.Api.Integration;
+using Ecommerce.Api.Common.Events;
+using Ecommerce.Api.Common.Persistence;
 using Ecommerce.Api.Modules.Notification.Contracts;
+using Ecommerce.Api.Modules.Notification.Entities;
+using Ecommerce.Api.Modules.Ordering.Contracts;
 using Ecommerce.Api.Modules.Shipping.Contracts;
 using Ecommerce.Api.Modules.Shipping.Providers;
 using Ecommerce.Api.Modules.Shipping.Strategies;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -12,7 +17,13 @@ namespace Ecommerce.Tests.Unit;
 public class IntegrationMockTests
 {
     private static readonly ShipmentRequest Req = new(Guid.NewGuid(), "HCM", 1m);
-    private static MockIntegrationKit Kit() => new(NullLoggerFactory.Instance);
+    private static MockIntegrationKit Kit()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        return new MockIntegrationKit(NullLoggerFactory.Instance, new AppDbContext(options));
+    }
 
     [Fact]
     public void Fixed_fee_strategy_returns_the_fee()
@@ -30,6 +41,26 @@ public class IntegrationMockTests
     {
         var info = await Kit().CreateShippingProvider().CreateShipmentAsync(Req, default);
         Assert.StartsWith("MOCK-", info.TrackingCode);
+        Assert.Equal($"MOCK-{Req.OrderId:N}", info.TrackingCode);
+    }
+
+    [Fact]
+    public async Task Order_placed_event_persists_an_in_app_notification_for_the_customer()
+    {
+        using var host = TestHost.Create();
+        await using var scope = host.Services.CreateAsyncScope();
+        var userId = Guid.NewGuid();
+        var orderId = Guid.NewGuid();
+
+        await scope.ServiceProvider.GetRequiredService<IEventBus>()
+            .PublishAsync(new OrderPlacedEvent(orderId, userId, 42_000m));
+
+        var notification = await scope.ServiceProvider.GetRequiredService<AppDbContext>()
+            .Set<InAppNotification>()
+            .SingleAsync(n => n.UserId == userId);
+        Assert.Contains(orderId.ToString(), notification.Content);
+        Assert.Contains("42,000", notification.Content);
+        Assert.False(notification.IsRead);
     }
 
     [Fact]
@@ -57,6 +88,8 @@ public class IntegrationMockTests
         await using var scope = host.Services.CreateAsyncScope();
         Assert.IsType<MockIntegrationKit>(scope.ServiceProvider.GetRequiredService<IIntegrationKit>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IShippingProvider>());
+        var shipping = scope.ServiceProvider.GetRequiredService<IShippingService>();
+        Assert.Equal(30_000m, (await shipping.QuoteAsync(Req)).Fee);
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<INotificationChannel>());
     }
 

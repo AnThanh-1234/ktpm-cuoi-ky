@@ -13,9 +13,9 @@ public static class IntegrationModule
             throw new InvalidOperationException(
                 $"AppMode '{mode}' chưa được hỗ trợ; hiện chỉ có Mock (MockIntegrationKit).");
 
-        services.AddSingleton<IIntegrationKit, MockIntegrationKit>();
-        services.AddSingleton(sp => sp.GetRequiredService<IIntegrationKit>().CreateShippingProvider());
-        services.AddSingleton(sp => sp.GetRequiredService<IIntegrationKit>().CreateNotificationChannel());
+        services.AddScoped<IIntegrationKit, MockIntegrationKit>();
+        services.AddScoped(sp => sp.GetRequiredService<IIntegrationKit>().CreateShippingProvider());
+        services.AddScoped(sp => sp.GetRequiredService<IIntegrationKit>().CreateNotificationChannel());
         // Payment: D đăng ký provider của mình; kit chỉ cung cấp bản mock qua CreatePaymentProviders().
         return services;
     }
