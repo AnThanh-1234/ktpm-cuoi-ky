@@ -50,6 +50,24 @@ export default function Header() {
                   {trans(Lang.header.admin_users)}
                 </Button>
               )}
+              {header.isCustomer && (
+                <Button
+                  type="ghost"
+                  size="small"
+                  onClick={() => pushScreen(routes.orders.path)}
+                >
+                  {trans(Lang.header.orders)}
+                </Button>
+              )}
+              {header.isCustomer && (
+                <Button
+                  type="ghost"
+                  size="small"
+                  onClick={() => pushScreen(routes.checkout.path)}
+                >
+                  {trans(Lang.checkout.name)}
+                </Button>
+              )}
               <Typography variant="t2" sx={styles.userName}>
                 {header.userInfo?.name}
               </Typography>

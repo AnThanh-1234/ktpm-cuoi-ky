@@ -1,0 +1,32 @@
+import { OrderStatus, PaymentMethod } from '@/shared/shared.enum'
+
+export interface IOrderLine {
+  productId: string
+  sellerId: string
+  productName: string
+  unitPrice: number
+  quantity: number
+  lineTotal: number
+}
+
+export interface IOrder {
+  id: string
+  customerId: string
+  address: string
+  status: OrderStatus
+  paymentMethod: PaymentMethod
+  paymentUrl: string | null
+  subtotal: number
+  shippingFee: number
+  itemsDiscount: number
+  shippingDiscount: number
+  total: number
+  createdAt: string
+  items: IOrderLine[]
+}
+
+export interface ICheckoutResult {
+  order: IOrder
+  paymentUrl: string | null
+  paymentReference: string | null
+}

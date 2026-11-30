@@ -73,6 +73,7 @@
     "quantity": "quantity",
     "cart": "cart",
     "voucher": "voucher",
+    "paymentMethod": "payment method",
     "order": "order",
     "status": "status",
     "Pending": "pending",

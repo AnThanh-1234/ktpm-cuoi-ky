@@ -24,7 +24,8 @@
   "header": {
     "brand": "Ecommerce",
     "logout": "Log out",
-    "admin_users": "Users"
+    "admin_users": "Users",
+    "orders": "Orders"
   },
   "footer": {
     "copyright": "© {0} Ecommerce. All rights reserved."
@@ -50,6 +51,39 @@
     "confirm_password": "Confirm password",
     "have_account": "Already have an account?",
     "login_here": "Log in here"
+  },
+  "checkout": {
+    "name": "Checkout",
+    "subtitle": "Enter a delivery address and select a payment method.",
+    "address": "Delivery address",
+    "payment_method": "Payment method",
+    "cod": "Cash on delivery (COD)",
+    "momo": "Momo (mock)",
+    "voucher": "Voucher code",
+    "submit": "Place order",
+    "result": "Order created",
+    "mock_payment": "This is a mock payment link; no real charge is made."
+  },
+  "orders": {
+    "name": "Orders",
+    "subtitle": "Track your orders and their processing status.",
+    "empty": "You do not have any orders yet.",
+    "detail": "Order details",
+    "address": "Delivery address",
+    "status": "Status",
+    "payment_method": "Payment",
+    "subtotal": "Subtotal",
+    "shipping_fee": "Shipping fee",
+    "discount": "Discount",
+    "total": "Total",
+    "created_at": "Created",
+    "cancel": "Cancel order",
+    "cancel_confirm": "Are you sure you want to cancel this pending order?",
+    "back_to_list": "Back to orders",
+    "view_detail": "View details",
+    "seller_title": "Store orders",
+    "admin_title": "Order management",
+    "update_status": "Update status"
   },
   "message": {
     "MSE00001": "The {0} field is required.",
