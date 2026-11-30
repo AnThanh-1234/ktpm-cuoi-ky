@@ -74,8 +74,17 @@ public sealed class CatalogService(AppDbContext db, IStockReader stock) : ICatal
     public async Task<ProductResponse> CreateAsync(Guid sellerId, ProductRequest r, CancellationToken ct = default)
     {
         var categoryId = await RequireCategoryAsync(r.CategoryId, ct);
-        var product = Product.Create(sellerId, categoryId, r.Name!, r.Description, r.Price, r.ImageUrl, r.Stock, r.ImageUrls);
+        var variants = ValidateVariants(r.Variants, r.Price);
+        var initialStock = variants.Count > 0 ? variants.Sum(v => v.Stock) : r.Stock;
+
+        var product = Product.Create(sellerId, categoryId, r.Name!, r.Description, r.Price, r.ImageUrl, initialStock, r.ImageUrls);
         db.Set<Product>().Add(product);
+        for (var i = 0; i < variants.Count; i++)
+        {
+            var v = variants[i];
+            db.Set<ProductVariant>().Add(ProductVariant.Create(product.Id, v.Sku, v.Price, v.Stock, v.Attributes, i));
+        }
+
         await db.SaveChangesAsync(ct);
         return (await ToResponsesAsync([product], ct))[0];
     }
@@ -83,7 +92,38 @@ public sealed class CatalogService(AppDbContext db, IStockReader stock) : ICatal
     public async Task<ProductResponse> UpdateAsync(Guid sellerId, Guid id, ProductRequest r, CancellationToken ct = default)
     {
         var product = await FindOwnedAsync(sellerId, id, ct);
-        product.Update(await RequireCategoryAsync(r.CategoryId, ct), r.Name!, r.Description, r.Price, r.ImageUrl, r.ImageUrls);
+        var categoryId = await RequireCategoryAsync(r.CategoryId, ct);
+        var incoming = ValidateVariants(r.Variants, r.Price);
+
+        product.Update(categoryId, r.Name!, r.Description, r.Price, r.ImageUrl, r.ImageUrls);
+
+        if (r.Variants is not null)
+        {
+            var existing = await db.Set<ProductVariant>().Where(v => v.ProductId == product.Id).ToListAsync(ct);
+            var existingById = existing.ToDictionary(v => v.Id);
+            var keptIds = new HashSet<Guid>();
+
+            for (var i = 0; i < incoming.Count; i++)
+            {
+                var v = incoming[i];
+                if (v.Id is { } vid && existingById.TryGetValue(vid, out var match))
+                {
+                    match.Update(v.Sku, v.Price, v.Stock, v.Attributes, i);
+                    keptIds.Add(vid);
+                }
+                else
+                {
+                    db.Set<ProductVariant>().Add(ProductVariant.Create(product.Id, v.Sku, v.Price, v.Stock, v.Attributes, i));
+                }
+            }
+
+            foreach (var old in existing.Where(v => !keptIds.Contains(v.Id)))
+                db.Set<ProductVariant>().Remove(old);
+
+            if (incoming.Count > 0)
+                product.SyncTotalStock(incoming.Sum(v => v.Stock));
+        }
+
         await db.SaveChangesAsync(ct);
         return (await ToResponsesAsync([product], ct))[0];
     }
@@ -162,8 +202,76 @@ public sealed class CatalogService(AppDbContext db, IStockReader stock) : ICatal
     private async Task DeleteAsync(Product product, CancellationToken ct)
     {
         product.MarkDeleted();
+        var variants = await db.Set<ProductVariant>().Where(v => v.ProductId == product.Id).ToListAsync(ct);
+        if (variants.Count > 0) db.Set<ProductVariant>().RemoveRange(variants);
         db.Set<Product>().Remove(product);
         await db.SaveChangesAsync(ct);
+    }
+
+    private sealed record NormalizedVariant(
+        Guid? Id, string? Sku, decimal Price, int Stock, Dictionary<string, string> Attributes);
+
+    private static List<NormalizedVariant> ValidateVariants(List<ProductVariantRequest>? raw, decimal basePrice)
+    {
+        if (raw is null || raw.Count == 0) return [];
+        if (raw.Count > 100)
+            throw ApiException.FieldError("variants", MessageCodes.OutOfRange, "variants", "1", "100");
+
+        var result = new List<NormalizedVariant>(raw.Count);
+        var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var optionValuesByGroup = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var v in raw)
+        {
+            var price = v.Price ?? basePrice;
+            if (price < 0.01m || price > 1_000_000_000m)
+                throw ApiException.FieldError("variants", MessageCodes.OutOfRange, "price", "0.01", "1000000000");
+            if (v.Stock < 0 || v.Stock > 100_000)
+                throw ApiException.FieldError("variants", MessageCodes.OutOfRange, "stock", "0", "100000");
+
+            var sku = string.IsNullOrWhiteSpace(v.Sku) ? null : v.Sku.Trim();
+            if (sku is not null && sku.Length > 64)
+                throw ApiException.FieldError("variants", MessageCodes.MaxLength, "variants", "64");
+
+            var attrs = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (v.Attributes is not null)
+            {
+                foreach (var (k, val) in v.Attributes)
+                {
+                    var key = k?.Trim() ?? "";
+                    var value = val?.Trim() ?? "";
+                    if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(value) || key.Length > 50 || value.Length > 100)
+                        throw ApiException.FieldError("variants", MessageCodes.EnterCorrect, "variants");
+                    attrs[key] = value;
+
+                    if (!optionValuesByGroup.TryGetValue(key, out var values))
+                    {
+                        values = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        optionValuesByGroup[key] = values;
+                    }
+                    values.Add(value);
+                }
+            }
+
+            if (attrs.Count is < 1 or > 2)
+                throw ApiException.FieldError("variants", MessageCodes.OutOfRange, "variants", "1", "2");
+
+            var signature = string.Join("|", attrs
+                .OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(kv => $"{kv.Key.ToLowerInvariant()}={kv.Value.ToLowerInvariant()}"));
+            if (!seenKeys.Add(signature))
+                throw ApiException.FieldError("variants", MessageCodes.AlreadyExists, "variants");
+
+            result.Add(new NormalizedVariant(v.Id, sku, price, v.Stock, attrs));
+        }
+
+        // Tối đa 2 nhóm tùy chọn (vd: Size, Màu), mỗi nhóm tối đa 10 giá trị.
+        if (optionValuesByGroup.Count > 2)
+            throw ApiException.FieldError("variants", MessageCodes.OutOfRange, "variants", "1", "2");
+        if (optionValuesByGroup.Values.Any(set => set.Count > 10))
+            throw ApiException.FieldError("variants", MessageCodes.OutOfRange, "variants", "1", "10");
+
+        return result;
     }
 
     private async Task<PageDto<ProductResponse>> ToResponsesAsync(PageDto<Product> page, CancellationToken ct)
@@ -175,12 +283,28 @@ public sealed class CatalogService(AppDbContext db, IStockReader stock) : ICatal
     private async Task<IReadOnlyList<ProductResponse>> ToResponsesAsync(IReadOnlyList<Product> products, CancellationToken ct)
     {
         if (products.Count == 0) return [];
-        var stocks = await stock.GetStockAsync(products.Select(p => p.Id), ct);
+        var productIds = products.Select(p => p.Id).ToArray();
+        var stocks = await stock.GetStockAsync(productIds, ct);
+        var variantsByProduct = (await db.Set<ProductVariant>().AsNoTracking()
+            .Where(v => productIds.Contains(v.ProductId))
+            .OrderBy(v => v.SortOrder)
+            .ToListAsync(ct))
+            .GroupBy(v => v.ProductId)
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<ProductVariantResponse>)g
+                    .Select(v => new ProductVariantResponse(v.Id, v.Sku, v.Price, v.Stock, v.Attributes))
+                    .ToList());
         var categoryIds = products.Select(p => p.CategoryId).Distinct().ToArray();
         var names = await db.Set<Category>().AsNoTracking().Where(c => categoryIds.Contains(c.Id))
             .ToDictionaryAsync(c => c.Id, c => c.Name, ct);
-        return products.Select(p => new ProductResponse(
-            p.Id, p.SellerId, p.CategoryId, names.GetValueOrDefault(p.CategoryId), p.Name, p.Description,
-            p.Price, p.ImageUrl, p.ImageUrls, p.IsHidden, stocks.GetValueOrDefault(p.Id), p.CreatedAt)).ToList();
+        return products.Select(p =>
+        {
+            var variants = variantsByProduct.GetValueOrDefault(p.Id) ?? [];
+            var totalStock = variants.Count > 0 ? variants.Sum(v => v.Stock) : stocks.GetValueOrDefault(p.Id);
+            return new ProductResponse(
+                p.Id, p.SellerId, p.CategoryId, names.GetValueOrDefault(p.CategoryId), p.Name, p.Description,
+                p.Price, p.ImageUrl, p.ImageUrls, variants, p.IsHidden, totalStock, p.CreatedAt);
+        }).ToList();
     }
 }

@@ -43,3 +43,32 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         b.HasOne<Category>().WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+public sealed class ProductVariantConfiguration : IEntityTypeConfiguration<ProductVariant>
+{
+    public void Configure(EntityTypeBuilder<ProductVariant> b)
+    {
+        b.ToTable("product_variants",
+            t => t.HasCheckConstraint("ck_product_variants_non_negative_stock", "stock >= 0"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Sku).HasMaxLength(64);
+        b.Property(x => x.Price).HasPrecision(18, 2);
+        b.Property(x => x.Stock).IsRequired();
+        b.Property(x => x.SortOrder).IsRequired();
+        b.Property(x => x.Attributes)
+            .HasConversion(
+                v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                v => string.IsNullOrWhiteSpace(v)
+                    ? new Dictionary<string, string>()
+                    : JsonSerializer.Deserialize<Dictionary<string, string>>(v, (JsonSerializerOptions?)null)
+                        ?? new Dictionary<string, string>())
+            .Metadata.SetValueComparer(new ValueComparer<Dictionary<string, string>>(
+                (a, b) => a != null && b != null && a.Count == b.Count
+                    && a.All(kv => b.ContainsKey(kv.Key) && b[kv.Key] == kv.Value),
+                v => v.OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                    .Aggregate(0, (h, kv) => HashCode.Combine(h, kv.Key.GetHashCode(), kv.Value.GetHashCode())),
+                v => new Dictionary<string, string>(v)));
+        b.HasIndex(x => x.ProductId);
+        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

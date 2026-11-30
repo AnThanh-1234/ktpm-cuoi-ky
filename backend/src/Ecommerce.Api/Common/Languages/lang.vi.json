@@ -67,6 +67,8 @@
     "address": "địa chỉ",
     "phone": "số điện thoại",
     "product": "sản phẩm",
+    "description": "mô tả",
+    "variants": "tùy chọn sản phẩm",
     "category": "danh mục",
     "price": "giá",
     "stock": "tồn kho",

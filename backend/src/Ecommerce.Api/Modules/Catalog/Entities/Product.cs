@@ -73,6 +73,8 @@ public sealed class Product : AggregateRoot
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 
+    public void SyncTotalStock(int totalStock) => Raise(new ProductStockSyncedEvent(Id, totalStock));
+
     /// <summary>Gọi trước khi xóa để phát event (Inventory dọn dòng tồn kho).</summary>
     public void MarkDeleted() => Raise(new ProductDeletedEvent(Id, SellerId));
 }

@@ -80,7 +80,12 @@ export default function Home() {
                   {p.categoryName}
                 </Typography>
                 <Typography variant="h5" sx={styles.price}>
-                  {formatMoney(p.price)}
+                  {p.variants &&
+                  p.variants.length > 1 &&
+                  Math.min(...p.variants.map((v) => v.price)) !==
+                    Math.max(...p.variants.map((v) => v.price))
+                    ? trans(Lang.catalog.price_from, [formatMoney(p.price)])
+                    : formatMoney(p.price)}
                 </Typography>
                 <Chip
                   size="small"

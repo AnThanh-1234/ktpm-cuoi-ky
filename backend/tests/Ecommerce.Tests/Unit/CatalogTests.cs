@@ -106,7 +106,7 @@ public class CatalogTests : IDisposable
         var r = await seller.PostAsJsonAsync("/seller/products", new { name = "", price = 0, stock = -1 });
         Assert.Equal(HttpStatusCode.UnprocessableEntity, r.StatusCode);
         var m = (await Json(r)).GetProperty("message");
-        foreach (var field in new[] { "name", "price", "categoryId", "stock" })
+        foreach (var field in new[] { "name", "description", "price", "categoryId", "stock" })
             Assert.True(m.TryGetProperty(field, out _), $"thiếu lỗi cho {field}: {m}");
     }
 
@@ -297,6 +297,116 @@ public class CatalogTests : IDisposable
 
         using var customer = await Customer();
         Assert.Equal(HttpStatusCode.Forbidden, (await customer.PutAsJsonAsync($"/products/{id}/stock", new { quantity = 5 })).StatusCode);
+    }
+
+    // ---------- biến thể / tùy chọn sản phẩm ----------
+    [Fact]
+    public async Task Seller_creates_and_updates_product_with_variants_and_syncs_price_and_stock()
+    {
+        var cat = await NewCategory("Biến thể");
+        var (seller, _) = await Seller();
+
+        // 2 nhóm tùy chọn (Size: M, L x Màu: Đen, Đỏ) -> 4 SKU; biến thể bỏ trống price sẽ kế thừa giá sản phẩm (199000).
+        var createRes = await seller.PostAsJsonAsync("/seller/products", new
+        {
+            name = "Áo khoác biến thể",
+            description = "Mô tả áo khoác có 2 nhóm tùy chọn",
+            price = 199000m,
+            categoryId = cat,
+            stock = 0,
+            variants = new object[]
+            {
+                new { sku = "AO-M-DEN", price = (decimal?)null, stock = 3, attributes = new Dictionary<string, string> { ["Size"] = "M", ["Màu"] = "Đen" } },
+                new { sku = "AO-M-DO", price = (decimal?)210000m, stock = 2, attributes = new Dictionary<string, string> { ["Size"] = "M", ["Màu"] = "Đỏ" } },
+                new { sku = "AO-L-DEN", price = (decimal?)220000m, stock = 0, attributes = new Dictionary<string, string> { ["Size"] = "L", ["Màu"] = "Đen" } },
+                new { sku = "AO-L-DO", price = (decimal?)null, stock = 5, attributes = new Dictionary<string, string> { ["Size"] = "L", ["Màu"] = "Đỏ" } },
+            },
+        });
+        Assert.Equal(HttpStatusCode.OK, createRes.StatusCode);
+        var created = Data(await Json(createRes));
+        var id = Guid.Parse(created.GetProperty("id").GetString()!);
+        var v1Id = Guid.Parse(created.GetProperty("variants")[0].GetProperty("id").GetString()!);
+
+        Assert.Equal(199000m, created.GetProperty("price").GetDecimal());
+        Assert.Equal(10, created.GetProperty("stock").GetInt32());
+        Assert.Equal(4, created.GetProperty("variants").GetArrayLength());
+        Assert.Equal("AO-M-DEN", created.GetProperty("variants")[0].GetProperty("sku").GetString());
+        Assert.Equal(199000m, created.GetProperty("variants")[0].GetProperty("price").GetDecimal()); // kế thừa giá gốc
+
+        // Cập nhật biến thể -> đồng bộ tổng tồn kho sang Inventory (7 + 4 = 11)
+        var updRes = await seller.PutAsJsonAsync($"/seller/products/{id}", new
+        {
+            name = "Áo khoác biến thể",
+            description = "Mô tả đã cập nhật",
+            price = 180000m,
+            categoryId = cat,
+            stock = 0,
+            variants = new object[]
+            {
+                new { id = v1Id, sku = "AO-M-DEN-V2", price = 210000m, stock = 7, attributes = new Dictionary<string, string> { ["Size"] = "M", ["Màu"] = "Đen" } },
+                new { sku = "AO-S-XANH", price = (decimal?)null, stock = 4, attributes = new Dictionary<string, string> { ["Size"] = "S", ["Màu"] = "Xanh" } },
+            },
+        });
+        Assert.Equal(HttpStatusCode.OK, updRes.StatusCode);
+        var updated = Data(await Json(updRes));
+        Assert.Equal(11, updated.GetProperty("stock").GetInt32());
+        Assert.Equal("AO-M-DEN-V2", updated.GetProperty("variants")[0].GetProperty("sku").GetString());
+        Assert.Equal(180000m, updated.GetProperty("variants")[1].GetProperty("price").GetDecimal());
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var inv = await scope.ServiceProvider.GetRequiredService<IStockReader>().GetStockAsync([id]);
+        Assert.Equal(11, inv[id]);
+    }
+
+    [Fact]
+    public async Task Product_variants_enforce_max_2_option_groups_10_values_and_no_duplicates()
+    {
+        var cat = await NewCategory("Validate biến thể");
+        var (seller, _) = await Seller();
+
+        // Quá 10 giá trị trong 1 nhóm tùy chọn -> 422
+        var eleven = Enumerable.Range(1, 11)
+            .Select(i => new { price = 10000m * i, stock = i, attributes = new Dictionary<string, string> { ["Size"] = $"S{i}" } })
+            .ToArray();
+        var tooManyValues = await seller.PostAsJsonAsync("/seller/products", new
+        {
+            name = "Quá 10 giá trị",
+            description = "Mô tả",
+            price = 10000,
+            categoryId = cat,
+            variants = eleven,
+        });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, tooManyValues.StatusCode);
+
+        // Quá 2 nhóm tùy chọn (Size + Màu + Chất liệu) -> 422
+        var threeGroups = await seller.PostAsJsonAsync("/seller/products", new
+        {
+            name = "Quá 2 nhóm",
+            description = "Mô tả",
+            price = 10000,
+            categoryId = cat,
+            variants = new[]
+            {
+                new { price = 10000m, stock = 2, attributes = new Dictionary<string, string> { ["Size"] = "M", ["Màu"] = "Đỏ", ["Chất liệu"] = "Cotton" } },
+            },
+        });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, threeGroups.StatusCode);
+
+        // Trùng thuộc tính -> 422
+        var dup = await seller.PostAsJsonAsync("/seller/products", new
+        {
+            name = "Trùng tùy chọn",
+            description = "Mô tả",
+            price = 10000,
+            categoryId = cat,
+            variants = new[]
+            {
+                new { price = 10000m, stock = 2, attributes = new Dictionary<string, string> { ["Màu"] = "Đỏ" } },
+                new { price = 20000m, stock = 3, attributes = new Dictionary<string, string> { ["màu"] = "đỏ" } },
+            },
+        });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, dup.StatusCode);
+        Assert.True((await Json(dup)).GetProperty("message").TryGetProperty("variants", out _));
     }
 
     // ---------- Composite thuần ----------
