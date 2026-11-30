@@ -16,8 +16,10 @@ export interface IProductFormState {
   price: string
   categoryId: string
   stock: string
-  imageUrl: string
+  imageUrls: string[]
 }
+
+export type ProductFormTextField = Exclude<keyof IProductFormState, 'imageUrls'>
 
 export type ProductFormField = keyof IProductFormState
 

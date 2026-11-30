@@ -48,6 +48,15 @@ export const styles = {
   tableHead: (_: Theme) => ({ p: 0, pb: pxToRem(15), px: pxToRem(16) }),
   tableRow: (_: Theme) => ({ py: pxToRem(12), color: colors.text.white }),
   tableRowOdd: (_: Theme) => ({ bgcolor: '#0A0A0A' }),
+  clickableRow: (_: Theme) => ({
+    cursor: 'pointer',
+    '& td': {
+      transition: 'background-color 0.2s ease',
+    },
+    '&:hover td': {
+      bgcolor: 'rgba(255, 255, 255, 0.08)',
+    },
+  }),
   iconCell: (_: Theme) => ({ pr: 0 }),
   icon: (_: Theme, isExpanded: boolean) => ({
     transform: isExpanded ? 'rotate(90deg)' : 'rotate(-90deg)',

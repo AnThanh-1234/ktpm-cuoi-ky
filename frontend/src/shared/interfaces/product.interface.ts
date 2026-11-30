@@ -8,6 +8,7 @@ export interface IProduct {
   description: string | null
   price: number
   imageUrl: string | null
+  imageUrls: string[]
   isHidden: boolean
   stock: number
   createdAt: string
@@ -28,6 +29,7 @@ export interface IProductRequest {
   description: string
   price: number
   categoryId: string
-  imageUrl: string
+  imageUrl?: string | null
+  imageUrls: string[]
   stock: number
 }

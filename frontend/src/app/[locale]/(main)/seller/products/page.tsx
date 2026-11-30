@@ -4,6 +4,7 @@
  */
 'use client'
 
+import { useRef } from 'react'
 import {
   Box,
   Chip,
@@ -19,12 +20,14 @@ import { PageLayout } from '@/components/page-layout'
 import { Select } from '@/components/select'
 import DataTable, { IColumn } from '@/components/table'
 import { Lang } from '@/i18n/lang'
+import { resolveMediaUrl } from '@/shared/environment'
 import { IProduct } from '@/shared/interfaces/product.interface'
 import { formatMoney, trans } from '@/shared/utils'
 import { styles, useSellerProducts } from '.'
 
 export default function SellerProducts() {
   const sp = useSellerProducts()
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   // Wait for the session, then only render for Seller (others are sent to /403).
   if (!sp.guard.ready || !sp.guard.allowed) return null
@@ -65,17 +68,12 @@ export default function SellerProducts() {
         <Box sx={styles.actions}>
           <Button
             size="small"
-            type="secondary"
-            sx={styles.actionButton}
-            onClick={() => sp.openEdit(p)}
-          >
-            {trans(Lang.seller_products.edit)}
-          </Button>
-          <Button
-            size="small"
             type="danger"
             sx={styles.actionButton}
-            onClick={() => sp.confirmRemove(p)}
+            onClick={(e) => {
+              e.stopPropagation()
+              sp.confirmRemove(p)
+            }}
           >
             {trans(Lang.seller_products.delete)}
           </Button>
@@ -113,6 +111,7 @@ export default function SellerProducts() {
           columns={columns}
           data={sp.data}
           onPageChange={sp.setPage}
+          onRowClick={sp.openEdit}
         />
       </Box>
 
@@ -172,21 +171,97 @@ export default function SellerProducts() {
               onChange={(v) => sp.setField('stock', v)}
               msgError={sp.errors.stock}
             />
-            <Input
-              name="imageUrl"
-              label={trans(Lang.seller_products.f_image)}
-              maxLength={500}
-              value={sp.form.imageUrl}
-              onChange={(v) => sp.setField('imageUrl', v)}
-              msgError={sp.errors.imageUrl}
-            />
+            <Box sx={styles.uploadSection}>
+              <Typography variant="c2">
+                {trans(Lang.seller_products.f_images)}
+              </Typography>
+              <Box sx={styles.uploadRow}>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  name="images"
+                  accept="image/*"
+                  multiple
+                  hidden
+                  onChange={(e) => {
+                    void sp.uploadImages(e.target.files)
+                    e.target.value = ''
+                  }}
+                />
+                <Button
+                  size="small"
+                  type="secondary"
+                  disabled={sp.uploading || sp.form.imageUrls.length >= 10}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  {trans(
+                    sp.uploading
+                      ? Lang.seller_products.uploading
+                      : Lang.seller_products.upload_images,
+                  )}
+                </Button>
+                <Typography variant="c4" sx={styles.uploadHint}>
+                  {trans(Lang.seller_products.upload_hint)}
+                </Typography>
+              </Box>
+              {sp.errors.imageUrls && (
+                <Typography variant="c4" sx={styles.uploadError}>
+                  {sp.errors.imageUrls}
+                </Typography>
+              )}
+              {sp.form.imageUrls.length > 0 && (
+                <Box
+                  sx={styles.previewGrid}
+                  data-testid="product-image-previews"
+                >
+                  {sp.form.imageUrls.map((url, idx) => (
+                    <Box
+                      key={url}
+                      sx={[
+                        styles.previewItem,
+                        idx === 0 && styles.previewItemPrimary,
+                      ]}
+                      title={
+                        idx === 0
+                          ? trans(Lang.seller_products.primary_badge)
+                          : trans(Lang.seller_products.set_primary)
+                      }
+                      onClick={() => sp.setPrimaryImage(url)}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={resolveMediaUrl(url) ?? url}
+                        alt={`${sp.form.name || 'product'}-${idx + 1}`}
+                      />
+                      {idx === 0 && (
+                        <Box sx={styles.primaryTag}>
+                          {trans(Lang.seller_products.primary_badge)}
+                        </Box>
+                      )}
+                      <Box
+                        component="button"
+                        type="button"
+                        aria-label={trans(Lang.seller_products.remove_image)}
+                        sx={styles.removeImageBtn}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          sp.removeImage(url)
+                        }}
+                      >
+                        ×
+                      </Box>
+                    </Box>
+                  ))}
+                </Box>
+              )}
+            </Box>
           </Box>
         </DialogContent>
         <DialogActions sx={styles.formActions}>
           <Button type="secondary" onClick={sp.close}>
             {trans(Lang.common.cancel)}
           </Button>
-          <Button onClick={sp.submit}>
+          <Button disabled={sp.uploading} onClick={sp.submit}>
             {trans(Lang.seller_products.save)}
           </Button>
         </DialogActions>

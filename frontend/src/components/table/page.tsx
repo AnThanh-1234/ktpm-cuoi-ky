@@ -105,9 +105,17 @@ export default function DataTable<T>({ data, ...props }: DataTableProps<T>) {
                 onClick={
                   hasSubRows
                     ? () => _toggleRow(row, index, isExpanded)
-                    : undefined
+                    : props.onRowClick
+                      ? () => props.onRowClick!(row, index)
+                      : undefined
                 }
-                sx={hasSubRows ? { cursor: 'pointer' } : undefined}
+                sx={
+                  props.onRowClick
+                    ? styles.clickableRow
+                    : hasSubRows
+                      ? { cursor: 'pointer' }
+                      : undefined
+                }
               >
                 {hasSubRows && (
                   <TableCell

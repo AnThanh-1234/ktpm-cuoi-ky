@@ -74,7 +74,7 @@ public sealed class CatalogService(AppDbContext db, IStockReader stock) : ICatal
     public async Task<ProductResponse> CreateAsync(Guid sellerId, ProductRequest r, CancellationToken ct = default)
     {
         var categoryId = await RequireCategoryAsync(r.CategoryId, ct);
-        var product = Product.Create(sellerId, categoryId, r.Name!, r.Description, r.Price, r.ImageUrl, r.Stock);
+        var product = Product.Create(sellerId, categoryId, r.Name!, r.Description, r.Price, r.ImageUrl, r.Stock, r.ImageUrls);
         db.Set<Product>().Add(product);
         await db.SaveChangesAsync(ct);
         return (await ToResponsesAsync([product], ct))[0];
@@ -83,7 +83,7 @@ public sealed class CatalogService(AppDbContext db, IStockReader stock) : ICatal
     public async Task<ProductResponse> UpdateAsync(Guid sellerId, Guid id, ProductRequest r, CancellationToken ct = default)
     {
         var product = await FindOwnedAsync(sellerId, id, ct);
-        product.Update(await RequireCategoryAsync(r.CategoryId, ct), r.Name!, r.Description, r.Price, r.ImageUrl);
+        product.Update(await RequireCategoryAsync(r.CategoryId, ct), r.Name!, r.Description, r.Price, r.ImageUrl, r.ImageUrls);
         await db.SaveChangesAsync(ct);
         return (await ToResponsesAsync([product], ct))[0];
     }
@@ -181,6 +181,6 @@ public sealed class CatalogService(AppDbContext db, IStockReader stock) : ICatal
             .ToDictionaryAsync(c => c.Id, c => c.Name, ct);
         return products.Select(p => new ProductResponse(
             p.Id, p.SellerId, p.CategoryId, names.GetValueOrDefault(p.CategoryId), p.Name, p.Description,
-            p.Price, p.ImageUrl, p.IsHidden, stocks.GetValueOrDefault(p.Id), p.CreatedAt)).ToList();
+            p.Price, p.ImageUrl, p.ImageUrls, p.IsHidden, stocks.GetValueOrDefault(p.Id), p.CreatedAt)).ToList();
     }
 }

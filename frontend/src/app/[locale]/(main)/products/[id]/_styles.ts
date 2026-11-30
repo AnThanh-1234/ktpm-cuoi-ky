@@ -17,6 +17,11 @@ export const styles = {
     gap: pxToRem(32),
     gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(0, 1fr)' },
   },
+  gallery: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: pxToRem(12),
+  },
   imageBox: {
     width: '100%',
     aspectRatio: '4 / 3',
@@ -29,6 +34,25 @@ export const styles = {
     borderRadius: pxToRem(8),
     overflow: 'hidden',
     '& img': { width: '100%', height: '100%', objectFit: 'cover' },
+  },
+  thumbs: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: pxToRem(8),
+  },
+  thumb: {
+    width: pxToRem(68),
+    height: pxToRem(68),
+    borderRadius: pxToRem(6),
+    overflow: 'hidden',
+    border: '2px solid transparent',
+    padding: 0,
+    background: 'transparent',
+    cursor: 'pointer',
+    '& img': { width: '100%', height: '100%', objectFit: 'cover' },
+  },
+  thumbActive: {
+    borderColor: 'primary.main',
   },
   info: { display: 'flex', flexDirection: 'column', gap: pxToRem(12) },
   name: { overflowWrap: 'anywhere' },

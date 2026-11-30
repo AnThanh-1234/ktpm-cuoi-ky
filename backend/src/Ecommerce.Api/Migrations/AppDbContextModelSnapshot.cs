@@ -73,6 +73,11 @@ namespace Ecommerce.Api.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("image_url");
 
+                    b.Property<string>("ImageUrls")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("image_urls");
+
                     b.Property<bool>("IsHidden")
                         .HasColumnType("boolean")
                         .HasColumnName("is_hidden");

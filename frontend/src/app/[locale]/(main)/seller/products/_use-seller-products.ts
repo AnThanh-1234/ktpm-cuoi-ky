@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react'
 import { useLocale } from 'next-intl'
 import { Lang } from '@/i18n/lang'
 import apiClient from '@/shared/api-client'
-import { PathApi } from '@/shared/constants'
+import { MAX_FILE_SIZE, PathApi } from '@/shared/constants'
 import {
   FieldErrorMapper,
   extractErrorMessage,
@@ -39,9 +39,11 @@ import {
   ISellerProductForm,
   ProductFormErrors,
   ProductFormField,
+  ProductFormTextField,
 } from '.'
 
 const PAGE_SIZE = 10
+const MAX_IMAGES = 10
 
 const INITIAL_FORM: ISellerProductForm = { page: 1, keyword: '' }
 
@@ -56,7 +58,7 @@ const EMPTY_FORM: IProductFormState = {
   price: '',
   categoryId: '',
   stock: '0',
-  imageUrl: '',
+  imageUrls: [],
 }
 
 export function useSellerProducts() {
@@ -93,8 +95,9 @@ export function useSellerProducts() {
   const [editing, setEditing] = useState<IProduct | null>(null)
   const [form, setForm] = useState<IProductFormState>(EMPTY_FORM)
   const [errors, setErrors] = useState<ProductFormErrors>({})
+  const [uploading, setUploading] = useState(false)
 
-  const setField = (field: ProductFormField, value: string) => {
+  const setField = (field: ProductFormTextField, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }))
     setErrors((prev) => ({ ...prev, [field]: '' }))
   }
@@ -108,19 +111,88 @@ export function useSellerProducts() {
 
   const openEdit = (p: IProduct) => {
     setEditing(p)
+    const imageUrls =
+      p.imageUrls && p.imageUrls.length > 0
+        ? p.imageUrls
+        : p.imageUrl
+          ? [p.imageUrl]
+          : []
     setForm({
       name: p.name,
       description: p.description ?? '',
       price: String(p.price),
       categoryId: p.categoryId,
       stock: String(p.stock),
-      imageUrl: p.imageUrl ?? '',
+      imageUrls,
     })
     setErrors({})
     setOpen(true)
   }
 
   const close = () => setOpen(false)
+
+  const uploadImages = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return
+    const files = Array.from(fileList)
+    if (form.imageUrls.length + files.length > MAX_IMAGES) {
+      setErrors((prev) => ({
+        ...prev,
+        imageUrls: trans(Lang.seller_products.max_images_error),
+      }))
+      return
+    }
+    const invalid = files.some(
+      (f) =>
+        !f.type.startsWith('image/') || f.size <= 0 || f.size > MAX_FILE_SIZE,
+    )
+    if (invalid) {
+      setErrors((prev) => ({
+        ...prev,
+        imageUrls: trans(Lang.seller_products.invalid_image_error),
+      }))
+      return
+    }
+
+    const body = new FormData()
+    files.forEach((f) => body.append('files', f))
+
+    setUploading(true)
+    setErrors((prev) => ({ ...prev, imageUrls: '' }))
+    try {
+      const res = await apiClient.post<
+        unknown,
+        IBaseResponse<{ urls: string[] }>
+      >(PathApi.sellerProductImages, body, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      const urls = res?.data?.urls ?? []
+      if (urls.length > 0) {
+        setForm((prev) => ({
+          ...prev,
+          imageUrls: [...prev.imageUrls, ...urls].slice(0, MAX_IMAGES),
+        }))
+      }
+    } catch {
+      // apiClient shows the shared error dialog.
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const removeImage = (url: string) => {
+    setForm((prev) => ({
+      ...prev,
+      imageUrls: prev.imageUrls.filter((u) => u !== url),
+    }))
+    setErrors((prev) => ({ ...prev, imageUrls: '' }))
+  }
+
+  const setPrimaryImage = (url: string) => {
+    setForm((prev) => ({
+      ...prev,
+      imageUrls: [url, ...prev.imageUrls.filter((u) => u !== url)],
+    }))
+  }
 
   const category: IOptionValue | undefined = categories.options.find(
     (o) => o.value === form.categoryId,
@@ -151,7 +223,8 @@ export function useSellerProducts() {
       description: form.description.trim() || null,
       price: Number(form.price),
       categoryId: form.categoryId,
-      imageUrl: form.imageUrl.trim() || null,
+      imageUrl: form.imageUrls[0] ?? null,
+      imageUrls: form.imageUrls,
       stock: Number(form.stock || 0),
     }
 
@@ -202,9 +275,9 @@ export function useSellerProducts() {
             setter: set('stock'),
             labels: [trans(Lang.seller_products.f_stock)],
           },
-          imageUrl: {
-            setter: set('imageUrl'),
-            labels: [trans(Lang.seller_products.f_image)],
+          imageUrls: {
+            setter: set('imageUrls'),
+            labels: [trans(Lang.seller_products.f_images)],
           },
         }
         await handleUnprocessableErrors(e, fieldMap, dispatch)
@@ -262,9 +335,13 @@ export function useSellerProducts() {
     editing,
     form,
     errors,
+    uploading,
     category,
     setField,
     setCategory,
+    uploadImages,
+    removeImage,
+    setPrimaryImage,
     openCreate,
     openEdit,
     close,

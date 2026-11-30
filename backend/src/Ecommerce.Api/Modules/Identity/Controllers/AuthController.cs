@@ -48,9 +48,18 @@ public sealed class AuthController(AuthService auth, TokenService tokens, ILangu
     [HttpGet("refresh-token"), HttpPost("refresh-token"), AllowAnonymous]
     public async Task<IActionResult> Refresh(CancellationToken ct)
     {
-        var result = await auth.RefreshAsync(Request.Cookies[AuthCookies.Refresh], ct);
-        AuthCookies.Append(Response, result, tokens);
-        return Success(result);
+        try
+        {
+            var result = await auth.RefreshAsync(Request.Cookies[AuthCookies.Refresh], ct);
+            AuthCookies.Append(Response, result, tokens);
+            return Success(result);
+        }
+        catch (ApiException)
+        {
+            // Xóa cookie phiên đã hỏng/hết hạn để proxy phía FE không chặn /login rồi chuyển vòng về /.
+            AuthCookies.Clear(Response);
+            throw;
+        }
     }
 
     [HttpPost("logout"), AllowAnonymous]

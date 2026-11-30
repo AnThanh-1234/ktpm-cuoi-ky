@@ -77,6 +77,7 @@ export const PathApi = {
   categories: '/categories',
   sellerProducts: '/seller/products',
   sellerProduct: (id: string) => `/seller/products/${id}`,
+  sellerProductImages: '/seller/products/images',
   productStock: (id: string) => `/products/${id}/stock`,
   sellerOrders: '/seller/orders',
   sellerOrderStatus: (id: string) => `/seller/orders/${id}/status`,

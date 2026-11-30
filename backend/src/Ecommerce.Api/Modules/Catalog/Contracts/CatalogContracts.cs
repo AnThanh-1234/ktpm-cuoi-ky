@@ -38,6 +38,7 @@ public sealed record ProductResponse(
     string? Description,
     decimal Price,
     string? ImageUrl,
+    IReadOnlyList<string> ImageUrls,
     bool IsHidden,
     int Stock,
     DateTimeOffset CreatedAt);
@@ -49,6 +50,7 @@ public sealed class ProductRequest
     [Range(0.01, 1_000_000_000)] public decimal Price { get; set; }
     [Required] public Guid? CategoryId { get; set; }
     [StringLength(500)] public string? ImageUrl { get; set; }
+    [MaxLength(10)] public List<string>? ImageUrls { get; set; }
     /// <summary>Tồn kho ban đầu (chỉ dùng khi tạo).</summary>
     [Range(0, 100_000)] public int Stock { get; set; }
 }
