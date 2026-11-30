@@ -25,7 +25,8 @@
     "brand": "Ecommerce",
     "logout": "Đăng xuất",
     "admin_users": "Người dùng",
-    "orders": "Đơn hàng"
+    "orders": "Đơn hàng",
+    "seller_products": "Sản phẩm của tôi"
   },
   "footer": {
     "copyright": "© {0} Ecommerce. Bảo lưu mọi quyền."
@@ -198,5 +199,48 @@
     "total": "{0} người dùng",
     "view_table": "Bảng",
     "view_grid": "Lưới"
+  },
+  "catalog": {
+    "name": "Sản phẩm",
+    "title": "Cửa hàng",
+    "subtitle": "Tìm kiếm và xem sản phẩm",
+    "search": "Tìm sản phẩm",
+    "category": "Danh mục",
+    "category_all": "Tất cả danh mục",
+    "total": "{0} sản phẩm",
+    "in_stock": "Còn hàng: {0}",
+    "out_of_stock": "Hết hàng",
+    "view_detail": "Xem chi tiết",
+    "back": "Quay lại danh sách",
+    "description": "Mô tả",
+    "no_description": "Chưa có mô tả.",
+    "sold_by": "Người bán",
+    "not_found": "Không tìm thấy sản phẩm."
+  },
+  "seller_products": {
+    "name": "Sản phẩm của tôi",
+    "subtitle": "Tạo và quản lý sản phẩm của bạn",
+    "create": "Thêm sản phẩm",
+    "edit": "Sửa",
+    "delete": "Xóa",
+    "save": "Lưu",
+    "col_name": "Tên",
+    "col_category": "Danh mục",
+    "col_price": "Giá",
+    "col_stock": "Tồn kho",
+    "col_status": "Trạng thái",
+    "col_action": "Thao tác",
+    "status_visible": "Đang hiển thị",
+    "status_hidden": "Bị Admin ẩn",
+    "form_create": "Thêm sản phẩm",
+    "form_edit": "Sửa sản phẩm",
+    "f_name": "Tên sản phẩm",
+    "f_description": "Mô tả",
+    "f_price": "Giá (VND)",
+    "f_category": "Danh mục",
+    "f_stock": "Tồn kho",
+    "f_image": "Đường dẫn ảnh",
+    "confirm_delete": "Xóa \"{0}\"? Thao tác này không thể hoàn tác.",
+    "search": "Tìm theo tên"
   }
 }

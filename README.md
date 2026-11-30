@@ -48,6 +48,25 @@ Module khác lấy người dùng hiện tại qua `ICurrentUser` (`Modules/Iden
 
 OpenAPI: `http://localhost:5119/openapi/v1.json` (môi trường Development).
 
+### Catalog + Inventory (sản phẩm, danh mục, tồn kho)
+
+| Endpoint | Quyền | Ghi chú |
+| :-- | :-- | :-- |
+| `GET /products?keyword&categoryId&page&take` | công khai | chỉ sản phẩm đang hiển thị; `categoryId` gồm cả danh mục con (Composite) |
+| `GET /products/{id}` | công khai | kèm `stock`; sản phẩm ẩn → 404 |
+| `GET /categories` | công khai | cây danh mục, `productCount` tính cả nhánh con |
+| `GET/POST /seller/products`, `GET/PUT/DELETE /seller/products/{id}` | Seller | chỉ sản phẩm của chính mình (người khác → 404); `stock` ban đầu khi tạo |
+| `PUT /products/{id}/stock` | Seller (của mình) / Admin | đặt tồn kho tuyệt đối |
+| `GET /admin/products`, `POST /admin/products/{id}/hide\|unhide`, `DELETE /admin/products/{id}` | Admin | ẩn/xóa sản phẩm vi phạm |
+| `POST /admin/categories`, `DELETE /admin/categories/{id}` | Admin | không xóa được khi còn danh mục con/sản phẩm (409) |
+
+Module khác dùng `ICatalogService` (đọc sản phẩm, có cờ `IsHidden`), `IInventoryService` (`TryReserveAsync` trừ kho bằng một câu
+`UPDATE ... WHERE quantity >= n`, nhiều dòng trong một transaction; `ReleaseAsync` hoàn kho) và `IStockReader`.
+Tạo/xóa sản phẩm phát `ProductCreatedEvent`/`ProductDeletedEvent`; Inventory nghe để tạo/xóa dòng tồn kho.
+
+Development tự nạp dữ liệu mẫu khi DB chưa có danh mục: người bán `seller@shop.local` / `Seller@123456`, 4 danh mục, 10 sản phẩm
+có tồn kho (tắt bằng `Seed:SampleData=false`).
+
 ## Chạy frontend
 
 ```powershell
@@ -114,7 +133,7 @@ Mỗi module có sẵn `Contracts/` (interface, DTO, event theo kế hoạch m�
 
 | Người | Module | Contracts đã có |
 | :-- | :-- | :-- |
-| B | `Catalog`, `Inventory` | `ICatalogService`, `ICategoryNode`, `IInventoryService`, `ProductDeletedEvent` |
+| B | `Catalog`, `Inventory` | Đã có: CRUD sản phẩm, danh mục (Composite), tìm kiếm, tồn kho nguyên tử, API Seller/Admin, dữ liệu mẫu; FE: trang chủ (tìm kiếm + lọc danh mục), chi tiết sản phẩm, `/seller/products`. Còn thiếu FE: nút "Thêm vào giỏ" (C), `admin/ProductAdminPage` (E). |
 | C | `Cart`, `Promotion` | `ICartService`, `IPriceComponent`/`PriceDecorator`, `IPromotionService` |
 | D | `Ordering`, `Payment` | Đã có checkout facade, state machine, COD/Momo mock providers, callbacks, phân quyền API và migration. Xem [hướng dẫn phần D](docs/part-d-ordering-payment.md). |
 | E | `Shipping`, `Notification`, `Integration/` | `IShippingProvider`, `IShippingFeeStrategy`, `INotificationChannel`, `IIntegrationKit` |

@@ -12,3 +12,9 @@ public interface IInventoryService
     /// <summary>Hoàn kho (hủy đơn).</summary>
     Task ReleaseAsync(IReadOnlyList<StockLine> lines, CancellationToken ct = default);
 }
+
+/// <summary>Đọc tồn kho (tách khỏi <see cref="IInventoryService"/> để không đổi hợp đồng đang dùng).</summary>
+public interface IStockReader
+{
+    Task<IReadOnlyDictionary<Guid, int>> GetStockAsync(IEnumerable<Guid> productIds, CancellationToken ct = default);
+}

@@ -1,10 +1,10 @@
-// Chạy lần lượt các kịch bản nhanh: node e2e/run.mjs [tên...]   (mặc định: auth admin-users)
+// Chạy lần lượt các kịch bản nhanh: node e2e/run.mjs [tên...]   (mặc định: auth admin-users catalog)
 // token-refresh chạy riêng vì cần BE đặt Jwt__AccessMinutes=1 và chờ ~70s: npm run e2e:refresh
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const names = process.argv.slice(2)
-const suites = names.length ? names : ['auth', 'admin-users']
+const suites = names.length ? names : ['auth', 'admin-users', 'catalog']
 let failed = 0
 
 for (const name of suites) {

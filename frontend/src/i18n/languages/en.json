@@ -25,7 +25,8 @@
     "brand": "Ecommerce",
     "logout": "Log out",
     "admin_users": "Users",
-    "orders": "Orders"
+    "orders": "Orders",
+    "seller_products": "My products"
   },
   "footer": {
     "copyright": "© {0} Ecommerce. All rights reserved."
@@ -198,5 +199,48 @@
     "total": "{0} users",
     "view_table": "Table",
     "view_grid": "Grid"
+  },
+  "catalog": {
+    "name": "Products",
+    "title": "Shop",
+    "subtitle": "Search and browse products",
+    "search": "Search products",
+    "category": "Category",
+    "category_all": "All categories",
+    "total": "{0} products",
+    "in_stock": "In stock: {0}",
+    "out_of_stock": "Out of stock",
+    "view_detail": "View details",
+    "back": "Back to products",
+    "description": "Description",
+    "no_description": "No description.",
+    "sold_by": "Seller",
+    "not_found": "Product not found."
+  },
+  "seller_products": {
+    "name": "My products",
+    "subtitle": "Create and manage your products",
+    "create": "Add product",
+    "edit": "Edit",
+    "delete": "Delete",
+    "save": "Save",
+    "col_name": "Name",
+    "col_category": "Category",
+    "col_price": "Price",
+    "col_stock": "Stock",
+    "col_status": "Status",
+    "col_action": "Actions",
+    "status_visible": "Visible",
+    "status_hidden": "Hidden by admin",
+    "form_create": "Add product",
+    "form_edit": "Edit product",
+    "f_name": "Product name",
+    "f_description": "Description",
+    "f_price": "Price (VND)",
+    "f_category": "Category",
+    "f_stock": "Stock",
+    "f_image": "Image URL",
+    "confirm_delete": "Delete \"{0}\"? This cannot be undone.",
+    "search": "Search by name"
   }
 }
