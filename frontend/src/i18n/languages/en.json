@@ -1,4 +1,18 @@
 {
+  "cart": {
+    "title": "Shopping cart",
+    "empty": "Your cart is empty.",
+    "unavailable": "Unavailable at this quantity",
+    "remove": "Remove",
+    "decrease": "Decrease quantity",
+    "increase": "Increase quantity",
+    "subtotal": "Subtotal",
+    "total_quantity": "Total quantity",
+    "continue_shopping": "Continue shopping",
+    "checkout": "Checkout",
+    "retry": "Retry",
+    "out_of_stock": "Error: out of stock"
+  },
   "common": {
     "back_previous_page": "Back to previous page",
     "cancel": "Cancel",

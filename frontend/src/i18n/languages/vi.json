@@ -1,4 +1,18 @@
 {
+  "cart": {
+    "title": "Giỏ hàng",
+    "empty": "Giỏ hàng đang trống.",
+    "unavailable": "Không khả dụng với số lượng này",
+    "remove": "Xóa",
+    "decrease": "Giảm số lượng",
+    "increase": "Tăng số lượng",
+    "subtotal": "Tạm tính",
+    "total_quantity": "Tổng số lượng",
+    "continue_shopping": "Tiếp tục mua hàng",
+    "checkout": "Đặt hàng",
+    "retry": "Thử lại",
+    "out_of_stock": "Lỗi: hết hàng"
+  },
   "common": {
     "back_previous_page": "Quay lại trang trước",
     "cancel": "Hủy",

@@ -4,7 +4,10 @@ namespace Ecommerce.Api.Modules.Cart.Contracts;
 
 // Chủ module: C.
 
-public sealed record CartItemDto(Guid ProductId, string Name, decimal UnitPrice, int Quantity);
+public sealed record CartItemDto(Guid ProductId, string Name, decimal UnitPrice, int Quantity)
+{
+    public bool IsAvailable { get; init; } = true;
+}
 
 public sealed record CartDto(Guid CustomerId, IReadOnlyList<CartItemDto> Items)
 {

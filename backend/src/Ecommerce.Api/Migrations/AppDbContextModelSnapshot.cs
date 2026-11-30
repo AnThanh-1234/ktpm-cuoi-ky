@@ -22,6 +22,43 @@ namespace Ecommerce.Api.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Ecommerce.Api.Modules.Cart.Entities.Cart", b =>
+                {
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("CustomerId")
+                        .HasName("pk_carts");
+
+                    b.ToTable("carts", (string)null);
+                });
+
+            modelBuilder.Entity("Ecommerce.Api.Modules.Cart.Entities.CartItem", b =>
+                {
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.HasKey("CustomerId", "ProductId")
+                        .HasName("pk_cart_items");
+
+                    b.ToTable("cart_items", (string)null);
+                });
+
             modelBuilder.Entity("Ecommerce.Api.Modules.Catalog.Entities.Category", b =>
                 {
                     b.Property<Guid>("Id")
@@ -326,6 +363,16 @@ namespace Ecommerce.Api.Migrations
                     b.ToTable("order_line");
                 });
 
+            modelBuilder.Entity("Ecommerce.Api.Modules.Cart.Entities.CartItem", b =>
+                {
+                    b.HasOne("Ecommerce.Api.Modules.Cart.Entities.Cart", null)
+                        .WithMany("Items")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cart_items_carts_customer_id");
+                });
+
             modelBuilder.Entity("Ecommerce.Api.Modules.Catalog.Entities.Category", b =>
                 {
                     b.HasOne("Ecommerce.Api.Modules.Catalog.Entities.Category", null)
@@ -353,6 +400,11 @@ namespace Ecommerce.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_order_line_order_order_id");
+                });
+
+            modelBuilder.Entity("Ecommerce.Api.Modules.Cart.Entities.Cart", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Ecommerce.Api.Modules.Ordering.Entities.Order", b =>

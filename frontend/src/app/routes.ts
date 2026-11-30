@@ -47,6 +47,12 @@ export const routes: { [key: string]: IRouter } = {
     name: Lang.home.name,
     path: '/',
   }),
+  cart: createRoute({
+    name: Lang.cart.title,
+    path: '/cart',
+    isPrivate: true,
+    roles: ['Customer'],
+  }),
   checkout: createRoute({
     name: Lang.checkout.name,
     path: '/checkout',

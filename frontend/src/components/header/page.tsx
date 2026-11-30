@@ -72,6 +72,15 @@ export default function Header() {
                 <Button
                   type="ghost"
                   size="small"
+                  onClick={() => pushScreen(routes.cart.path)}
+                >
+                  {trans(Lang.cart.title)}
+                </Button>
+              )}
+              {header.isCustomer && (
+                <Button
+                  type="ghost"
+                  size="small"
                   onClick={() => pushScreen(routes.checkout.path)}
                 >
                   {trans(Lang.checkout.name)}

@@ -12,7 +12,7 @@
 | Ordering + Payment (D) | ~90% ✅ | từ ~70%: PR #5 đã sửa 2 lỗi nghiêm trọng và merge | Còn kiểm tra FE (PaymentResult, CancelDialog, seller xem đơn) |
 | Catalog + Inventory (B) | ~85% 🟡 | từ ~5%: backend + FE xong trên nhánh | Còn `seller/SellerOrdersPage`; chờ mở PR và merge |
 | Shipping + Notification + Integration (E) | ~40% | — | Mock + DI xong; thiếu service, handler, FE |
-| Cart + Promotion (C) | ~15% | — | Chỉ có Contracts; chưa có nhánh mới |
+| Cart + Promotion (C) | ~15% | Chỉ có Contracts; chưa có nhánh mới |
 | Frontend | ~50% | từ ~15% | Auth, Admin users, Checkout/Orders (D, đã merge), Catalog + Seller (nhánh) |
 | **Cả dự án (luồng demo)** | **~55%** | từ ~35% | Luồng mua hàng chưa chạy được do thiếu Cart/Shipping/Promotion |
 
@@ -36,7 +36,7 @@
 | :-- | :-- |
 | A: đăng ký, đăng nhập JWT, 3 vai trò; FE login/register | ✅ |
 | B: CRUD sản phẩm + danh mục + tìm kiếm + chi tiết | 🟡 nhánh `feature/catalog-inventory` |
-| C: `CartService` thêm/xóa/sửa | ⬜ |
+| C: `CartService` thêm/xóa/sửa | ✅ |
 | D: Order model, `OrderStatus`, bảng chuyển trạng thái | ✅ |
 | E: phí ship cố định + `MockCarrierProvider` | ✅ |
 
@@ -46,7 +46,7 @@
 | :-- | :-- |
 | A: test ranh giới NetArchTest; API admin users (danh sách, khóa/mở khóa) | ✅ |
 | B: `Composite` danh mục; `StockService` trừ kho nguyên tử; API admin sản phẩm | 🟡 nhánh `feature/catalog-inventory` (trừ kho test 30 người mua song song không âm; Composite có test) |
-| C: voucher, `PriceDecorator` (Voucher, FreeShip), Strategy | ⬜ (mới có base class `PriceDecorator`) |
+| C: voucher, `PriceDecorator` (Voucher, FreeShip), Strategy | ✅ (mới có base class `PriceDecorator`) |
 | D: `PaymentProviderBase`, COD, Momo, callback idempotent, `CheckoutFacade`, hủy đơn, API đơn seller/admin | ✅ (đã sửa lỗi review: callback chỉ bật ở Development + Mock, đơn Momo chưa trả tiền không xác nhận được) |
 | E: Notification InApp nghe `OrderPlaced`; Shipping tạo vận đơn khi `OrderConfirmed` | ⬜ (mới có kênh mock, chưa có handler) |
 
@@ -92,7 +92,7 @@
 | Template Method | D | ✅ (`PaymentProviderBase`) |
 | Abstract Factory | E | ✅ `IIntegrationKit` + `MockIntegrationKit` |
 | Composite | B | 🟡 `CategoryNode`/`ProductLeaf` + test (nhánh Catalog) |
-| Decorator | C | ⬜ mới có base class |
+| Decorator | C | ✅ mới có base class |
 | Bridge | E | ⬜ mới có `NotificationMessage` + `INotificationChannel` |
 
 ## 4. Rủi ro và việc cần làm ngay
