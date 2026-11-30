@@ -52,6 +52,7 @@ public sealed class ProductVariantConfiguration : IEntityTypeConfiguration<Produ
         b.HasKey(x => x.Id);
         b.Property(x => x.Sku).HasMaxLength(64);
         b.Property(x => x.Price).HasPrecision(18, 2);
+        b.Property(x => x.ImageUrl).HasMaxLength(500);
         b.Property(x => x.SortOrder).IsRequired();
         b.Property(x => x.Attributes)
             .HasConversion(

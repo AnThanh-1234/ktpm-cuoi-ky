@@ -5,6 +5,11 @@
 'use client'
 
 import { Dispatch, SetStateAction, useMemo, useState } from 'react'
+import { Lang } from '@/i18n/lang'
+import apiClient from '@/shared/api-client'
+import { MAX_FILE_SIZE, PathApi } from '@/shared/constants'
+import { IBaseResponse } from '@/shared/interfaces/api.interface'
+import { trans } from '@/shared/utils'
 import {
   IBulkSkuDraft,
   IProductFormState,
@@ -24,6 +29,9 @@ export function useProductVariants(
   setErrors: Dispatch<SetStateAction<ProductFormErrors>>,
 ) {
   const [bulk, setBulk] = useState<IBulkSkuDraft>(EMPTY_BULK)
+  const [uploadingVariantKey, setUploadingVariantKey] = useState<string | null>(
+    null,
+  )
 
   const skuRows = useMemo(
     () => buildSkuRows(form.optionGroups, form.skuMap),
@@ -150,9 +158,64 @@ export function useProductVariants(
     setErrors((prev) => ({ ...prev, variants: '' }))
   }
 
+  const uploadVariantImage = async (key: string, file: File | null) => {
+    if (!file) return
+    if (
+      !file.type.startsWith('image/') ||
+      file.size <= 0 ||
+      file.size > MAX_FILE_SIZE
+    ) {
+      setErrors((prev) => ({
+        ...prev,
+        variants: trans(Lang.seller_products.invalid_image_error),
+      }))
+      return
+    }
+
+    const body = new FormData()
+    body.append('files', file)
+
+    setUploadingVariantKey(key)
+    setErrors((prev) => ({ ...prev, variants: '' }))
+    try {
+      const res = await apiClient.post<
+        unknown,
+        IBaseResponse<{ urls: string[] }>
+      >(PathApi.sellerProductImages, body, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      const url = res?.data?.urls?.[0]
+      if (url) {
+        setForm((prev) => ({
+          ...prev,
+          skuMap: {
+            ...prev.skuMap,
+            [key]: { ...(prev.skuMap[key] ?? EMPTY_CELL), imageUrl: url },
+          },
+        }))
+      }
+    } catch {
+      // apiClient shows the shared error dialog.
+    } finally {
+      setUploadingVariantKey(null)
+    }
+  }
+
+  const removeVariantImage = (key: string) => {
+    setForm((prev) => ({
+      ...prev,
+      skuMap: {
+        ...prev.skuMap,
+        [key]: { ...(prev.skuMap[key] ?? EMPTY_CELL), imageUrl: '' },
+      },
+    }))
+    setErrors((prev) => ({ ...prev, variants: '' }))
+  }
+
   return {
     bulk,
     skuRows,
+    uploadingVariantKey,
     resetBulk,
     addOptionGroup,
     removeOptionGroup,
@@ -163,5 +226,7 @@ export function useProductVariants(
     setSkuCell,
     setBulkField,
     applyBulkToAll,
+    uploadVariantImage,
+    removeVariantImage,
   }
 }

@@ -4,16 +4,36 @@ using Ecommerce.Api.Common.Persistence;
 using Ecommerce.Api.Modules.Inventory.Contracts;
 using Ecommerce.Api.Modules.Inventory.Entities;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace Ecommerce.Api.Modules.Inventory.Services;
 
 /// <summary>
-/// Tồn kho. Trừ kho chỉ bằng một câu <c>UPDATE ... WHERE quantity &gt;= @n</c> cho mỗi dòng (không đọc rồi ghi),
-/// nên hai khách mua cùng lúc không thể làm tồn kho âm. Nhiều dòng chạy trong một transaction: thiếu một
-/// dòng là hoàn tác tất cả. Nhánh không-quan-hệ (EF InMemory) chỉ phục vụ test, không dùng ở production.
+/// Tồn kho. Trừ kho nguyên tử bằng câu <c>UPDATE ... WHERE quantity &gt;= @n</c> (không đọc rồi ghi),
+/// nên nhiều khách mua cùng lúc không thể làm tồn kho âm. Trên PostgreSQL, giỏ hàng nhiều dòng dùng 1 câu
+/// <c>UPDATE ... FROM unnest(...)</c> duy nhất trong transaction để giảm còn 1 round-trip DB.
+/// Nhánh không-quan-hệ (EF InMemory) chỉ phục vụ test, không dùng ở production.
 /// </summary>
 public sealed class StockService(AppDbContext db) : IInventoryService, IStockReader
 {
+    private const string BulkReservePostgresSql = """
+        UPDATE stock_items AS s
+        SET quantity = s.quantity - v.qty
+        FROM unnest(@p_ids, @v_ids, @qtys) AS v(product_id, variant_id, qty)
+        WHERE s.product_id = v.product_id
+          AND s.variant_id = v.variant_id
+          AND s.quantity >= v.qty
+        """;
+
+    private const string BulkReleasePostgresSql = """
+        UPDATE stock_items AS s
+        SET quantity = s.quantity + v.qty
+        FROM unnest(@p_ids, @v_ids, @qtys) AS v(product_id, variant_id, qty)
+        WHERE s.product_id = v.product_id
+          AND s.variant_id = v.variant_id
+        """;
+
     public async Task<bool> TryReserveAsync(IReadOnlyList<StockLine> lines, CancellationToken ct = default)
     {
         var merged = Merge(lines);
@@ -26,17 +46,31 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
             ? await db.Database.BeginTransactionAsync(ct)
             : null;
 
-        foreach (var line in merged)
+        if (merged.Length > 1 && db.Database.IsNpgsql())
         {
-            var variantKey = StockItem.NormalizeVariantKey(line.VariantId);
-            var affected = await db.Set<StockItem>()
-                .Where(s => s.ProductId == line.ProductId && s.VariantId == variantKey && s.Quantity >= line.Quantity)
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Quantity, x => x.Quantity - line.Quantity), ct);
-            if (affected == 0)
+            var affected = await db.Database.ExecuteSqlRawAsync(
+                BulkReservePostgresSql, BuildUnnestParams(merged), ct);
+            if (affected != merged.Length)
             {
                 if (own is not null) await own.RollbackAsync(ct);
                 else throw new InvalidOperationException("Không đủ tồn kho trong transaction của nơi gọi; hãy rollback.");
                 return false;
+            }
+        }
+        else
+        {
+            foreach (var line in merged)
+            {
+                var variantKey = StockItem.NormalizeVariantKey(line.VariantId);
+                var affected = await db.Set<StockItem>()
+                    .Where(s => s.ProductId == line.ProductId && s.VariantId == variantKey && s.Quantity >= line.Quantity)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.Quantity, x => x.Quantity - line.Quantity), ct);
+                if (affected == 0)
+                {
+                    if (own is not null) await own.RollbackAsync(ct);
+                    else throw new InvalidOperationException("Không đủ tồn kho trong transaction của nơi gọi; hãy rollback.");
+                    return false;
+                }
             }
         }
 
@@ -58,6 +92,13 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
                     item.Set(item.Quantity + line.Quantity);
             }
             await db.SaveChangesAsync(ct);
+            return;
+        }
+
+        if (merged.Length > 1 && db.Database.IsNpgsql())
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                BulkReleasePostgresSql, BuildUnnestParams(merged), ct);
             return;
         }
 
@@ -113,6 +154,52 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
         db.Set<StockItem>().Add(StockItem.Create(productId, quantity, variantId));
         await db.SaveChangesAsync(ct);
     }
+
+    /// <summary>Đặt tồn kho hàng loạt cho nhiều biến thể của cùng 1 sản phẩm trong 1 transaction + 1 SaveChangesAsync.</summary>
+    public async Task SetStockBatchAsync(
+        Guid productId,
+        IReadOnlyList<(Guid? VariantId, int Quantity)> items,
+        CancellationToken ct = default)
+    {
+        if (items.Count == 0) return;
+
+        var deduped = new Dictionary<Guid, (Guid? VariantId, int Quantity)>();
+        foreach (var (variantId, quantity) in items)
+        {
+            if (quantity < 0) throw ApiException.FieldError("quantity", MessageCodes.OutOfRange, "quantity");
+            deduped[StockItem.NormalizeVariantKey(variantId)] = (variantId, quantity);
+        }
+
+        await using var own = db.Database.IsRelational() && db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(ct)
+            : null;
+
+        var keys = deduped.Keys.ToArray();
+        var existing = await db.Set<StockItem>()
+            .Where(s => s.ProductId == productId && keys.Contains(s.VariantId))
+            .ToDictionaryAsync(s => s.VariantId, ct);
+
+        foreach (var (variantKey, (variantId, quantity)) in deduped.OrderBy(kv => kv.Key))
+        {
+            if (existing.TryGetValue(variantKey, out var row))
+                row.Set(quantity);
+            else
+                db.Set<StockItem>().Add(StockItem.Create(productId, quantity, variantId));
+        }
+
+        await db.SaveChangesAsync(ct);
+        if (own is not null) await own.CommitAsync(ct);
+    }
+
+    private static object[] BuildUnnestParams(StockLine[] merged) =>
+    [
+        new NpgsqlParameter("p_ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid)
+            { Value = merged.Select(l => l.ProductId).ToArray() },
+        new NpgsqlParameter("v_ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid)
+            { Value = merged.Select(l => StockItem.NormalizeVariantKey(l.VariantId)).ToArray() },
+        new NpgsqlParameter("qtys", NpgsqlDbType.Array | NpgsqlDbType.Integer)
+            { Value = merged.Select(l => l.Quantity).ToArray() },
+    ];
 
     private static StockLine[] Merge(IReadOnlyList<StockLine> lines)
     {

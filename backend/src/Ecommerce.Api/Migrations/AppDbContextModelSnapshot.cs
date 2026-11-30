@@ -125,6 +125,11 @@ namespace Ecommerce.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("attributes");
 
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("image_url");
+
                     b.Property<decimal>("Price")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")

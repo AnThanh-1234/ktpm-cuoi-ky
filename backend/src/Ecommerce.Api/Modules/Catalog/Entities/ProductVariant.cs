@@ -12,11 +12,12 @@ public sealed class ProductVariant
     public Guid ProductId { get; private set; }
     public string? Sku { get; private set; }
     public decimal Price { get; private set; }
+    public string? ImageUrl { get; private set; }
     public Dictionary<string, string> Attributes { get; private set; } = new();
     public int SortOrder { get; private set; }
 
     public static ProductVariant Create(
-        Guid productId, string? sku, decimal price, Dictionary<string, string> attributes, int sortOrder)
+        Guid productId, string? sku, decimal price, Dictionary<string, string> attributes, int sortOrder, string? imageUrl = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(price, 0m);
         ArgumentOutOfRangeException.ThrowIfNegative(sortOrder);
@@ -27,18 +28,20 @@ public sealed class ProductVariant
             ProductId = productId,
             Sku = string.IsNullOrWhiteSpace(sku) ? null : sku.Trim(),
             Price = price,
+            ImageUrl = string.IsNullOrWhiteSpace(imageUrl) ? null : imageUrl.Trim(),
             Attributes = new Dictionary<string, string>(attributes),
             SortOrder = sortOrder,
         };
     }
 
-    public void Update(string? sku, decimal price, Dictionary<string, string> attributes, int sortOrder)
+    public void Update(string? sku, decimal price, Dictionary<string, string> attributes, int sortOrder, string? imageUrl = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(price, 0m);
         ArgumentOutOfRangeException.ThrowIfNegative(sortOrder);
 
         Sku = string.IsNullOrWhiteSpace(sku) ? null : sku.Trim();
         Price = price;
+        ImageUrl = string.IsNullOrWhiteSpace(imageUrl) ? null : imageUrl.Trim();
         Attributes = new Dictionary<string, string>(attributes);
         SortOrder = sortOrder;
     }

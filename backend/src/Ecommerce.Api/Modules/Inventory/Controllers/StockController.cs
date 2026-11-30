@@ -15,6 +15,18 @@ public sealed class SetStockRequest
     public Guid? VariantId { get; set; }
 }
 
+public sealed class SetStockBatchItem
+{
+    public Guid? VariantId { get; set; }
+    [Range(0, 100_000)] public int Quantity { get; set; }
+}
+
+public sealed class SetStockBatchRequest
+{
+    [Required, MinLength(1), MaxLength(100)]
+    public List<SetStockBatchItem> Items { get; set; } = [];
+}
+
 /// <summary>Seller chỉnh tồn kho sản phẩm/biến thể của mình; Admin chỉnh được mọi sản phẩm.</summary>
 [Route("products/{id:guid}/stock")]
 [Authorize(Roles = $"{Roles.Seller},{Roles.Admin}")]
@@ -23,10 +35,7 @@ public sealed class StockController(StockService stock, ICatalogService catalog,
     [HttpPut]
     public async Task<IActionResult> Set(Guid id, SetStockRequest request, CancellationToken ct)
     {
-        var product = await catalog.GetProductAsync(id, ct);
-        // Sản phẩm của người khác: giả vờ không tồn tại (giống Catalog).
-        if (product is null || (me.Role == Roles.Seller && product.SellerId != me.Id))
-            throw ApiException.NotFound("product");
+        var product = await RequireAuthorizedProductAsync(id, ct);
 
         if (request.VariantId is { } variantId)
         {
@@ -39,5 +48,37 @@ public sealed class StockController(StockService stock, ICatalogService catalog,
 
         await stock.SetStockAsync(id, request.Quantity, null, ct);
         return Updated(new { productId = id, quantity = request.Quantity });
+    }
+
+    /// <summary>Cập nhật tồn kho hàng loạt cho nhiều biến thể của cùng 1 sản phẩm trong 1 request + 1 transaction.</summary>
+    [HttpPut("batch")]
+    public async Task<IActionResult> SetBatch(Guid id, SetStockBatchRequest request, CancellationToken ct)
+    {
+        var product = await RequireAuthorizedProductAsync(id, ct);
+        var validVariantIds = (product.Variants ?? []).Select(v => v.Id).ToHashSet();
+
+        var updates = new List<(Guid? VariantId, int Quantity)>(request.Items.Count);
+        foreach (var item in request.Items)
+        {
+            if (item.VariantId is { } variantId)
+            {
+                if (variantId == Guid.Empty || !validVariantIds.Contains(variantId))
+                    throw ApiException.NotFound("variant");
+            }
+
+            updates.Add((item.VariantId, item.Quantity));
+        }
+
+        await stock.SetStockBatchAsync(id, updates, ct);
+        return Updated(new { productId = id, updated = updates.Count });
+    }
+
+    private async Task<ProductDto> RequireAuthorizedProductAsync(Guid id, CancellationToken ct)
+    {
+        var product = await catalog.GetProductAsync(id, ct);
+        // Sản phẩm của người khác: giả vờ không tồn tại (giống Catalog).
+        if (product is null || (me.Role == Roles.Seller && product.SellerId != me.Id))
+            throw ApiException.NotFound("product");
+        return product;
     }
 }

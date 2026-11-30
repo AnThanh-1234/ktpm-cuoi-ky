@@ -380,6 +380,36 @@ public class CatalogTests : IDisposable
         var afterAdjust = Data(await Json(await seller.GetAsync($"/seller/products/{id}")));
         Assert.Equal(11, afterAdjust.GetProperty("stock").GetInt32()); // 7 + 4
         Assert.Equal(7, afterAdjust.GetProperty("variants")[0].GetProperty("stock").GetInt32());
+
+        // Chỉnh tồn kho hàng loạt nhiều biến thể trong 1 request PUT /products/{id}/stock/batch
+        var batchRes = await seller.PutAsJsonAsync($"/products/{id}/stock/batch", new
+        {
+            items = new object[]
+            {
+                new { variantId = v1Id, quantity = 12 },
+                new { variantId = newVariantId, quantity = 8 },
+            },
+        });
+        Assert.Equal(HttpStatusCode.OK, batchRes.StatusCode);
+        var afterBatch = Data(await Json(await seller.GetAsync($"/seller/products/{id}")));
+        Assert.Equal(20, afterBatch.GetProperty("stock").GetInt32()); // 12 + 8
+        Assert.Equal(12, afterBatch.GetProperty("variants")[0].GetProperty("stock").GetInt32());
+        Assert.Equal(8, afterBatch.GetProperty("variants")[1].GetProperty("stock").GetInt32());
+
+        // Batch với variantId không tồn tại -> 404; danh sách rỗng -> 422; seller khác -> 404
+        Assert.Equal(HttpStatusCode.NotFound, (await seller.PutAsJsonAsync($"/products/{id}/stock/batch", new
+        {
+            items = new[] { new { variantId = Guid.NewGuid(), quantity = 5 } },
+        })).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await seller.PutAsJsonAsync($"/products/{id}/stock/batch", new
+        {
+            items = Array.Empty<object>(),
+        })).StatusCode);
+        var (otherSeller, _) = await Seller();
+        Assert.Equal(HttpStatusCode.NotFound, (await otherSeller.PutAsJsonAsync($"/products/{id}/stock/batch", new
+        {
+            items = new[] { new { variantId = v1Id, quantity = 1 } },
+        })).StatusCode);
     }
 
     [Fact]
@@ -581,8 +611,41 @@ public class CatalogTests : IDisposable
             categoryId = cat,
             stock = 1,
             imageUrls = new[] { "https://cdn.example.com/product.png" },
+            variants = new[]
+            {
+                new
+                {
+                    sku = "SKU-IMG-1",
+                    price = 12000m,
+                    stock = 3,
+                    imageUrl = "https://cdn.example.com/variant-red.png",
+                    attributes = new Dictionary<string, string> { ["Màu"] = "Đỏ" },
+                },
+            },
         });
         Assert.Equal(HttpStatusCode.OK, okRes.StatusCode);
+        var okData = Data(await Json(okRes));
+        Assert.Equal("https://cdn.example.com/variant-red.png", okData.GetProperty("variants")[0].GetProperty("imageUrl").GetString());
+
+        // Biến thể có imageUrl độc hại -> 422
+        var badVariantImg = await seller.PostAsJsonAsync("/seller/products", new
+        {
+            name = "Ảnh biến thể lỗi",
+            description = "Mô tả",
+            price = 10000m,
+            categoryId = cat,
+            variants = new[]
+            {
+                new
+                {
+                    price = 10000m,
+                    stock = 1,
+                    imageUrl = "javascript:alert(1)",
+                    attributes = new Dictionary<string, string> { ["Màu"] = "Đen" },
+                },
+            },
+        });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, badVariantImg.StatusCode);
     }
 
     [Fact]

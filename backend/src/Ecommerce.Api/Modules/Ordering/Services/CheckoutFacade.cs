@@ -73,27 +73,63 @@ public sealed class CheckoutFacade(
         if (!await inventoryService.TryReserveAsync(stockLines, ct))
             throw ApiException.BadRequest(MessageCodes.OutOfStock, "product");
 
-        db.Set<Order>().Add(order);
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (Exception saveError)
-        {
-            await ReleaseReservationOrThrow(stockLines, saveError, CancellationToken.None);
-            throw;
-        }
-
         PaymentResult payment;
-        try
+        var isImmediateLocalSettlement = order.Total == 0m || method == PaymentMethods.CashOnDelivery;
+        if (isImmediateLocalSettlement)
         {
-            if (order.Total == 0m)
+            // Đơn 0đ hoặc COD không gọi cổng thanh toán ngoài: gán kết quả thanh toán trước khi INSERT
+            // để chỉ cần 1 lần SaveChangesAsync duy nhất (bỏ 1 lượt UPDATE thừa).
+            try
             {
-                const string noPaymentRequired = "NO_PAYMENT_REQUIRED";
-                order.SettleWithoutPayment();
-                payment = new PaymentResult(true, null, noPaymentRequired);
+                if (order.Total == 0m)
+                {
+                    const string noPaymentRequired = "NO_PAYMENT_REQUIRED";
+                    order.SettleWithoutPayment();
+                    payment = new PaymentResult(true, null, noPaymentRequired);
+                }
+                else
+                {
+                    payment = await paymentService.CreatePaymentAsync(
+                        new PaymentRequest(order.Id, order.Total, method), ct);
+                    if (!payment.Success)
+                        throw ApiException.BadRequest(MessageCodes.InvalidPaymentCallback);
+
+                    order.SetPayment(payment);
+                }
             }
-            else
+            catch (Exception paymentError)
+            {
+                await ReleaseReservationOrThrow(stockLines, paymentError, CancellationToken.None);
+                throw;
+            }
+
+            db.Set<Order>().Add(order);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (Exception saveError)
+            {
+                await ReleaseReservationOrThrow(stockLines, saveError, CancellationToken.None);
+                throw;
+            }
+        }
+        else
+        {
+            // Cổng thanh toán trực tuyến (Momo/Mock): lưu đơn Pending trước khi gọi API ngoài,
+            // nếu khởi tạo thanh toán thất bại thì hủy đơn và hoàn kho.
+            db.Set<Order>().Add(order);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (Exception saveError)
+            {
+                await ReleaseReservationOrThrow(stockLines, saveError, CancellationToken.None);
+                throw;
+            }
+
+            try
             {
                 payment = await paymentService.CreatePaymentAsync(
                     new PaymentRequest(order.Id, order.Total, method), ct);
@@ -101,29 +137,28 @@ public sealed class CheckoutFacade(
                     throw ApiException.BadRequest(MessageCodes.InvalidPaymentCallback);
 
                 order.SetPayment(payment);
+                await db.SaveChangesAsync(ct);
             }
-
-            await db.SaveChangesAsync(ct);
-        }
-        catch (Exception paymentError)
-        {
-            try
+            catch (Exception paymentError)
             {
-                await db.Entry(order).ReloadAsync(CancellationToken.None);
-                order.Cancel();
-                await db.SaveChangesAsync(CancellationToken.None);
-                await inventoryService.ReleaseAsync(stockLines, CancellationToken.None);
-            }
-            catch (Exception compensationError)
-            {
-                logger.LogError(compensationError, "Checkout compensation failed for order {OrderId}", order.Id);
-                throw new AggregateException(
-                    $"Payment setup failed and checkout compensation failed for order {order.Id}.",
-                    paymentError,
-                    compensationError);
-            }
+                try
+                {
+                    await db.Entry(order).ReloadAsync(CancellationToken.None);
+                    order.Cancel();
+                    await db.SaveChangesAsync(CancellationToken.None);
+                    await inventoryService.ReleaseAsync(stockLines, CancellationToken.None);
+                }
+                catch (Exception compensationError)
+                {
+                    logger.LogError(compensationError, "Checkout compensation failed for order {OrderId}", order.Id);
+                    throw new AggregateException(
+                        $"Payment setup failed and checkout compensation failed for order {order.Id}.",
+                        paymentError,
+                        compensationError);
+                }
 
-            throw;
+                throw;
+            }
         }
 
         try

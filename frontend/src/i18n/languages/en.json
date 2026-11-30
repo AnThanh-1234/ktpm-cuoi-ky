@@ -272,6 +272,8 @@
     "add_option_value": "Add",
     "sku_table_title": "Variant matrix ({0} SKUs)",
     "col_variant": "Variant",
+    "col_variant_image": "Image",
+    "upload_variant_image": "Photo",
     "col_variant_price": "Price (VND)",
     "col_variant_stock": "Stock",
     "col_variant_sku": "SKU code",

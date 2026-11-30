@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Ecommerce.Api.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261130155802_AddProductMediaVariantsAndOrderVariant")]
+    [Migration("20261130163620_AddProductMediaVariantsAndOrderVariant")]
     partial class AddProductMediaVariantsAndOrderVariant
     {
         /// <inheritdoc />
@@ -127,6 +127,11 @@ namespace Ecommerce.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("attributes");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("image_url");
 
                     b.Property<decimal>("Price")
                         .HasPrecision(18, 2)

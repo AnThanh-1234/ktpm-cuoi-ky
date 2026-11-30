@@ -81,13 +81,14 @@ public sealed class Product : AggregateRoot
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 
-    /// <summary>Phát sự kiện khi thêm biến thể mới để Inventory khởi tạo dòng tồn kho riêng.</summary>
-    public void NotifyVariantCreated(Guid variantId, int initialStock)
-        => Raise(new ProductVariantCreatedEvent(Id, variantId, initialStock));
-
-    /// <summary>Phát sự kiện khi gỡ bỏ biến thể để Inventory dọn dòng tồn kho mồ côi.</summary>
-    public void NotifyVariantDeleted(Guid variantId)
-        => Raise(new ProductVariantDeletedEvent(Id, variantId));
+    /// <summary>Phát 1 sự kiện gom toàn bộ biến thể mới thêm và bị gỡ trong đợt cập nhật để Inventory xử lý hàng loạt.</summary>
+    public void NotifyVariantsSynced(
+        IReadOnlyList<InitialVariantStock> addedVariants,
+        IReadOnlyList<Guid> removedVariantIds)
+    {
+        if (addedVariants.Count == 0 && removedVariantIds.Count == 0) return;
+        Raise(new ProductVariantsSyncedEvent(Id, addedVariants, removedVariantIds));
+    }
 
     /// <summary>Gọi trước khi xóa để phát event (Inventory dọn toàn bộ dòng tồn kho).</summary>
     public void MarkDeleted() => Raise(new ProductDeletedEvent(Id, SellerId));

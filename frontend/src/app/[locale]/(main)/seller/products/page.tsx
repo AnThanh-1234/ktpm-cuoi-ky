@@ -186,6 +186,7 @@ export default function SellerProducts() {
               optionGroups={sp.form.optionGroups}
               skuRows={sp.skuRows}
               bulk={sp.bulk}
+              uploadingVariantKey={sp.uploadingVariantKey}
               error={sp.errors.variants}
               onAddGroup={sp.addOptionGroup}
               onRemoveGroup={sp.removeOptionGroup}
@@ -196,6 +197,8 @@ export default function SellerProducts() {
               onBulkFieldChange={sp.setBulkField}
               onApplyBulkToAll={sp.applyBulkToAll}
               onSkuCellChange={sp.setSkuCell}
+              onUploadVariantImage={sp.uploadVariantImage}
+              onRemoveVariantImage={sp.removeVariantImage}
             />
 
             <ProductImagesField
@@ -213,7 +216,10 @@ export default function SellerProducts() {
           <Button type="secondary" onClick={sp.close}>
             {trans(Lang.common.cancel)}
           </Button>
-          <Button disabled={sp.uploading} onClick={sp.submit}>
+          <Button
+            disabled={sp.uploading || Boolean(sp.uploadingVariantKey)}
+            onClick={sp.submit}
+          >
             {trans(Lang.seller_products.save)}
           </Button>
         </DialogActions>

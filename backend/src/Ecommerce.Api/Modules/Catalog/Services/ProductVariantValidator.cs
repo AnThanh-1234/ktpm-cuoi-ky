@@ -9,6 +9,7 @@ public sealed record NormalizedVariant(
     string? Sku,
     decimal Price,
     int InitialStock,
+    string? ImageUrl,
     Dictionary<string, string> Attributes);
 
 /// <summary>Tách riêng logic kiểm tra hợp lệ biến thể sản phẩm khỏi CatalogService (SRP/DIP).</summary>
@@ -17,7 +18,7 @@ public interface IProductVariantValidator
     IReadOnlyList<NormalizedVariant> Validate(IReadOnlyList<ProductVariantRequest>? raw, decimal basePrice);
 }
 
-public sealed class ProductVariantValidator : IProductVariantValidator
+public sealed class ProductVariantValidator(IProductImageValidator imageValidator) : IProductVariantValidator
 {
     public const int MaxVariants = 100;
     public const int MaxOptionGroups = 2;
@@ -44,6 +45,10 @@ public sealed class ProductVariantValidator : IProductVariantValidator
             var sku = string.IsNullOrWhiteSpace(v.Sku) ? null : v.Sku.Trim();
             if (sku is not null && sku.Length > 64)
                 throw ApiException.FieldError("variants", MessageCodes.MaxLength, "variants", "64");
+
+            var imageUrl = string.IsNullOrWhiteSpace(v.ImageUrl) ? null : v.ImageUrl.Trim();
+            if (imageUrl is not null)
+                imageValidator.ValidateImageUrls(imageUrl, null);
 
             var attrs = new Dictionary<string, string>(StringComparer.Ordinal);
             if (v.Attributes is not null)
@@ -74,7 +79,7 @@ public sealed class ProductVariantValidator : IProductVariantValidator
             if (!seenKeys.Add(signature))
                 throw ApiException.FieldError("variants", MessageCodes.AlreadyExists, "variants");
 
-            result.Add(new NormalizedVariant(v.Id, sku, price, v.Stock, attrs));
+            result.Add(new NormalizedVariant(v.Id, sku, price, v.Stock, imageUrl, attrs));
         }
 
         // Tối đa 2 nhóm tùy chọn (vd: Size, Màu), mỗi nhóm tối đa 10 giá trị.

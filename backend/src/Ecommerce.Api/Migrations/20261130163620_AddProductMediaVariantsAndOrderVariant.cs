@@ -55,6 +55,7 @@ namespace Ecommerce.Api.Migrations
                     product_id = table.Column<Guid>(type: "uuid", nullable: false),
                     sku = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
                     price = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
+                    image_url = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     attributes = table.Column<string>(type: "text", nullable: false),
                     sort_order = table.Column<int>(type: "integer", nullable: false)
                 },

@@ -11,7 +11,8 @@ public sealed record ProductVariantDto(
     Guid ProductId,
     string? Sku,
     decimal Price,
-    IReadOnlyDictionary<string, string> Attributes)
+    IReadOnlyDictionary<string, string> Attributes,
+    string? ImageUrl = null)
 {
     /// <summary>Hiển thị nhãn gọn của tổ hợp biến thể (vd: "Size: M · Màu: Đen").</summary>
     public string FormatLabel()
@@ -52,11 +53,14 @@ public sealed record ProductCreatedEvent(
     int InitialStock,
     IReadOnlyList<InitialVariantStock>? VariantStocks = null) : DomainEvent;
 
-/// <summary>Phát khi thêm biến thể mới vào sản phẩm đã có; Inventory chỉ tạo mới dòng tồn kho (không ghi đè dòng cũ).</summary>
-public sealed record ProductVariantCreatedEvent(Guid ProductId, Guid VariantId, int InitialStock) : DomainEvent;
-
-/// <summary>Phát khi xóa biến thể khỏi sản phẩm; Inventory dọn dòng tồn kho tương ứng.</summary>
-public sealed record ProductVariantDeletedEvent(Guid ProductId, Guid VariantId) : DomainEvent;
+/// <summary>
+/// Phát 1 lần duy nhất cho mỗi đợt cập nhật biến thể của sản phẩm; Inventory xử lý hàng loạt
+/// (chỉ INSERT biến thể mới và DELETE biến thể bị gỡ — không bao giờ ghi đè tồn kho cũ).
+/// </summary>
+public sealed record ProductVariantsSyncedEvent(
+    Guid ProductId,
+    IReadOnlyList<InitialVariantStock> AddedVariants,
+    IReadOnlyList<Guid> RemovedVariantIds) : DomainEvent;
 
 // ---- API (FE) ----
 
@@ -65,7 +69,8 @@ public sealed record ProductVariantResponse(
     string? Sku,
     decimal Price,
     int Stock,
-    IReadOnlyDictionary<string, string> Attributes);
+    IReadOnlyDictionary<string, string> Attributes,
+    string? ImageUrl = null);
 
 public sealed class ProductVariantRequest
 {
@@ -74,6 +79,7 @@ public sealed class ProductVariantRequest
     /// <summary>Nếu bỏ trống sẽ dùng giá gốc của sản phẩm.</summary>
     [Range(0.01, 1_000_000_000)] public decimal? Price { get; set; }
     [Range(0, 100_000)] public int Stock { get; set; }
+    [StringLength(500)] public string? ImageUrl { get; set; }
     public Dictionary<string, string>? Attributes { get; set; }
 }
 

@@ -22,6 +22,7 @@ export interface ISkuCellDraft {
   price: string
   stock: string
   sku: string
+  imageUrl: string
 }
 
 /** Generated row in the SKU matrix table. */

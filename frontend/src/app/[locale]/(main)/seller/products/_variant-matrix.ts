@@ -18,7 +18,12 @@ export const MAX_OPTION_GROUPS = 2
 export const MAX_VALUES_PER_GROUP = 10
 
 export const EMPTY_BULK: IBulkSkuDraft = { price: '', stock: '', sku: '' }
-export const EMPTY_CELL: ISkuCellDraft = { price: '', stock: '0', sku: '' }
+export const EMPTY_CELL: ISkuCellDraft = {
+  price: '',
+  stock: '0',
+  sku: '',
+  imageUrl: '',
+}
 
 export function variantComboKey(attributes: Record<string, string>): string {
   return Object.entries(attributes)
@@ -92,6 +97,7 @@ export function reconstructFromProduct(p: IProduct): {
       price: String(v.price),
       stock: String(v.stock),
       sku: v.sku ?? '',
+      imageUrl: v.imageUrl ?? '',
     }
   }
 

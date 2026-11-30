@@ -272,6 +272,8 @@
     "add_option_value": "Thêm",
     "sku_table_title": "Bảng phân loại hàng ({0} SKU)",
     "col_variant": "Phân loại",
+    "col_variant_image": "Ảnh",
+    "upload_variant_image": "Ảnh",
     "col_variant_price": "Giá (VND)",
     "col_variant_stock": "Tồn kho",
     "col_variant_sku": "Mã SKU",

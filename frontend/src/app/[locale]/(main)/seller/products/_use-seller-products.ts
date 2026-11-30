@@ -166,6 +166,7 @@ export function useSellerProducts() {
         sku: row.cell.sku.trim() || null,
         price: priceStr === '' ? null : Number(priceStr),
         stock: Number(row.cell.stock || 0),
+        imageUrl: row.cell.imageUrl.trim() || null,
         attributes: row.attributes,
       }
     })
@@ -189,22 +190,27 @@ export function useSellerProducts() {
     dispatch(showLoading())
     try {
       const res = editing
-        ? await apiClient.put<unknown, IBaseResponse>(
+        ? await apiClient.put<IProduct, IBaseResponse<IProduct>>(
             PathApi.sellerProduct(editing.id),
             body,
           )
-        : await apiClient.post<unknown, IBaseResponse>(
+        : await apiClient.post<IProduct, IBaseResponse<IProduct>>(
             PathApi.sellerProducts,
             body,
           )
 
-      // Tồn kho thực tế do Inventory quản lý; chỉ gọi PUT /products/{id}/stock
-      // cho sản phẩm/biến thể cũ có số lượng thay đổi tường minh.
+      let updatedProduct = res?.data ?? null
+
+      // Tồn kho thực tế do Inventory quản lý; chỉ gọi endpoint tồn kho cho sản phẩm/biến thể cũ
+      // có số lượng thay đổi tường minh (dùng 1 batch request duy nhất cho nhiều biến thể).
       if (editing) {
         if (!hasVariants && body.stock !== editing.stock) {
           await apiClient.put(PathApi.productStock(editing.id), {
             quantity: body.stock,
           })
+          if (updatedProduct) {
+            updatedProduct = { ...updatedProduct, stock: body.stock }
+          }
         } else if (hasVariants) {
           const prevStockByVariantId = new Map(
             (editing.variants ?? []).map((v) => [v.id, v.stock]),
@@ -213,18 +219,45 @@ export function useSellerProducts() {
             (v): v is typeof v & { id: string } =>
               Boolean(v.id) && prevStockByVariantId.get(v.id!) !== v.stock,
           )
-          for (const v of changedExisting) {
-            await apiClient.put(PathApi.productStock(editing.id), {
-              quantity: v.stock,
-              variantId: v.id,
+          if (changedExisting.length > 0) {
+            await apiClient.put(PathApi.productStockBatch(editing.id), {
+              items: changedExisting.map((v) => ({
+                variantId: v.id,
+                quantity: v.stock,
+              })),
             })
+            if (updatedProduct) {
+              const adjustedMap = new Map(
+                changedExisting.map((v) => [v.id, v.stock]),
+              )
+              const nextVariants = (updatedProduct.variants ?? []).map((v) =>
+                adjustedMap.has(v.id)
+                  ? { ...v, stock: adjustedMap.get(v.id)! }
+                  : v,
+              )
+              updatedProduct = {
+                ...updatedProduct,
+                variants: nextVariants,
+                stock: nextVariants.reduce((sum, v) => sum + v.stock, 0),
+              }
+            }
           }
         }
       }
 
       if (typeof res?.message === 'string') dispatch(showSnackBar(res.message))
       setOpen(false)
-      list.reload()
+
+      // Khi sửa sản phẩm: cập nhật trực tiếp hàng trong state từ response (bỏ hẳn GET /seller/products thừa).
+      if (editing && updatedProduct) {
+        const saved = updatedProduct
+        list.updateItem(
+          (item) => item.id === editing.id,
+          () => saved,
+        )
+      } else {
+        list.reload()
+      }
     } catch (e) {
       if (axios.isAxiosError(e)) {
         const set = (field: ProductFormField) => (message: string) =>

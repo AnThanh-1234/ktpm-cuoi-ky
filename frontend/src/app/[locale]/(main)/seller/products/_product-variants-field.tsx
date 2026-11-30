@@ -8,6 +8,7 @@ import { Box, Chip, Typography } from '@mui/material'
 import { Button } from '@/components/buttons'
 import { Input } from '@/components/input'
 import { Lang } from '@/i18n/lang'
+import { resolveMediaUrl } from '@/shared/environment'
 import { formatMoney, trans } from '@/shared/utils'
 import { IBulkSkuDraft, IOptionGroupDraft, ISkuRow } from './_interface'
 import { styles } from './_styles'
@@ -18,6 +19,7 @@ interface ProductVariantsFieldProps {
   optionGroups: IOptionGroupDraft[]
   skuRows: ISkuRow[]
   bulk: IBulkSkuDraft
+  uploadingVariantKey: string | null
   error?: string
   onAddGroup: () => void
   onRemoveGroup: (groupIndex: number) => void
@@ -32,6 +34,8 @@ interface ProductVariantsFieldProps {
     field: 'price' | 'stock' | 'sku',
     value: string,
   ) => void
+  onUploadVariantImage: (key: string, file: File | null) => Promise<void>
+  onRemoveVariantImage: (key: string) => void
 }
 
 export function ProductVariantsField({
@@ -39,6 +43,7 @@ export function ProductVariantsField({
   optionGroups,
   skuRows,
   bulk,
+  uploadingVariantKey,
   error,
   onAddGroup,
   onRemoveGroup,
@@ -49,6 +54,8 @@ export function ProductVariantsField({
   onBulkFieldChange,
   onApplyBulkToAll,
   onSkuCellChange,
+  onUploadVariantImage,
+  onRemoveVariantImage,
 }: ProductVariantsFieldProps) {
   return (
     <Box sx={styles.variantsSection}>
@@ -180,64 +187,132 @@ export function ProductVariantsField({
               <thead>
                 <tr>
                   <th>{trans(Lang.seller_products.col_variant)}</th>
+                  <th>{trans(Lang.seller_products.col_variant_image)}</th>
                   <th>{trans(Lang.seller_products.col_variant_price)}</th>
                   <th>{trans(Lang.seller_products.col_variant_stock)}</th>
                   <th>{trans(Lang.seller_products.col_variant_sku)}</th>
                 </tr>
               </thead>
               <tbody>
-                {skuRows.map((row, ri) => (
-                  <tr key={row.key} data-testid="sku-row">
-                    <td>{row.label}</td>
-                    <td>
-                      <Box
-                        component="input"
-                        type="number"
-                        min={0}
-                        name={`sku-price-${ri}`}
-                        placeholder={
-                          basePrice
-                            ? trans(
-                                Lang.seller_products.price_inherit_placeholder,
-                                [formatMoney(Number(basePrice))],
-                              )
-                            : ''
-                        }
-                        value={row.cell.price}
-                        onChange={(e) =>
-                          onSkuCellChange(row.key, 'price', e.target.value)
-                        }
-                        sx={styles.skuInput}
-                      />
-                    </td>
-                    <td>
-                      <Box
-                        component="input"
-                        type="number"
-                        min={0}
-                        name={`sku-stock-${ri}`}
-                        value={row.cell.stock}
-                        onChange={(e) =>
-                          onSkuCellChange(row.key, 'stock', e.target.value)
-                        }
-                        sx={styles.skuInput}
-                      />
-                    </td>
-                    <td>
-                      <Box
-                        component="input"
-                        type="text"
-                        maxLength={64}
-                        name={`sku-code-${ri}`}
-                        value={row.cell.sku}
-                        onChange={(e) =>
-                          onSkuCellChange(row.key, 'sku', e.target.value)
-                        }
-                        sx={styles.skuInput}
-                      />
-                    </td>
-                  </tr>
-                ))}
+                {skuRows.map((row, ri) => {
+                  const inputId = `sku-image-input-${ri}`
+                  const isUploadingThis = uploadingVariantKey === row.key
+                  return (
+                    <tr key={row.key} data-testid="sku-row">
+                      <td>{row.label}</td>
+                      <td>
+                        <Box sx={styles.skuImageCell}>
+                          <input
+                            id={inputId}
+                            name={`sku-image-${ri}`}
+                            type="file"
+                            accept="image/*"
+                            hidden
+                            onChange={(e) => {
+                              const file = e.target.files?.[0] ?? null
+                              void onUploadVariantImage(row.key, file)
+                              e.target.value = ''
+                            }}
+                          />
+                          {row.cell.imageUrl ? (
+                            <Box
+                              sx={styles.skuImageThumb}
+                              data-testid={`sku-image-preview-${ri}`}
+                              onClick={() =>
+                                document.getElementById(inputId)?.click()
+                              }
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={
+                                  resolveMediaUrl(row.cell.imageUrl) ??
+                                  row.cell.imageUrl
+                                }
+                                alt={row.label}
+                              />
+                              <Box
+                                component="button"
+                                type="button"
+                                aria-label={trans(
+                                  Lang.seller_products.remove_image,
+                                )}
+                                sx={styles.skuImageRemoveBtn}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  onRemoveVariantImage(row.key)
+                                }}
+                              >
+                                ×
+                              </Box>
+                            </Box>
+                          ) : (
+                            <Box
+                              component="button"
+                              type="button"
+                              disabled={Boolean(uploadingVariantKey)}
+                              sx={styles.skuImageUploadBtn}
+                              onClick={() =>
+                                document.getElementById(inputId)?.click()
+                              }
+                            >
+                              {isUploadingThis
+                                ? '...'
+                                : `+ ${trans(Lang.seller_products.upload_variant_image)}`}
+                            </Box>
+                          )}
+                        </Box>
+                      </td>
+                      <td>
+                        <Box
+                          component="input"
+                          type="number"
+                          min={0}
+                          name={`sku-price-${ri}`}
+                          placeholder={
+                            basePrice
+                              ? trans(
+                                  Lang.seller_products
+                                    .price_inherit_placeholder,
+                                  [formatMoney(Number(basePrice))],
+                                )
+                              : ''
+                          }
+                          value={row.cell.price}
+                          onChange={(e) =>
+                            onSkuCellChange(row.key, 'price', e.target.value)
+                          }
+                          sx={styles.skuInput}
+                        />
+                      </td>
+                      <td>
+                        <Box
+                          component="input"
+                          type="number"
+                          min={0}
+                          name={`sku-stock-${ri}`}
+                          value={row.cell.stock}
+                          onChange={(e) =>
+                            onSkuCellChange(row.key, 'stock', e.target.value)
+                          }
+                          sx={styles.skuInput}
+                        />
+                      </td>
+                      <td>
+                        <Box
+                          component="input"
+                          type="text"
+                          maxLength={64}
+                          name={`sku-code-${ri}`}
+                          value={row.cell.sku}
+                          onChange={(e) =>
+                            onSkuCellChange(row.key, 'sku', e.target.value)
+                          }
+                          sx={styles.skuInput}
+                        />
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </Box>
           </Box>

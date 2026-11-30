@@ -42,34 +42,67 @@ public sealed class CreateStockOnProductCreated(IServiceScopeFactory scopes) : I
     }
 }
 
-/// <summary>Observer: tạo dòng tồn kho cho biến thể mới thêm vào sản phẩm (không bao giờ ghi đè dòng đã tồn tại).</summary>
-public sealed class CreateStockOnProductVariantCreated(IServiceScopeFactory scopes) : IEventHandler<ProductVariantCreatedEvent>
+/// <summary>
+/// Observer (bulk): xử lý hàng loạt biến thể mới thêm và biến thể bị gỡ trong 1 scope + 1 DbContext duy nhất.
+/// Tuyệt đối không ghi đè tồn kho của biến thể đã có.
+/// </summary>
+public sealed class SyncStockOnProductVariantsSynced(IServiceScopeFactory scopes) : IEventHandler<ProductVariantsSyncedEvent>
 {
-    public async Task HandleAsync(ProductVariantCreatedEvent e, CancellationToken ct)
+    public async Task HandleAsync(ProductVariantsSyncedEvent e, CancellationToken ct)
     {
+        if (e.AddedVariants.Count == 0 && e.RemovedVariantIds.Count == 0) return;
+
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        if (await db.Set<StockItem>().AnyAsync(s => s.ProductId == e.ProductId && s.VariantId == e.VariantId, ct))
-            return; // idempotent: tuyệt đối không ghi đè tồn kho thật đang có
+        var needsSave = false;
 
-        db.Set<StockItem>().Add(StockItem.Create(e.ProductId, e.InitialStock, e.VariantId));
-        await db.SaveChangesAsync(ct);
-    }
-}
+        if (e.RemovedVariantIds.Count > 0)
+        {
+            var removedIds = e.RemovedVariantIds.Where(id => id != Guid.Empty).Distinct().ToArray();
+            if (removedIds.Length > 0)
+            {
+                if (db.Database.IsRelational())
+                {
+                    await db.Set<StockItem>()
+                        .Where(s => s.ProductId == e.ProductId && removedIds.Contains(s.VariantId))
+                        .ExecuteDeleteAsync(ct);
+                }
+                else
+                {
+                    var toRemove = await db.Set<StockItem>()
+                        .Where(s => s.ProductId == e.ProductId && removedIds.Contains(s.VariantId))
+                        .ToListAsync(ct);
+                    if (toRemove.Count > 0)
+                    {
+                        db.Set<StockItem>().RemoveRange(toRemove);
+                        needsSave = true;
+                    }
+                }
+            }
+        }
 
-/// <summary>Observer: dọn dòng tồn kho khi biến thể bị xóa khỏi sản phẩm.</summary>
-public sealed class RemoveStockOnProductVariantDeleted(IServiceScopeFactory scopes) : IEventHandler<ProductVariantDeletedEvent>
-{
-    public async Task HandleAsync(ProductVariantDeletedEvent e, CancellationToken ct)
-    {
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var item = await db.Set<StockItem>()
-            .FirstOrDefaultAsync(s => s.ProductId == e.ProductId && s.VariantId == e.VariantId, ct);
-        if (item is null) return;
+        if (e.AddedVariants.Count > 0)
+        {
+            var addedIds = e.AddedVariants.Select(v => v.VariantId).Distinct().ToArray();
+            var existingIds = await db.Set<StockItem>()
+                .Where(s => s.ProductId == e.ProductId && addedIds.Contains(s.VariantId))
+                .Select(s => s.VariantId)
+                .ToHashSetAsync(ct);
 
-        db.Set<StockItem>().Remove(item);
-        await db.SaveChangesAsync(ct);
+            var toAdd = e.AddedVariants
+                .Where(v => !existingIds.Contains(v.VariantId))
+                .Select(v => StockItem.Create(e.ProductId, v.InitialStock, v.VariantId))
+                .ToList();
+
+            if (toAdd.Count > 0)
+            {
+                db.Set<StockItem>().AddRange(toAdd);
+                needsSave = true;
+            }
+        }
+
+        if (needsSave)
+            await db.SaveChangesAsync(ct);
     }
 }
 
@@ -80,6 +113,15 @@ public sealed class RemoveStockOnProductDeleted(IServiceScopeFactory scopes) : I
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        if (db.Database.IsRelational())
+        {
+            await db.Set<StockItem>()
+                .Where(s => s.ProductId == e.ProductId)
+                .ExecuteDeleteAsync(ct);
+            return;
+        }
+
         var items = await db.Set<StockItem>().Where(s => s.ProductId == e.ProductId).ToListAsync(ct);
         if (items.Count == 0) return;
 

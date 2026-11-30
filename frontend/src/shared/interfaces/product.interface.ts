@@ -3,6 +3,7 @@ export interface IProductVariant {
   sku: string | null
   price: number
   stock: number
+  imageUrl?: string | null
   attributes: Record<string, string>
 }
 
@@ -11,6 +12,7 @@ export interface IProductVariantRequest {
   sku?: string | null
   price?: number | null
   stock: number
+  imageUrl?: string | null
   attributes: Record<string, string>
 }
 

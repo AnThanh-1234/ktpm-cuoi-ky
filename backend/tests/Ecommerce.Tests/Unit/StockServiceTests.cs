@@ -166,6 +166,35 @@ public sealed class StockServiceTests : IDisposable
             Assert.Equal(10, afterRelease[v2]);
         }
     }
+
+    [Fact]
+    public async Task Set_stock_batch_updates_existing_and_inserts_missing_in_one_transaction()
+    {
+        var productId = Guid.NewGuid();
+        var v1 = Guid.NewGuid();
+        var v2 = Guid.NewGuid();
+        var v3 = Guid.NewGuid();
+
+        await using (var db = NewDb())
+        {
+            db.Set<StockItem>().Add(StockItem.Create(productId, 3, v1));
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = NewDb())
+        {
+            var service = new StockService(db);
+            await service.SetStockBatchAsync(productId, [(v1, 15), (v2, 9), (v3, 0), (v2, 11)]);
+        }
+
+        await using (var db = NewDb())
+        {
+            var stocks = await new StockService(db).GetVariantStockAsync([v1, v2, v3]);
+            Assert.Equal(15, stocks[v1]);
+            Assert.Equal(11, stocks[v2]); // trùng trong payload lấy giá trị sau cùng
+            Assert.Equal(0, stocks[v3]);
+        }
+    }
 }
 
 public sealed class DevDataSeederTests : IDisposable

@@ -49,18 +49,10 @@ export default function ProductDetail() {
   const dispatch = useAppDispatch()
   const { isLogged, userInfo } = useAppSelector((s) => s.shared)
 
-  const [selectedIndex, setSelectedIndex] = useState(0)
+  const [manualImageUrl, setManualImageUrl] = useState<string | null>(null)
   const [selectedAttrs, setSelectedAttrs] = useState<Record<string, string>>({})
   const [variantError, setVariantError] = useState(false)
   const [quantity, setQuantity] = useState(1)
-
-  const images =
-    product?.imageUrls && product.imageUrls.length > 0
-      ? product.imageUrls
-      : product?.imageUrl
-        ? [product.imageUrl]
-        : []
-  const activeImage = resolveMediaUrl(images[selectedIndex] ?? images[0])
 
   const variants = product?.variants ?? []
   const optionGroups = extractOptionGroups(variants)
@@ -75,6 +67,39 @@ export default function ProductDetail() {
         ),
       ) ?? null)
     : null
+
+  // Ảnh đại diện của biến thể đang chọn (khớp chính xác SKU hoặc khớp theo các tùy chọn đã bấm).
+  const matchedVariantImage = (() => {
+    if (selectedVariant?.imageUrl) return selectedVariant.imageUrl
+    const pickedEntries = Object.entries(selectedAttrs).filter(([, v]) =>
+      Boolean(v),
+    )
+    if (pickedEntries.length === 0) return null
+    const partial = variants.find(
+      (v) =>
+        Boolean(v.imageUrl) &&
+        pickedEntries.every(([k, val]) => (v.attributes ?? {})[k] === val),
+    )
+    return partial?.imageUrl ?? null
+  })()
+
+  const baseImages =
+    product?.imageUrls && product.imageUrls.length > 0
+      ? product.imageUrls
+      : product?.imageUrl
+        ? [product.imageUrl]
+        : []
+  const images = Array.from(
+    new Set([
+      ...baseImages,
+      ...variants
+        .map((v) => v.imageUrl)
+        .filter((u): u is string => Boolean(u && u.trim())),
+    ]),
+  )
+  const activeImageUrl =
+    manualImageUrl ?? matchedVariantImage ?? images[0] ?? null
+  const activeImage = resolveMediaUrl(activeImageUrl)
 
   const priceDisplay = (() => {
     if (!product) return ''
@@ -114,6 +139,7 @@ export default function ProductDetail() {
   const handleSelectAttr = (groupName: string, value: string) => {
     const next = { ...selectedAttrs, [groupName]: value }
     setSelectedAttrs(next)
+    setManualImageUrl(null)
     setVariantError(false)
     const matched = variants.find((v) =>
       optionGroups.every((g) => (v.attributes ?? {})[g.name] === next[g.name]),
@@ -171,10 +197,14 @@ export default function ProductDetail() {
         {product && (
           <Box sx={styles.layout} data-testid="product-detail">
             <Box sx={styles.gallery}>
-              <Box sx={styles.imageBox}>
+              <Box sx={styles.imageBox} data-testid="product-main-image-box">
                 {activeImage ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={activeImage} alt={product.name} />
+                  <img
+                    src={activeImage}
+                    alt={product.name}
+                    data-testid="product-main-image"
+                  />
                 ) : (
                   product.name.charAt(0).toUpperCase()
                 )}
@@ -183,16 +213,14 @@ export default function ProductDetail() {
                 <Box sx={styles.thumbs} data-testid="product-gallery-thumbs">
                   {images.map((url, idx) => {
                     const resolved = resolveMediaUrl(url) ?? url
+                    const isActive = url === activeImageUrl
                     return (
                       <Box
                         key={url}
                         component="button"
                         type="button"
-                        sx={[
-                          styles.thumb,
-                          idx === selectedIndex && styles.thumbActive,
-                        ]}
-                        onClick={() => setSelectedIndex(idx)}
+                        sx={[styles.thumb, isActive && styles.thumbActive]}
+                        onClick={() => setManualImageUrl(url)}
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
