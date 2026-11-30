@@ -72,6 +72,7 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok", mode = app.Configura
 app.MapControllers();
 
 await app.InitializeIdentityAsync();   // migrate (Development) + seed Admin
+await app.SeedDevDataAsync();          // dữ liệu mẫu (Development): người bán, danh mục, sản phẩm
 app.Run();
 
 public partial class Program;   // cho WebApplicationFactory trong tests
