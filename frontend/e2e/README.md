@@ -21,7 +21,7 @@ npx next start -p 4000
 
 ```powershell
 cd frontend
-npm run e2e           # auth + admin-users (~1 phút)
+npm run e2e           # auth + admin-users + catalog (~1,5 phút)
 npm run e2e:refresh   # tự refresh token (~80 giây), BE phải chạy với JWT sống 1 phút
 ```
 
@@ -33,6 +33,7 @@ npm run e2e:refresh   # tự refresh token (~80 giây), BE phải chạy với J
 | :-- | :-- |
 | `auth.mjs` | đăng ký (lỗi client + lỗi 422 từ server đổ về đúng ô), cookie httpOnly, reload giữ phiên, đăng xuất, đăng nhập sai/đúng, tài khoản bị khóa, tiếng Anh, trang 404, không lỗi JS/hydration |
 | `admin-users.mjs` | phân quyền (khách → /login, Customer → 403), tìm kiếm, lọc vai trò, phân trang, khóa/mở khóa có xác nhận, đổi ngôn ngữ khi đã đăng nhập |
+| `catalog.mjs` | trang chủ (tìm kiếm, lọc danh mục, thẻ hết/còn hàng), chi tiết sản phẩm, Seller tạo/sửa/xóa (lỗi 422 đổ về ô, hộp thoại xác nhận), Customer bị chặn ở trang seller |
 | `token-refresh.mjs` | JWT hết hạn → BE trả MSE00037 → FE tự refresh và gọi lại, người dùng không bị đá về đăng nhập |
 
 ## Cấu hình (biến môi trường, đều có mặc định)

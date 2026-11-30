@@ -133,7 +133,7 @@ Mỗi module có sẵn `Contracts/` (interface, DTO, event theo kế hoạch m�
 
 | Người | Module | Contracts đã có |
 | :-- | :-- | :-- |
-| B | `Catalog`, `Inventory` | Đã có: CRUD sản phẩm, danh mục (Composite), tìm kiếm, tồn kho nguyên tử, API Seller/Admin, dữ liệu mẫu. FE chưa làm. |
+| B | `Catalog`, `Inventory` | Đã có: CRUD sản phẩm, danh mục (Composite), tìm kiếm, tồn kho nguyên tử, API Seller/Admin, dữ liệu mẫu; FE: trang chủ (tìm kiếm + lọc danh mục), chi tiết sản phẩm, `/seller/products`. Còn thiếu FE: nút "Thêm vào giỏ" (C), `admin/ProductAdminPage` (E). |
 | C | `Cart`, `Promotion` | `ICartService`, `IPriceComponent`/`PriceDecorator`, `IPromotionService` |
 | D | `Ordering`, `Payment` | Đã có checkout facade, state machine, COD/Momo mock providers, callbacks, phân quyền API và migration. Xem [hướng dẫn phần D](docs/part-d-ordering-payment.md). |
 | E | `Shipping`, `Notification`, `Integration/` | `IShippingProvider`, `IShippingFeeStrategy`, `INotificationChannel`, `IIntegrationKit` |

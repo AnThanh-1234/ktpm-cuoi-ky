@@ -92,6 +92,7 @@ export function useHeader() {
     isLogged: isLogged && !!userInfo,
     isAdmin: isLogged && userInfo?.role === Role.ADMIN,
     isCustomer: isLogged && userInfo?.role === Role.CUSTOMER,
+    isSeller: isLogged && userInfo?.role === Role.SELLER,
     changeLocale,
     submitLogout,
   }
