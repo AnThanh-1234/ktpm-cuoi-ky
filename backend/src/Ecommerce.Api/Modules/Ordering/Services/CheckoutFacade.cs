@@ -94,18 +94,29 @@ public sealed class CheckoutFacade(
         PaymentResult payment;
         try
         {
-            payment = await paymentService.CreatePaymentAsync(
-                new PaymentRequest(order.Id, order.Total, method), ct);
-            if (!payment.Success)
-                throw ApiException.BadRequest(MessageCodes.InvalidPaymentCallback);
+            if (order.Total == 0m)
+            {
+                const string noPaymentRequired = "NO_PAYMENT_REQUIRED";
+                order.SettleWithoutPayment();
+                payment = new PaymentResult(true, null, noPaymentRequired);
+            }
+            else
+            {
+                payment = await paymentService.CreatePaymentAsync(
+                    new PaymentRequest(order.Id, order.Total, method), ct);
+                if (!payment.Success)
+                    throw ApiException.BadRequest(MessageCodes.InvalidPaymentCallback);
 
-            order.SetPayment(payment);
+                order.SetPayment(payment);
+            }
+
             await db.SaveChangesAsync(ct);
         }
         catch (Exception paymentError)
         {
             try
             {
+                await db.Entry(order).ReloadAsync(CancellationToken.None);
                 order.Cancel();
                 await db.SaveChangesAsync(CancellationToken.None);
                 await inventoryService.ReleaseAsync(stockLines, CancellationToken.None);
@@ -122,7 +133,19 @@ public sealed class CheckoutFacade(
             throw;
         }
 
-        await cartService.ClearAsync(customerId, ct);
+        try
+        {
+            await cartService.ClearAsync(customerId, CancellationToken.None);
+        }
+        catch (Exception clearError)
+        {
+            logger.LogError(
+                clearError,
+                "Order {OrderId} was created, but the cart could not be cleared for customer {CustomerId}.",
+                order.Id,
+                customerId);
+        }
+
         return new CheckoutResponse(OrderMapper.ToResponse(order), payment.PayUrl, payment.Reference);
     }
 

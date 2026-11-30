@@ -9,7 +9,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ecommerce.Api.Modules.Ordering.Services;
 
-public sealed class OrderService(AppDbContext db, IInventoryService inventory) : IOrderService, IOrderPaymentService
+public sealed class OrderService(
+    AppDbContext db,
+    IInventoryService inventory,
+    ILogger<OrderService> logger) : IOrderService, IOrderPaymentService
 {
     public async Task<PageDto<OrderResponse>> ListForCustomerAsync(
         Guid customerId,
@@ -44,11 +47,58 @@ public sealed class OrderService(AppDbContext db, IInventoryService inventory) :
             throw ApiException.NotFound("order");
 
         order.Cancel();
-        await SaveOrderAsync(order, ct);
-        await inventory.ReleaseAsync(order.Items
+        var stockLines = order.Items
             .GroupBy(i => i.ProductId)
             .Select(group => new StockLine(group.Key, group.Sum(i => i.Quantity)))
-            .ToArray(), ct);
+            .ToArray();
+
+        try
+        {
+            await inventory.ReleaseAsync(stockLines, ct);
+        }
+        catch (Exception releaseError)
+        {
+            try
+            {
+                await db.Entry(order).ReloadAsync(CancellationToken.None);
+                order.ClearEvents();
+            }
+            catch (Exception reloadError)
+            {
+                logger.LogError(
+                    reloadError,
+                    "Could not reload order {OrderId} after stock release failed.",
+                    order.Id);
+                throw new AggregateException(
+                    $"Stock release and order reload both failed for order {order.Id}.",
+                    releaseError,
+                    reloadError);
+            }
+
+            throw;
+        }
+        try
+        {
+            await SaveOrderAsync(order, ct);
+        }
+        catch (Exception saveError)
+        {
+            try
+            {
+                if (!await inventory.TryReserveAsync(stockLines, CancellationToken.None))
+                    throw new InvalidOperationException("Could not restore stock after order cancellation failed.");
+            }
+            catch (Exception reserveError)
+            {
+                logger.LogError(reserveError, "Could not restore stock after cancellation failed for order {OrderId}", order.Id);
+                throw new AggregateException(
+                    $"Order cancellation and stock compensation both failed for order {order.Id}.",
+                    saveError,
+                    reserveError);
+            }
+
+            throw;
+        }
     }
 
     public async Task<PageDto<SellerOrderResponse>> ListForSellerAsync(
@@ -82,11 +132,51 @@ public sealed class OrderService(AppDbContext db, IInventoryService inventory) :
     public Task TransitionForAdminAsync(Guid orderId, OrderStatus target, CancellationToken ct = default)
         => TransitionAsync(orderId, target, null, ct);
 
-    public async Task<bool> MarkPaidAsync(Guid orderId, string? reference, CancellationToken ct = default)
+    public async Task<bool> MarkPaidAsync(
+        Guid orderId,
+        string method,
+        string? reference,
+        CancellationToken ct = default)
     {
         var order = await FindOrderAsync(orderId, ct);
-        if (order.Status == OrderStatus.Paid && order.PaymentReference == reference)
+        if (!string.Equals(order.PaymentMethod, method, StringComparison.OrdinalIgnoreCase))
+        {
+            logger.LogWarning(
+                "Ignoring payment callback for order {OrderId}: callback method {CallbackMethod} does not match order method {OrderMethod}.",
+                orderId,
+                method,
+                order.PaymentMethod);
             return false;
+        }
+
+        if (order.Status == OrderStatus.Paid)
+        {
+            if (order.PaymentReference != reference)
+            {
+                logger.LogWarning(
+                    "Ignoring duplicate payment callback for paid order {OrderId} with a different reference.",
+                    orderId);
+            }
+
+            return false;
+        }
+
+        if (order.Status == OrderStatus.Cancelled)
+        {
+            logger.LogWarning(
+                "Payment callback received for cancelled order {OrderId}; manual reconciliation may be required.",
+                orderId);
+            return false;
+        }
+
+        if (order.Status != OrderStatus.Pending)
+        {
+            logger.LogWarning(
+                "Ignoring payment callback for order {OrderId} in unexpected state {OrderStatus}.",
+                orderId,
+                order.Status);
+            return false;
+        }
 
         order.Pay(reference);
         try
@@ -97,8 +187,26 @@ public sealed class OrderService(AppDbContext db, IInventoryService inventory) :
         catch (DbUpdateConcurrencyException)
         {
             await db.Entry(order).ReloadAsync(ct);
-            if (order.Status == OrderStatus.Paid && order.PaymentReference == reference)
+            if (order.Status == OrderStatus.Paid)
+            {
+                if (order.PaymentReference != reference)
+                {
+                    logger.LogWarning(
+                        "Ignoring concurrent duplicate payment callback for paid order {OrderId} with a different reference.",
+                        orderId);
+                }
+
                 return false;
+            }
+
+            if (order.Status == OrderStatus.Cancelled)
+            {
+                logger.LogWarning(
+                    "Payment callback raced with cancellation for order {OrderId}; manual reconciliation may be required.",
+                    orderId);
+                return false;
+            }
+
             throw ApiException.Conflict();
         }
     }

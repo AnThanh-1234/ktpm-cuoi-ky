@@ -13,6 +13,7 @@ using Ecommerce.Api.Modules.Promotion.Contracts;
 using Ecommerce.Api.Modules.Shipping.Contracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Ecommerce.Tests.Unit;
 
@@ -24,7 +25,7 @@ public sealed class OrderingPaymentTests
         var db = CreateDb();
         var inventory = new FakeInventory();
         var cart = new FakeCart();
-        var orderService = new OrderService(db, inventory);
+        var orderService = CreateOrderService(db, inventory);
         var payments = CreatePaymentService(orderService);
         var checkout = CreateCheckout(db, cart, inventory, payments);
 
@@ -49,7 +50,7 @@ public sealed class OrderingPaymentTests
         var db = CreateDb();
         var inventory = new FakeInventory();
         var cart = new FakeCart();
-        var orderService = new OrderService(db, inventory);
+        var orderService = CreateOrderService(db, inventory);
         var payments = CreatePaymentService(orderService);
         var checkout = CreateCheckout(db, cart, inventory, payments);
         var checkoutResult = await checkout.CheckoutAsync(cart.CustomerId, new CheckoutRequest
@@ -65,6 +66,7 @@ public sealed class OrderingPaymentTests
         };
 
         await payments.HandleCallbackAsync(PaymentMethods.Momo, callback);
+        callback["reference"] = "MOMO-different-reference";
         await payments.HandleCallbackAsync(PaymentMethods.Momo, callback);
 
         var order = await orderService.GetForCustomerAsync(cart.CustomerId, checkoutResult.Order.Id);
@@ -78,7 +80,7 @@ public sealed class OrderingPaymentTests
         var db = CreateDb();
         var inventory = new FakeInventory();
         var cart = new FakeCart();
-        var orderService = new OrderService(db, inventory);
+        var orderService = CreateOrderService(db, inventory);
         var checkout = CreateCheckout(db, cart, inventory, CreatePaymentService(orderService));
         var result = await checkout.CheckoutAsync(cart.CustomerId, new CheckoutRequest
         {
@@ -120,7 +122,7 @@ public sealed class OrderingPaymentTests
             ]);
         db.Set<Order>().Add(order);
         await db.SaveChangesAsync();
-        var service = new OrderService(db, new FakeInventory());
+        var service = CreateOrderService(db, new FakeInventory());
 
         var sellerPage = await service.ListForSellerAsync(sellerA, new OrderListQuery());
         var error = await Assert.ThrowsAsync<ApiException>(
@@ -131,6 +133,135 @@ public sealed class OrderingPaymentTests
         Assert.Equal(productA, visibleLine.ProductId);
         Assert.Equal(10m, visibleOrder.SellerSubtotal);
         Assert.Equal(StatusCodes.Status403Forbidden, error.StatusCode);
+    }
+
+    [Fact]
+    public void Pending_momo_order_cannot_be_confirmed_before_payment()
+    {
+        var order = CreateOrder(PaymentMethods.Momo);
+
+        var error = Assert.Throws<ApiException>(() => order.Confirm());
+
+        Assert.Equal(StatusCodes.Status400BadRequest, error.StatusCode);
+        Assert.Equal(OrderStatus.Pending, order.Status);
+    }
+
+    [Fact]
+    public void Pending_cod_order_can_be_confirmed()
+    {
+        var order = CreateOrder(PaymentMethods.CashOnDelivery);
+
+        order.Confirm();
+
+        Assert.Equal(OrderStatus.Confirmed, order.Status);
+    }
+
+    [Fact]
+    public async Task Cancel_releases_stock_before_persisting_and_can_be_retried_if_release_fails()
+    {
+        var db = CreateDb();
+        var inventory = new FakeInventory { ReleaseFailuresRemaining = 1 };
+        var customerId = Guid.NewGuid();
+        var order = CreateOrder(PaymentMethods.CashOnDelivery, customerId);
+        db.Set<Order>().Add(order);
+        await db.SaveChangesAsync();
+        var service = CreateOrderService(db, inventory);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.CancelForCustomerAsync(customerId, order.Id));
+        Assert.Equal(OrderStatus.Pending,
+            (await service.GetForCustomerAsync(customerId, order.Id)).Status);
+
+        await service.CancelForCustomerAsync(customerId, order.Id);
+        Assert.Equal(OrderStatus.Cancelled,
+            (await service.GetForCustomerAsync(customerId, order.Id)).Status);
+        Assert.Equal(2, inventory.ReleaseCalls);
+    }
+
+    [Fact]
+    public async Task Cancelled_order_callback_is_ignored_for_manual_reconciliation()
+    {
+        var db = CreateDb();
+        var inventory = new FakeInventory();
+        var customerId = Guid.NewGuid();
+        var order = CreateOrder(PaymentMethods.Momo, customerId);
+        order.Cancel();
+        db.Set<Order>().Add(order);
+        await db.SaveChangesAsync();
+        var service = CreateOrderService(db, inventory);
+
+        var changed = await service.MarkPaidAsync(
+            order.Id, PaymentMethods.Momo, "late-payment-reference");
+
+        Assert.False(changed);
+        Assert.Equal(OrderStatus.Cancelled,
+            (await service.GetForCustomerAsync(customerId, order.Id)).Status);
+    }
+
+    [Fact]
+    public async Task Callback_method_must_match_the_order_payment_method()
+    {
+        var db = CreateDb();
+        var order = CreateOrder(PaymentMethods.CashOnDelivery);
+        db.Set<Order>().Add(order);
+        await db.SaveChangesAsync();
+        var service = CreateOrderService(db, new FakeInventory());
+
+        var changed = await service.MarkPaidAsync(
+            order.Id, PaymentMethods.Momo, "forged-method-reference");
+
+        Assert.False(changed);
+        Assert.Equal(OrderStatus.Pending,
+            (await service.GetForCustomerAsync(order.CustomerId, order.Id)).Status);
+    }
+
+    [Fact]
+    public async Task Zero_total_checkout_skips_provider_and_settles_without_payment()
+    {
+        var db = CreateDb();
+        var inventory = new FakeInventory();
+        var cart = new FakeCart();
+        var orderService = CreateOrderService(db, inventory);
+        var paymentService = CreatePaymentService(orderService);
+        var checkout = CreateCheckout(db, cart, inventory, paymentService, itemDiscount: 20m, shippingDiscount: 5m);
+
+        var result = await checkout.CheckoutAsync(cart.CustomerId, new CheckoutRequest
+        {
+            Address = "12 Nguyen Trai, Quan 1, TP Ho Chi Minh",
+            PaymentMethod = PaymentMethods.Momo,
+        });
+
+        Assert.Equal(0m, result.Order.Total);
+        Assert.Equal(OrderStatus.Paid, result.Order.Status);
+        Assert.Equal("NO_PAYMENT_REQUIRED", result.PaymentReference);
+        Assert.Null(result.PaymentUrl);
+    }
+
+    [Fact]
+    public async Task Cart_clear_failure_does_not_turn_successful_checkout_into_an_error()
+    {
+        var db = CreateDb();
+        var inventory = new FakeInventory();
+        var cart = new FakeCart { ThrowOnClear = true };
+        var orderService = CreateOrderService(db, inventory);
+        var checkout = CreateCheckout(db, cart, inventory, CreatePaymentService(orderService));
+
+        var result = await checkout.CheckoutAsync(cart.CustomerId, new CheckoutRequest
+        {
+            Address = "12 Nguyen Trai, Quan 1, TP Ho Chi Minh",
+            PaymentMethod = PaymentMethods.CashOnDelivery,
+        });
+
+        Assert.Equal(OrderStatus.Pending, result.Order.Status);
+        Assert.Single(await db.Set<Order>().ToListAsync());
+    }
+
+    [Fact]
+    public void Mock_callback_is_disabled_outside_development_and_mock_mode()
+    {
+        Assert.True(MockPaymentCallbackPolicy.IsEnabled("Mock", isDevelopment: true));
+        Assert.False(MockPaymentCallbackPolicy.IsEnabled("Production", isDevelopment: true));
+        Assert.False(MockPaymentCallbackPolicy.IsEnabled("Mock", isDevelopment: false));
     }
 
     private static AppDbContext CreateDb()
@@ -144,17 +275,37 @@ public sealed class OrderingPaymentTests
     private static PaymentService CreatePaymentService(OrderService orders)
         => new([new CodProvider(), new MomoProvider()], orders);
 
+    private static OrderService CreateOrderService(AppDbContext db, FakeInventory inventory)
+        => new(db, inventory, NullLogger<OrderService>.Instance);
+
+    private static Order CreateOrder(string paymentMethod, Guid? customerId = null)
+    {
+        var sellerId = Guid.NewGuid();
+        return Order.Create(
+            Guid.NewGuid(),
+            customerId ?? Guid.NewGuid(),
+            "12 Nguyen Trai, Quan 1, TP Ho Chi Minh",
+            paymentMethod,
+            10m,
+            0m,
+            0m,
+            0m,
+            [OrderLine.Create(Guid.NewGuid(), sellerId, "Test product", 10m, 1)]);
+    }
+
     private static CheckoutFacade CreateCheckout(
         AppDbContext db,
         FakeCart cart,
         FakeInventory inventory,
-        IPaymentService payments)
+        IPaymentService payments,
+        decimal itemDiscount = 0m,
+        decimal shippingDiscount = 0m)
         => new(
             cart,
             new FakeCatalog(),
             inventory,
             new FakeShipping(),
-            new FakePromotion(),
+            new FakePromotion(itemDiscount, shippingDiscount),
             payments,
             db,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<CheckoutFacade>.Instance);
@@ -163,6 +314,7 @@ public sealed class OrderingPaymentTests
     {
         public Guid CustomerId { get; } = Guid.NewGuid();
         public bool Cleared { get; private set; }
+        public bool ThrowOnClear { get; init; }
 
         public Task<CartDto> GetCartAsync(Guid customerId, CancellationToken ct = default)
             => Task.FromResult(new CartDto(customerId,
@@ -170,6 +322,9 @@ public sealed class OrderingPaymentTests
 
         public Task ClearAsync(Guid customerId, CancellationToken ct = default)
         {
+            if (ThrowOnClear)
+                throw new InvalidOperationException("Cart service unavailable.");
+
             Cleared = true;
             return Task.CompletedTask;
         }
@@ -196,6 +351,7 @@ public sealed class OrderingPaymentTests
     {
         public int ReserveCalls { get; private set; }
         public int ReleaseCalls { get; private set; }
+        public int ReleaseFailuresRemaining { get; set; }
 
         public Task<bool> TryReserveAsync(IReadOnlyList<StockLine> lines, CancellationToken ct = default)
         {
@@ -206,6 +362,12 @@ public sealed class OrderingPaymentTests
         public Task ReleaseAsync(IReadOnlyList<StockLine> lines, CancellationToken ct = default)
         {
             ReleaseCalls++;
+            if (ReleaseFailuresRemaining > 0)
+            {
+                ReleaseFailuresRemaining--;
+                throw new InvalidOperationException("Inventory service unavailable.");
+            }
+
             return Task.CompletedTask;
         }
     }
@@ -216,10 +378,10 @@ public sealed class OrderingPaymentTests
             => Task.FromResult(new ShippingQuote(5m, 3));
     }
 
-    private sealed class FakePromotion : IPromotionService
+    private sealed class FakePromotion(decimal itemDiscount = 0m, decimal shippingDiscount = 0m) : IPromotionService
     {
         public Task<PromotionResult> ApplyAsync(
             string? voucherCode, decimal subtotal, decimal shippingFee, CancellationToken ct = default)
-            => Task.FromResult(new PromotionResult(0m, 0m, voucherCode));
+            => Task.FromResult(new PromotionResult(itemDiscount, shippingDiscount, voucherCode));
     }
 }

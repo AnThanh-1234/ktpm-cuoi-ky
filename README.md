@@ -16,9 +16,8 @@ cd backend
 # Đặt mật khẩu PostgreSQL của máy bạn (không commit vào appsettings.json)
 dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=ecommerce;Username=postgres;Password=<mật khẩu>" --project src/Ecommerce.Api
 
-dotnet restore --source https://api.nuget.org/v3/index.json
 dotnet run --project src/Ecommerce.Api      # http://localhost:5119/health
-dotnet test --no-restore                     # chạy trên DB trong bộ nhớ, không cần PostgreSQL
+dotnet test                                  # chạy trên DB trong bộ nhớ, không cần PostgreSQL
 ```
 
 Lần đầu: tạo database `ecommerce` trong PostgreSQL. Ở môi trường Development, API tự áp migration và
@@ -26,8 +25,7 @@ tạo tài khoản Admin mẫu khi khởi động (`Seed:Admin` trong `appsettin
 `admin@shop.local` / `Admin@123456`. Production phải đặt `Jwt__Key` (≥ 32 ký tự) bằng biến môi trường và không dùng tài khoản mẫu.
 
 Migration mới: `dotnet ef migrations add <Tên> --project src/Ecommerce.Api --output-dir Migrations`
-(công cụ `dotnet-ef` đã khai báo trong `dotnet-tools.json`; lần đầu chạy
-`dotnet tool restore --add-source https://api.nuget.org/v3/index.json`).
+(công cụ `dotnet-ef` đã khai báo trong `dotnet-tools.json`, chạy `dotnet tool restore` một lần).
 
 ### Identity (người dùng, đăng nhập, vai trò)
 
@@ -109,10 +107,10 @@ Mọi response (thành công và lỗi) có dạng `{ statusCode, message, data 
   test `LanguageCatalogTests` đảm bảo vi/en ở BE khớp nhau và mọi `MessageCodes` đều có bản dịch.
 - Ngôn ngữ: FE gửi `Accept-Language` (vi mặc định, en); BE dịch theo header đó.
 
-## Trạng thái module B–E
+## Khung cho module B–E
 
-Các module được đăng ký trong `Program.cs`. Chủ module chỉ dùng `Contracts/` của module khác; xem thêm
-[quy tắc ranh giới](#quy-tắc-ranh-giới).
+Mỗi module có sẵn `Contracts/` (interface, DTO, event theo kế hoạch mục 6) và `XxxModule.cs` với `AddXxxModule()`
+đã gọi ở `Program.cs`. Chủ module chỉ cần điền phần `// TODO(x)` và thêm entity/migration/controller.
 
 | Người | Module | Contracts đã có |
 | :-- | :-- | :-- |
@@ -121,10 +119,9 @@ Các module được đăng ký trong `Program.cs`. Chủ module chỉ dùng `Co
 | D | `Ordering`, `Payment` | Đã có checkout facade, state machine, COD/Momo mock providers, callbacks, phân quyền API và migration. Xem [hướng dẫn phần D](docs/part-d-ordering-payment.md). |
 | E | `Shipping`, `Notification`, `Integration/` | `IShippingProvider`, `IShippingFeeStrategy`, `INotificationChannel`, `IIntegrationKit` |
 
-Các module B/C/E vẫn cần hoàn tất service của mình để gọi được luồng checkout trong bản tích hợp. Quy ước chung:
-controller kế thừa `ApiControllerBase`, lỗi ném `ApiException`, danh sách dùng `PageOptions` + `ToPageAsync`;
-mã lỗi mới bắt đầu từ `MSE10xxx` và cần thêm bản dịch ở BE/FE. Contracts là chỗ cả nhóm phụ thuộc: sửa
-của người khác phải báo chủ module trong PR.
+Quy ước: controller kế thừa `ApiControllerBase`, lỗi ném `ApiException`, danh sách dùng `PageOptions` + `ToPageAsync`,
+FE dùng `usePaginatedList` + `DataTable`/`GridView`; mã lỗi mới của module bắt đầu từ `MSE10xxx` (thêm ở cả BE và FE).
+Contracts là chỗ cả nhóm phụ thuộc: sửa của người khác phải báo chủ module trong PR.
 
 ## Quy tắc ranh giới
 

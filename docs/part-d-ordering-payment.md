@@ -12,11 +12,14 @@ Ordering mà gọi `IOrderPaymentService`.
 2. `CheckoutFacade` kiểm tra giỏ, đọc lại sản phẩm hiện hành, lấy phí ship và mức giảm giá.
 3. Facade yêu cầu Inventory giữ tồn kho nguyên tử, lưu đơn + các dòng sản phẩm (snapshot tên/giá/SellerId),
    tạo yêu cầu thanh toán rồi xóa giỏ.
-4. Đơn COD bắt đầu ở `Pending`; đơn Momo cũng bắt đầu `Pending` cho tới callback thanh toán thành công,
-   khi đó chuyển thành `Paid`.
-5. Seller/Admin chỉ được chuyển trạng thái theo State: `Pending|Paid → Confirmed → Shipping → Delivered`.
+4. Đơn COD bắt đầu ở `Pending` và có thể được xác nhận. Đơn Momo phải nhận callback thanh toán thành công
+   để chuyển `Pending → Paid` trước khi xác nhận. Nếu tổng tiền bằng 0, checkout bỏ qua provider và tự đánh
+   dấu `Paid` với reference `NO_PAYMENT_REQUIRED`.
+5. Seller/Admin chỉ được chuyển trạng thái theo State: COD `Pending → Confirmed`; Momo `Pending → Paid → Confirmed`;
+   sau đó `Confirmed → Shipping → Delivered`.
    Khi xác nhận, phát `OrderConfirmedEvent` sau SaveChanges để Shipping/Notification có thể xử lý độc lập.
-6. Customer chỉ được hủy đơn của mình khi `Pending`; sau khi đổi trạng thái, tồn kho được hoàn lại.
+6. Customer chỉ được hủy đơn của mình khi `Pending`; hệ thống hoàn kho trước khi lưu trạng thái `Cancelled`,
+   để lỗi hoàn kho không làm đơn bị hủy mất khả năng thử lại.
    Đơn đã thanh toán/xác nhận không thể bị hủy theo luồng demo.
 
 | API | Quyền | Mục đích |
@@ -29,7 +32,7 @@ Ordering mà gọi `IOrderPaymentService`.
 | `POST /seller/orders/{id}/status` | Seller | Chuyển đơn sang Confirmed/Shipping/Delivered |
 | `GET /admin/orders` | Admin | Danh sách tất cả đơn |
 | `POST /admin/orders/{id}/status` | Admin | Cập nhật trạng thái theo State hợp lệ |
-| `POST /payments/momo/callback` | Public callback | Xử lý callback Momo mock, lặp lại an toàn |
+| `POST /payments/momo/callback` | Public callback (chỉ Development + `AppMode=Mock`) | Xử lý callback Momo mock, lặp lại an toàn |
 
 Tất cả API giữ response envelope hiện có `{ statusCode, message, data }`; `OrderStatus` được JSON hóa thành
 chuỗi. Danh sách dùng chung page response, tối đa 50 đơn mỗi trang. Seller/Admin không thể gán trạng thái
@@ -47,6 +50,10 @@ tùy ý: state machine chỉ cho phép bước kế tiếp hợp lệ.
   COD và Momo chỉ cung cấp các bước khác nhau.
 - **Observer** — Order phát OrderPlaced/OrderConfirmed/OrderCancelled và PaymentSucceeded; hạ tầng chung phát
   các event sau khi `SaveChanges` thành công.
+
+`MockIntegrationKit` của module E có provider với code `mock`, nhưng hiện không được đăng ký vào
+`PaymentService`; phần D đăng ký `cod` và `momo` riêng. Đây là hai code khác nhau, không phải hai provider
+cùng xử lý một payment method.
 
 ## Chạy backend
 
@@ -98,18 +105,27 @@ Content-Type: application/json
 }
 ```
 
-Gửi lại cùng callback không chuyển trạng thái lần nữa. Callback demo **không xác minh chữ ký Momo** và
-endpoint cho phép gọi công khai; tuyệt đối không dùng cấu hình/provider này ở môi trường nhận thanh toán
-thật. Khi nối sandbox thật, cần thay phần gửi yêu cầu và xác minh chữ ký/currency/amount/reference trong
-`MomoProvider`.
+Endpoint callback chỉ hoạt động khi **đồng thời** môi trường là Development và `AppMode=Mock`. Nó không xác minh
+chữ ký Momo; tuyệt đối không bật callback mock ở môi trường nhận thanh toán thật. Callback trùng, callback có
+reference khác sau khi đơn đã Paid, callback sai payment method, hoặc callback đến sau khi đơn đã Cancelled
+không đổi trạng thái; trường hợp reference lạ/đơn đã hủy được ghi log để đối soát. Khi nối sandbox thật, cần
+thay phần gửi yêu cầu và xác minh chữ ký/currency/amount/reference trong `MomoProvider`, đồng thời triển khai
+callback endpoint riêng có xác thực chữ ký.
+
+Nếu thao tác xóa giỏ lỗi sau khi Order và payment đã lưu, checkout vẫn trả kết quả đơn thành công và ghi log
+lỗi dọn giỏ để tránh client tạo lại đơn chỉ vì nhận lỗi response. Điều này **không phải idempotency key**:
+double-click đồng thời vẫn cần được giải quyết bằng cơ chế chống trùng nếu yêu cầu ở bản production.
+
+Đơn nhiều Seller vẫn là một Order với trạng thái chung. Seller không thể chuyển trạng thái cho đơn chứa hàng
+của shop khác; chỉ Admin có thể xử lý loại đơn này trong bản hiện tại.
 
 ## Giới hạn khi ghép nhóm
 
 Checkout phụ thuộc `ICartService`, `ICatalogService`, `IInventoryService`, `IShippingService` và
 `IPromotionService`. Các module B/C/E trong repository hiện vẫn có TODO đăng ký một số service; API host
-vẫn khởi động để các thành viên làm song song, nhưng checkout chỉ hoạt động sau khi service của các module
-đó được triển khai/đăng ký. `dotnet test` kiểm tra các service D bằng fake collaborators nên không cần
-PostgreSQL hoặc chờ module khác.
+hiện có thể fail khi khởi động ở Development vì DI validation phát hiện thiếu `IInventoryService`. Các
+collaborator của checkout cũng cần được triển khai/đăng ký trước khi checkout tích hợp hoạt động.
+`dotnet test` dùng fake collaborators nên vẫn kiểm tra được nghiệp vụ D mà không cần chờ module khác.
 
 Trong bản demo hiện tại, một đơn là một Order aggregate và có thể chứa nhiều SellerId. Seller chỉ nhận
 các dòng hàng của shop mình và subtotal tương ứng; không nhận tổng tiền/chi tiết sản phẩm của Seller khác.

@@ -20,12 +20,13 @@ public sealed class PaymentService(
         IDictionary<string, string> data,
         CancellationToken ct = default)
     {
-        var callback = GetProvider(method).VerifyCallback(data);
+        var provider = GetProvider(method);
+        var callback = provider.VerifyCallback(data);
         if (!callback.IsValid)
             throw ApiException.BadRequest(MessageCodes.InvalidPaymentCallback);
 
         if (callback.Paid)
-            await orders.MarkPaidAsync(callback.OrderId, callback.Reference, ct);
+            await orders.MarkPaidAsync(callback.OrderId, provider.Code, callback.Reference, ct);
     }
 
     private IPaymentProvider GetProvider(string method)

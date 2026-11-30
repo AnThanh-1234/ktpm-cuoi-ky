@@ -84,5 +84,5 @@ public interface IOrderService
 public interface IOrderPaymentService
 {
     /// <returns>True only when this call changed the order to Paid.</returns>
-    Task<bool> MarkPaidAsync(Guid orderId, string? reference, CancellationToken ct = default);
+    Task<bool> MarkPaidAsync(Guid orderId, string method, string? reference, CancellationToken ct = default);
 }

@@ -76,9 +76,17 @@ public sealed class Order : AggregateRoot
         Raise(new PaymentSucceededEvent(Id, PaymentMethod));
     }
 
+    public void SettleWithoutPayment()
+    {
+        Status = State.Pay();
+        PaymentReference = "NO_PAYMENT_REQUIRED";
+        UpdatedAt = DateTimeOffset.UtcNow;
+        Version++;
+    }
+
     public void Confirm()
     {
-        Status = State.Confirm();
+        Status = State.Confirm(PaymentMethod);
         UpdatedAt = DateTimeOffset.UtcNow;
         Version++;
         Raise(new OrderConfirmedEvent(Id, CustomerId));

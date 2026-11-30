@@ -45,13 +45,14 @@ Tài liệu này giải thích phần D theo góc nhìn nghiệp vụ, kiến tr
 ### State machine
 
 ```text
-Pending --Pay--> Paid --Confirm--> Confirmed --Ship--> Shipping --Deliver--> Delivered
-Pending --Confirm---------------> Confirmed
+COD:  Pending --Confirm--> Confirmed --Ship--> Shipping --Deliver--> Delivered
+Momo: Pending --Pay-----> Paid --Confirm--> Confirmed
 Pending --Cancel--> Cancelled
 ```
 
-Chuyển trạng thái không hợp lệ sẽ trả lỗi thay vì gán tùy ý. Ví dụ: `Delivered` không thể hủy; `Pending`
-không thể chuyển thẳng sang `Shipping`. Các hành động được khai báo trong
+Chuyển trạng thái không hợp lệ sẽ trả lỗi thay vì gán tùy ý. Ví dụ: `Delivered` không thể hủy; Momo `Pending`
+chưa thanh toán không thể xác nhận, và `Pending` không thể chuyển thẳng sang `Shipping`. Đơn tổng tiền bằng 0
+được checkout đánh dấu `Paid` mà không gọi cổng thanh toán. Các hành động được khai báo trong
 [OrderState.cs](../backend/src/Ecommerce.Api/Modules/Ordering/States/OrderState.cs), còn entity gọi State
 thay vì tự viết điều kiện ở từng controller.
 
@@ -96,7 +97,8 @@ thiện là `CheckoutFacade`.
    giảm không âm và không vượt quá phần tiền tương ứng.
 6. **Giữ tồn kho:** gọi `TryReserveAsync`. Nếu không đủ hàng thì dừng trước khi tạo đơn.
 7. **Lưu Order:** thêm aggregate vào `AppDbContext`, lưu Order và OrderLine.
-8. **Tạo thanh toán:** `IPaymentService` chọn provider. Sau khi provider thành công, lưu payment URL/reference.
+8. **Tạo thanh toán:** nếu tổng tiền dương, `IPaymentService` chọn provider; nếu bằng 0 thì bỏ qua provider,
+   đánh dấu Paid với reference `NO_PAYMENT_REQUIRED`.
 9. **Dọn giỏ:** chỉ xóa giỏ sau khi lưu đơn và thiết lập thanh toán thành công.
 10. **Trả response:** DTO của đơn cùng payment URL/reference (nếu có).
 
@@ -104,6 +106,11 @@ Nếu lưu Order thất bại sau khi reserve kho, facade cố gọi `ReleaseAsy
 khi đã lưu Order, facade hủy đơn và hoàn kho. Đây là **compensation** cho các bước đã xảy ra; nó không phải
 distributed transaction giữa PostgreSQL và các hệ thống ngoài. Nếu cả thao tác chính lẫn compensation cùng
 thất bại, lỗi được ghi log và ném `AggregateException`, không giả vờ thành công.
+
+Khi hủy đơn, code gọi `ReleaseAsync` trước khi lưu `Cancelled`. Nếu release báo lỗi, trạng thái trong DB vẫn
+Pending để có thể thử lại; nếu lưu trạng thái hủy thất bại sau khi release thành công, code thử reserve lại
+kho. Tính đúng đắn cuối cùng còn phụ thuộc Inventory triển khai thao tác release/reserve nguyên tử hoặc có
+idempotency phù hợp.
 
 ## 5. Payment và callback
 
@@ -117,10 +124,11 @@ thất bại, lỗi được ghi log và ném `AggregateException`, không giả
 
 - `MomoProvider` hiện trả URL dạng `mock://momo/pay/...` và reference giả.
 - Đơn ban đầu `Pending`; callback hợp lệ báo đã thanh toán thì `OrderService.MarkPaidAsync` chuyển thành `Paid`.
+- Callback mock chỉ được bật khi môi trường Development và `AppMode=Mock`.
 - Callback lặp lại cùng order/reference không được coi như một lần thanh toán mới. Service kiểm tra trạng thái
   đã Paid và xử lý xung đột concurrency bằng cách reload rồi xác định callback đã được áp dụng hay chưa.
-- Callback demo **không xác minh chữ ký, amount hoặc currency của Momo**. Endpoint là anonymous để phục vụ demo;
-  tuyệt đối không public triển khai này để nhận tiền thật.
+- Callback demo **không xác minh chữ ký, amount hoặc currency của Momo**. Endpoint là anonymous trong môi trường
+  Development để phục vụ demo; tuyệt đối không bật callback mock khi nhận tiền thật.
 
 ### Vì sao Payment không sửa trực tiếp Order?
 
@@ -209,6 +217,8 @@ repository tự viết cho Order trong phần D.
 - Tiền dùng `decimal` với precision `(18,2)`, không dùng floating point cho phép tính tiền.
 - `Version` được cấu hình là concurrency token. Khi hai thao tác ghi cùng lúc, EF có thể phát hiện
   `DbUpdateConcurrencyException`; code trả conflict hoặc reload để xử lý callback idempotent.
+- Callback trùng hoặc reference khác sau khi đơn đã Paid không thay đổi đơn; callback đến sau khi hủy được log
+  để đối soát và trả thành công để tránh retry vô hạn. Callback của phương thức không khớp Order bị bỏ qua.
 - `DateTimeOffset` giữ thông tin offset cho thời điểm tạo/cập nhật.
 - `Order` là aggregate root; `OrderLine` được lưu cùng aggregate, không cho controller ghi trực tiếp entity.
 - Domain event được publish sau SaveChanges. Vì event bus trong bộ nhớ không có durable delivery, không nên
@@ -322,13 +332,18 @@ Các file `InventoryModule.cs`, `CartModule.cs` và `CatalogModule.cs` hiện c�
 cần `IInventoryService`; `CheckoutFacade` cần `ICartService`, `ICatalogService`, Inventory, Shipping và
 Promotion. Vì vậy:
 
-- Trang web có thể chạy và đăng nhập, nhưng catalog chưa có sản phẩm thật.
+- DI validation có thể làm API host lỗi ngay khi khởi động do thiếu `IInventoryService`.
+- Catalog chưa có sản phẩm thật.
 - Checkout form có thể mở, nhưng chưa thể hoàn thành checkout thật nếu collaborator chưa được đăng ký.
-- Trong lần test web ngày 30/11/2026, `GET /orders?page=1&take=50` trả HTTP 500 do thiếu service tích hợp;
-  đây không phải lỗi tạo database.
+- Trong lần test web ngày 30/11/2026, trước khi đăng ký concrete `OrderService`, `GET /orders?page=1&take=50`
+  trả HTTP 500 do thiếu service tích hợp. Với đăng ký DI đã được sửa theo review, lỗi thiếu `IInventoryService`
+  được phát hiện sớm khi host khởi động thay vì đợi đến request.
 - Không nên thêm mock production để che lỗi thiếu module. Dùng fake trong tests; production cần implementation
   thật từ chủ module B/C/E.
 - Momo là `mock://`, callback không có chữ ký. Không dùng để nhận thanh toán thật.
+- Callback mock chỉ chạy trong Development + `AppMode=Mock`.
+- Checkout chưa có Idempotency-Key nên double-click đồng thời vẫn có thể tạo hai đơn. Nếu xóa giỏ lỗi sau khi
+  tạo Order, API trả kết quả đơn thành công và ghi log thay vì trả lỗi khiến client thử tạo lại.
 
 ## 11. Câu hỏi vấn đáp thường gặp
 
