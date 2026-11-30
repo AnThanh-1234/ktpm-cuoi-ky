@@ -89,6 +89,11 @@ frontend/src/app/[locale]/(main)/
 
 ### 2.2. Biểu đồ Class — Logical View (4+1 Architecture View)
 
+![Biểu đồ Class Phần B — Logical View (4+1 Architecture)](./images/part-b-logical-class-diagram.png)
+
+<details>
+<summary>Xem mã nguồn sơ đồ Mermaid (Class Diagram)</summary>
+
 ```mermaid
 classDiagram
     direction TB
@@ -233,9 +238,13 @@ classDiagram
     ProductStockHandlers ..> StockItem : updates
 ```
 
+</details>
+
 ---
 
 ### 2.3. Design Pattern 1: Composite (Cây danh mục)
+
+![Sơ đồ Composite Pattern — Cây danh mục sản phẩm](./images/part-b-composite-pattern.png)
 
 - **File cài đặt:** [`CatalogContracts.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Contracts/CatalogContracts.cs#L19-L23) (`ICategoryNode`) và [`CategoryNode.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Composite/CategoryNode.cs).
 - **Cấu trúc:**
@@ -272,7 +281,9 @@ flowchart TD
 
 ---
 
-### 2.4. Design Pattern 2: Observer (EventBus giữa Catalog và Inventory)
+### 2.4. Design Pattern 2: Observer (EventBus giữa Catalog và Inventory) & Trừ kho Nguyên tử
+
+![Sơ đồ Observer Pattern (EventBus) và Cơ chế Trừ kho Nguyên tử](./images/part-b-observer-atomic-stock.png)
 
 - **File cài đặt:** [`Product.cs`](../backend/src/Ecommerce.Api/Modules/Catalog/Entities/Product.cs) (phát event qua `AggregateRoot.Raise`), `DomainEventInterceptor` (phát **sau khi** `SaveChangesAsync` commit thành công), và [`ProductStockHandlers.cs`](../backend/src/Ecommerce.Api/Modules/Inventory/Handlers/ProductStockHandlers.cs).
 - **Lý do dùng:** `Catalog` không cần biết bảng `stock_items` tồn tại. Mọi thay đổi vòng đời sản phẩm đều giao tiếp lỏng lẻo qua sự kiện miền:
