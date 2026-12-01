@@ -28,6 +28,7 @@ public static class IdentityModule
         services.AddScoped<AuthService>();
         services.AddScoped<UserAdminService>();
         services.AddScoped<ICurrentUser, CurrentUser>();
+        services.AddScoped<ISellerProfileReader, SellerProfileReader>();
 
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

@@ -33,6 +33,7 @@ export default function NotificationBell() {
         onClose={bell.close}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        slotProps={{ paper: { sx: styles.popoverPaper } }}
       >
         <Box sx={styles.popover}>
           <Typography variant="t2" sx={styles.title}>

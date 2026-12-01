@@ -62,17 +62,23 @@ export default function CartPage() {
           />
         ))}
         {!!cart?.items.length && (
-          <Card sx={styles.card}>
-            <Typography>
-              {trans(Lang.cart.total_quantity)}: {cart.totalQuantity}
+          <Card sx={styles.summaryCard}>
+            <Typography color="text.secondary">
+              {trans(Lang.cart.total_quantity)}:{' '}
+              <strong>{cart.totalQuantity}</strong>
             </Typography>
-            <Typography variant="h6">
+            <Typography variant="h6" sx={styles.subtotalAmount}>
               {trans(Lang.cart.subtotal)}: {money(cart.subtotal)}
             </Typography>
           </Card>
         )}
-        <Stack direction="row" gap={1} flexWrap="wrap">
-          <Button component={Link} href={routes.home.path}>
+        <Stack
+          direction="row"
+          gap={1.5}
+          flexWrap="wrap"
+          justifyContent="space-between"
+        >
+          <Button variant="outlined" component={Link} href={routes.home.path}>
             {trans(Lang.cart.continue_shopping)}
           </Button>
           {!!cart?.items.length &&

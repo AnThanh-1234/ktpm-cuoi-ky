@@ -51,7 +51,11 @@ export function useRegister() {
   const [state, setState] = useState<IRegisterState>(initialState)
 
   const setField = (field: Field, value: string) =>
-    setState((prev) => ({ ...prev, [field]: value }))
+    setState((prev) => ({
+      ...prev,
+      [field]: value,
+      [`error${field[0].toUpperCase()}${field.slice(1)}`]: '',
+    }))
 
   const setError = (field: Field) => (msg: string) =>
     setState((prev) => ({

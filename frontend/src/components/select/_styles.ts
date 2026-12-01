@@ -18,7 +18,7 @@ export const styles = {
     alignItems: 'center',
     overflow: 'hidden',
   },
-  formLabel: (_: Theme) => ({
+  formLabel: () => ({
     color: colors.text.label,
   }),
   startIcon: {
@@ -28,33 +28,29 @@ export const styles = {
   },
   select: (_: Theme, selectType: SelectType) => ({
     ...(selectType === 'secondary' && {
-      borderRadius: effects.borderRadius.full,
-      backgroundColor: '#222',
-      ...typography.text[16],
-      paddingInline: pxToRem(15),
+      borderRadius: effects.borderRadius.md,
+      backgroundColor: '#ffffff',
+      ...typography.text[14],
+      paddingInline: pxToRem(12),
       paddingRight: 0,
-      paddingLeft: pxToRem(15),
       '& .MuiSelect-select': {
-        height: `${pxToRem(50)} !important`,
+        height: `${pxToRem(42)} !important`,
         paddingRight: pxToRem(25),
         paddingLeft: 0,
       },
     }),
     '&.Mui-disabled': {
-      backgroundColor: '#1E1E1E !important',
-      color: '#FFFFFF !important',
-      WebkitTextFillColor: '#000000CC !important',
-      border: '1px solid #333333 !important',
+      backgroundColor: '#f5f5f5 !important',
+      color: '#9e9e9e !important',
+      WebkitTextFillColor: '#9e9e9e !important',
+      border: '1px solid #e5e5e5 !important',
       '& .MuiSelect-icon': {
-        color: '#FFFFFF !important',
+        color: '#9e9e9e !important',
       },
     },
   }),
-
-  paper: (_: Theme, selectType: SelectType) => ({
-    ...(selectType === 'secondary' && {
-      backgroundColor: '#222',
-    }),
+  paper: (_: Theme, _selectType?: SelectType) => ({
+    backgroundColor: '#ffffff',
   }),
   loadingDot: {
     display: 'inline-block',

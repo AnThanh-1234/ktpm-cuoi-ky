@@ -331,13 +331,14 @@ export const dialogStyles = {
   // Dialog paper - responsive width
   paper: (theme: Theme) => ({
     overflow: 'visible',
-    background: alpha('#000', 0.07),
-    backdropFilter: 'blur(10px)',
+    background: alpha('#000', 0.35),
+    backdropFilter: 'blur(2px)',
 
     '& .MuiDialog-paper': {
-      backgroundColor: '#1A1A1A',
+      backgroundColor: '#ffffff',
+      color: colors.text.primary,
       borderRadius: effects.borderRadius.md,
-      boxShadow: 'none',
+      boxShadow: '0 8px 28px rgba(0, 0, 0, 0.14)',
       border: `1px solid ${colors.border.modal}`,
       margin: spacing.md,
       width: '100%',
@@ -455,13 +456,14 @@ export const dialogStyles = {
   /* --------------------------------------------------------------------------*/
   /* ----------------------- MODAL RESULT SUCCESS/ERROR -----------------------*/
   rsPaper: (theme: Theme) => ({
-    background: alpha('#000', 0.07),
-    backdropFilter: 'blur(10px)',
+    background: alpha('#000', 0.35),
+    backdropFilter: 'blur(2px)',
 
     '& .MuiDialog-paper': {
-      backgroundColor: '#1A1A1A',
+      backgroundColor: '#ffffff',
+      color: colors.text.primary,
       borderRadius: effects.borderRadius.md,
-      boxShadow: 'none',
+      boxShadow: '0 8px 28px rgba(0, 0, 0, 0.14)',
       border: `1px solid ${colors.border.modal}`,
       margin: spacing.md,
       [theme.breakpoints.up('sm')]: {
@@ -518,10 +520,11 @@ export const dialogStyles = {
   /* ----------------------- MODAL SECONDARY -----------------------*/
   paperSecondary: (_: Theme) => ({
     '& .MuiDialog-paper': {
-      backgroundColor: '#222',
+      backgroundColor: '#ffffff',
+      color: colors.text.primary,
       borderRadius: effects.borderRadius.md,
-      boxShadow: 'none',
-      border: `1px solid #535353`,
+      boxShadow: '0 8px 28px rgba(0, 0, 0, 0.14)',
+      border: `1px solid ${colors.border.modal}`,
       margin: 'auto',
       width: pxToRem(1080),
       overflow: 'hidden',
@@ -594,8 +597,8 @@ export const authStyles = {
   container: (_: Theme) => ({
     display: 'flex',
     justifyContent: 'center',
-    // paddingInline: pxToRem(30),
-    paddingBlock: pxToRem(50),
+    paddingBlock: pxToRem(40),
+    paddingInline: pxToRem(16),
   }),
   card: (theme: Theme) => ({
     display: 'flex',
@@ -604,20 +607,27 @@ export const authStyles = {
     alignSelf: 'center',
     width: '100%',
     height: 'auto',
-    padding: pxToRem(20),
-    borderRadius: pxToRem(5),
+    padding: pxToRem(28),
+    borderRadius: '3px',
+    backgroundColor: '#ffffff',
+    border: '1px solid #e8e8e8',
+    boxShadow: '0 1px 4px rgba(0, 0, 0, 0.06)',
     [theme.breakpoints.up('sm')]: {
-      maxWidth: pxToRem(450),
+      maxWidth: pxToRem(440),
     },
   }),
   loginCard: {
     display: 'flex',
     flexDirection: 'column',
     justifyContent: 'space-between',
-    width: pxToRem(375),
+    width: '100%',
+    maxWidth: pxToRem(430),
     height: 'auto',
-    padding: pxToRem(20),
-    borderRadius: pxToRem(5),
+    padding: { xs: pxToRem(20), sm: pxToRem(32) },
+    borderRadius: '3px',
+    backgroundColor: '#ffffff',
+    border: '1px solid #e8e8e8',
+    boxShadow: '0 1px 4px rgba(0, 0, 0, 0.06)',
   },
   headerCard: (_: Theme) => ({
     display: 'flex',
@@ -630,9 +640,9 @@ export const authStyles = {
     width: '100%',
     display: 'flex',
     justifyContent: 'center',
-    color: colors.text.white,
-    lineHeight: toPercent(160),
-    letterSpacing: toPercent(4),
+    color: colors.text.primary,
+    fontWeight: 700,
+    lineHeight: toPercent(150),
   }),
   groupIcons: (_: Theme) => ({
     display: 'flex',
@@ -684,16 +694,13 @@ export const authStyles = {
     display: 'flex',
     flexDirection: 'column',
   },
-  mainButton: (theme: Theme) => ({
-    width: pxToRem(250),
-    [theme.breakpoints.down('md')]: {
-      width: '100%',
-    },
+  mainButton: (_: Theme) => ({
+    width: '100%',
   }),
   cardContainer: {
     display: 'flex',
     flexDirection: 'column',
     gap: pxToRem(20),
-    mb: pxToRem(40),
+    mb: pxToRem(28),
   },
 } as const satisfies Record<string, SxProps<Theme>>

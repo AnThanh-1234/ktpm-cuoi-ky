@@ -88,14 +88,16 @@ export default function AdminProducts() {
     >
       <Box sx={styles.container}>
         <Box sx={styles.filters}>
-          <Input
-            sx={styles.search}
-            name="keyword"
-            label={trans(Lang.admin_products.search)}
-            maxLength={100}
-            value={admin.keyword}
-            onChange={admin.setKeyword}
-          />
+          <Box sx={styles.search}>
+            <Input
+              name="keyword"
+              isRequired={false}
+              label={trans(Lang.admin_products.search)}
+              maxLength={100}
+              value={admin.keyword}
+              onChange={admin.setKeyword}
+            />
+          </Box>
           {admin.data && (
             <Typography variant="c3" sx={styles.total}>
               {trans(Lang.admin_products.total, [admin.data.totalItem])}

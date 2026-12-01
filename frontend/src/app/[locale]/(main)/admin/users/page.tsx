@@ -86,21 +86,24 @@ export default function UserAdmin() {
     >
       <Box sx={styles.container}>
         <Box sx={styles.filters}>
-          <Input
-            sx={styles.search}
-            name="keyword"
-            label={trans(Lang.admin_users.search)}
-            maxLength={255}
-            value={admin.keyword}
-            onChange={admin.setKeyword}
-          />
-          <Select
-            sx={styles.roleSelect}
-            label={trans(Lang.admin_users.role)}
-            data={ROLE_OPTIONS}
-            value={admin.role}
-            onChange={admin.setRole}
-          />
+          <Box sx={styles.search}>
+            <Input
+              name="keyword"
+              isRequired={false}
+              label={trans(Lang.admin_users.search)}
+              maxLength={255}
+              value={admin.keyword}
+              onChange={admin.setKeyword}
+            />
+          </Box>
+          <Box sx={styles.roleSelect}>
+            <Select
+              label={trans(Lang.admin_users.role)}
+              data={ROLE_OPTIONS}
+              value={admin.role}
+              onChange={admin.setRole}
+            />
+          </Box>
           {admin.data && (
             <Typography variant="c3" sx={styles.total}>
               {trans(Lang.admin_users.total, [admin.data.totalItem])}

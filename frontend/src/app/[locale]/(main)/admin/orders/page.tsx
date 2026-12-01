@@ -217,11 +217,11 @@ export default function AdminOrders() {
                     {admin.selected.items.map((item) => (
                       <tr key={`${item.productId}-${item.variantId ?? 'base'}`}>
                         <td>
-                          <Typography variant="c2">
+                          <Typography variant="c2" sx={styles.itemName}>
                             {item.productName}
                           </Typography>
                           {item.variantLabel && (
-                            <Typography variant="c4" sx={styles.muted}>
+                            <Typography variant="c4" sx={styles.itemVariant}>
                               {item.variantLabel}
                             </Typography>
                           )}
@@ -237,7 +237,7 @@ export default function AdminOrders() {
                   <Typography variant="t2">
                     {trans(Lang.admin_orders.col_total)}
                   </Typography>
-                  <Typography variant="h6">
+                  <Typography variant="h6" sx={styles.totalAmount}>
                     {formatMoney(admin.selected.total)}
                   </Typography>
                 </Box>

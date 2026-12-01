@@ -19,20 +19,23 @@ export const inputCustomizations: Components<Theme> = {
         display: 'flex',
         flex: 1,
         padding: 0,
-        height: pxToRem(45),
-        minHeight: pxToRem(45),
+        height: pxToRem(42),
+        minHeight: pxToRem(42),
         boxSizing: 'border-box',
-        borderRadius: effects.borderRadius.md,
+        borderRadius: effects.borderRadius.sm,
         border: `1px solid ${colors.border.default}`,
-        backgroundColor: '#000',
-        transition: 'border 120ms ease-in',
+        backgroundColor: '#ffffff',
+        color: colors.text.primary,
+        transition: 'border-color 120ms ease-in',
 
         '& .MuiInputBase-input': {
+          color: colors.text.primary,
           '&::placeholder': {
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
             overflow: 'hidden',
-            color: '#A0A0A0',
+            color: '#9e9e9e',
+            opacity: 1,
           },
           '&:-webkit-autofill': {
             WebkitTextFillColor: `${colors.text.primary} !important`,
@@ -40,48 +43,39 @@ export const inputCustomizations: Components<Theme> = {
           },
         },
 
-        // Hover
         '&:hover': {
-          borderColor: colors.secondary.main,
+          borderColor: '#b5b5b5',
         },
 
-        // Focus
         [`&.${outlinedInputClasses.focused}`]: {
-          outline: `3px solid ${alpha(colors.secondary.main, 0.5)}`,
-          borderColor: colors.secondary.main,
+          outline: `2px solid ${alpha(colors.primary.main, 0.16)}`,
+          borderColor: colors.primary.main,
         },
 
-        // ❌ Disabled state
         [`&.${outlinedInputClasses.disabled}`]: {
-          backgroundColor: 'rgba(0, 0, 0, 0.80)',
+          backgroundColor: '#f5f5f5',
           borderColor: colors.border.disabled,
           cursor: 'not-allowed',
-          opacity: 0.6,
-
-          // ❌ Disabled + hover
+          opacity: 0.75,
           [`&.${outlinedInputClasses.disabled}:hover`]: {
             borderColor: colors.border.disabled,
           },
         },
 
-        // Error state
         [`&.${outlinedInputClasses.error}`]: {
           border: `1px solid ${colors.error.main} !important`,
         },
 
-        // Error + hover
         [`&.${outlinedInputClasses.error}:hover`]: {
           borderColor: `${colors.error.main} !important`,
         },
 
         [`&.${outlinedInputClasses.error}.${outlinedInputClasses.focused}`]: {
-          outline: `3px solid ${alpha(colors.error.main, 0.5)} !important`,
+          outline: `2px solid ${alpha(colors.error.main, 0.16)} !important`,
           borderColor: `${colors.error.main} !important`,
         },
       }),
-      // Remove default outline notch
       notchedOutline: { border: 'none' },
-      // Input inside
       input: {
         whiteSpace: 'nowrap',
         overflow: 'hidden',
@@ -89,11 +83,11 @@ export const inputCustomizations: Components<Theme> = {
         height: '100%',
         display: 'flex',
         boxSizing: 'border-box',
-        padding: '0 10px',
+        padding: '0 12px',
         ...typography.text[14],
       },
       inputMultiline: {
-        padding: '10px',
+        padding: '10px 12px',
         display: 'flex',
         boxSizing: 'border-box',
         ...typography.text[14],
@@ -105,7 +99,7 @@ export const inputCustomizations: Components<Theme> = {
       root: {
         color: colors.error.main,
         marginLeft: 0,
-        marginTop: pxToRem(10),
+        marginTop: pxToRem(6),
         fontSize: pxToRem(12),
         fontWeight: fontWeights.regular,
       },
@@ -114,18 +108,22 @@ export const inputCustomizations: Components<Theme> = {
   MuiSelect: {
     styleOverrides: {
       icon: {
-        color: colors.base.gray[100],
+        color: '#666666',
       },
     },
   },
   MuiMenu: {
     styleOverrides: {
       paper: {
-        backgroundColor: '#000',
+        backgroundColor: '#ffffff',
+        color: colors.text.primary,
+        border: `1px solid ${colors.border.light}`,
+        boxShadow: '0 4px 16px rgba(0, 0, 0, 0.1)',
+        borderRadius: effects.borderRadius.md,
       },
       list: {
-        paddingTop: 0,
-        paddingBottom: 0,
+        paddingTop: pxToRem(4),
+        paddingBottom: pxToRem(4),
       },
     },
   },
@@ -133,8 +131,12 @@ export const inputCustomizations: Components<Theme> = {
     styleOverrides: {
       root: {
         ...typography.text[14],
-        '&.Mui-selected': { backgroundColor: '#333 !important' },
-        '&:hover': { backgroundColor: '#444' },
+        color: colors.text.primary,
+        '&.Mui-selected': {
+          backgroundColor: '#ffeee8 !important',
+          color: colors.primary.main,
+        },
+        '&:hover': { backgroundColor: '#fafafa' },
       },
     },
   },
@@ -145,6 +147,7 @@ export const inputCustomizations: Components<Theme> = {
       },
       label: {
         ...typography.caption[12],
+        color: colors.text.primary,
       },
     },
   },

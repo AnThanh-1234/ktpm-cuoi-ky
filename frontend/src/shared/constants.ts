@@ -91,6 +91,7 @@ export const PathApi = {
   products: '/products',
   product: (id: string) => `/products/${id}`,
   categories: '/categories',
+  shop: (sellerId: string) => `/shops/${encodeURIComponent(sellerId)}`,
   sellerProducts: '/seller/products',
   sellerProduct: (id: string) => `/seller/products/${id}`,
   sellerProductImages: '/seller/products/images',

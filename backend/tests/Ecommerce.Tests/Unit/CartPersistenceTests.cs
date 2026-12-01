@@ -53,7 +53,16 @@ public sealed class CartPersistenceTests
         var stock = new StockService(db);
         var imageValidator = new ProductImageValidator();
         var variantValidator = new ProductVariantValidator(imageValidator);
-        return new CartService(db, new CatalogService(db, stock, variantValidator, imageValidator, new NoopImageStorage()), stock);
+        return new CartService(
+            db,
+            new CatalogService(db, stock, variantValidator, imageValidator, new NoopImageStorage(), new NoopSellerProfileReader()),
+            stock);
+    }
+
+    private sealed class NoopSellerProfileReader : Ecommerce.Api.Modules.Identity.Contracts.ISellerProfileReader
+    {
+        public Task<Ecommerce.Api.Modules.Identity.Contracts.SellerShopDto?> GetShopAsync(Guid sellerId, CancellationToken ct = default)
+            => Task.FromResult<Ecommerce.Api.Modules.Identity.Contracts.SellerShopDto?>(null);
     }
 
     private sealed class NoopImageStorage : IProductImageStorage

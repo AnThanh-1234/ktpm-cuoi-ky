@@ -15,7 +15,13 @@ export const styles = {
     gap: pxToRem(16),
   },
   search: { width: pxToRem(320), maxWidth: '100%' },
-  total: { alignSelf: 'center', color: 'text.secondary' },
+  total: {
+    alignSelf: 'flex-end',
+    height: pxToRem(42),
+    display: 'flex',
+    alignItems: 'center',
+    color: 'text.secondary',
+  },
   statusChip: { fontWeight: 600 },
   actions: {
     display: 'flex',

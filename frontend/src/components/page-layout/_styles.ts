@@ -5,69 +5,60 @@
 import { StyleValue } from '@/shared/shared.styles'
 import { pxToRem } from '@/shared/utils'
 import { colors } from '@/theme/colors'
-import { dimensions } from '@/theme/dimensions'
 import { Theme } from '@mui/material/styles'
 
 export const styles = {
   layout: (theme: Theme) => ({
-    marginTop: dimensions.headerHeight,
-    minHeight: `calc(100vh - ${dimensions.headerHeight})`,
-    [theme.breakpoints.down('md')]: {
-      marginTop: `calc(${dimensions.headerHeightMobile} + var(--nudge-banner-height, 0px))`,
-      minHeight: `calc(100vh - ${dimensions.headerHeightMobile} - var(--nudge-banner-height, 0px))`,
-    },
+    marginTop: 0,
+    minHeight: 'calc(100vh - 120px)',
+    width: '100%',
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
-    paddingBottom: pxToRem(100),
+    paddingBottom: pxToRem(56),
+    [theme.breakpoints.down('md')]: {
+      paddingBottom: pxToRem(40),
+    },
   }),
-  // Override applied when the global Header is hidden on a route.
   layoutHeaderHidden: {
-    marginTop: dimensions.layoutOffsetWithoutHeader,
-    minHeight: `calc(100vh - ${dimensions.layoutOffsetWithoutHeader})`,
+    marginTop: 0,
+    minHeight: '100vh',
   },
   header: (theme: Theme, isFull: boolean) => ({
-    pt: pxToRem(70),
-    pb: pxToRem(50),
+    pt: pxToRem(24),
+    pb: pxToRem(16),
     width: '100%',
     display: 'flex',
     flexDirection: 'column',
     justifyContent: 'center',
+    gap: pxToRem(4),
     [theme.breakpoints.down('md')]: {
-      pt: pxToRem(40),
-      pb: pxToRem(28),
+      pt: pxToRem(18),
+      pb: pxToRem(12),
     },
     ...(!isFull && {
-      // padding mobile
-      // paddingInline: pxToRem(20),
-
-      // responsive
-      [theme.breakpoints.up('md')]: { maxWidth: dimensions.contentMaxWidth },
-      // padding mobile
-      [theme.breakpoints.down(1100)]: { paddingInline: pxToRem(20) },
+      maxWidth: pxToRem(1200),
+      paddingInline: pxToRem(16),
     }),
   }),
-  content: (theme: Theme) => ({
+  content: () => ({
     width: '100%',
     display: 'flex',
     flexDirection: 'column',
-
-    // padding mobile
-    // paddingInline: pxToRem(20),
-
-    // responsive
-    [theme.breakpoints.up('md')]: { maxWidth: dimensions.contentMaxWidth },
-
-    // padding mobile
-    [theme.breakpoints.down(1100)]: { paddingInline: pxToRem(20) },
+    maxWidth: pxToRem(1200),
+    paddingInline: pxToRem(16),
   }),
   title: (theme: Theme) => ({
-    fontSize: pxToRem(40),
+    fontSize: pxToRem(24),
+    fontWeight: 700,
+    color: colors.text.primary,
     [theme.breakpoints.down('md')]: {
-      fontSize: pxToRem(30),
+      fontSize: pxToRem(20),
     },
   }),
-  subTitle: (_: Theme) => ({
-    color: colors.secondary.main,
+  subTitle: () => ({
+    color: colors.text.secondary,
+    fontSize: pxToRem(14),
+    fontWeight: 400,
   }),
 } as const satisfies Record<string, StyleValue>
