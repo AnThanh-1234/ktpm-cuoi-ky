@@ -250,7 +250,7 @@
     "quantity": "Quantity",
     "add_to_cart": "Add to cart",
     "buy_now": "Buy now",
-    "added_to_cart": "Selected {0} (Qty: {1}) — Cart API is pending module C.",
+    "added_to_cart": "Added {0} (Qty: {1}) to cart.",
     "only_customer_buy": "Only Customer accounts can purchase products.",
     "price_from": "From {0}",
     "sku_label": "SKU"

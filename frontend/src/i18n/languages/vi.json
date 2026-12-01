@@ -250,7 +250,7 @@
     "quantity": "Số lượng",
     "add_to_cart": "Thêm vào giỏ hàng",
     "buy_now": "Mua ngay",
-    "added_to_cart": "Đã chọn {0} (SL: {1}) — tính năng Giỏ hàng đang chờ module C.",
+    "added_to_cart": "Đã thêm {0} (SL: {1}) vào giỏ hàng.",
     "only_customer_buy": "Chỉ tài khoản Khách hàng (Customer) mới có thể mua hàng.",
     "price_from": "Từ {0}",
     "sku_label": "Mã SKU"
