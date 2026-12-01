@@ -8,9 +8,7 @@ import { Box, Card, Typography } from '@mui/material'
 import { useLocale } from 'next-intl'
 import { Link } from '@/app/routes'
 import GridView from '@/components/grid-view'
-import { Input } from '@/components/input'
 import { PageLayout } from '@/components/page-layout'
-import { Select } from '@/components/select'
 import { Lang } from '@/i18n/lang'
 import { resolveMediaUrl } from '@/shared/environment'
 import { IProduct } from '@/shared/interfaces/product.interface'
@@ -133,67 +131,46 @@ export default function Home() {
           </Box>
         )}
 
-        {/* Search & Category Tabs Bar */}
+        {/* Category Tabs & Total Count Bar (Search + Category Select live in the global Header) */}
         <Box sx={styles.toolbar}>
-          <Box sx={styles.filters}>
-            <Input
-              sx={styles.search}
-              name="keyword"
-              isRequired={false}
-              label={trans(Lang.catalog.search)}
-              maxLength={100}
-              value={catalog.keyword}
-              onChange={catalog.setKeyword}
-            />
-            <Select
-              sx={styles.categorySelect}
-              label={trans(Lang.catalog.category)}
-              data={catalog.categoryOptions}
-              value={catalog.category}
-              onChange={catalog.setCategory}
-            />
+          <Box sx={styles.quickCats}>
+            <Box
+              component="button"
+              type="button"
+              sx={[
+                styles.catTab,
+                catalog.category.value === '' && styles.catTabActive,
+              ]}
+              onClick={() => catalog.setCategory(catalog.categoryOptions[0])}
+            >
+              {trans(Lang.catalog.category_all)}
+            </Box>
+            {catalog.categoryTree.map((root) => {
+              const isActive = catalog.category.value === root.id
+              return (
+                <Box
+                  key={root.id}
+                  component="button"
+                  type="button"
+                  sx={[styles.catTab, isActive && styles.catTabActive]}
+                  onClick={() =>
+                    catalog.setCategory({
+                      value: root.id,
+                      label: root.name,
+                      isNotTrans: true,
+                    })
+                  }
+                >
+                  {root.name} ({root.productCount})
+                </Box>
+              )
+            })}
             {catalog.data && (
               <Typography variant="c3" sx={styles.total}>
                 {trans(Lang.catalog.total, [catalog.data.totalItem])}
               </Typography>
             )}
           </Box>
-
-          {catalog.categoryTree.length > 0 && (
-            <Box sx={styles.quickCats}>
-              <Box
-                component="button"
-                type="button"
-                sx={[
-                  styles.catTab,
-                  catalog.category.value === '' && styles.catTabActive,
-                ]}
-                onClick={() => catalog.setCategory(catalog.categoryOptions[0])}
-              >
-                {trans(Lang.catalog.category_all)}
-              </Box>
-              {catalog.categoryTree.map((root) => {
-                const isActive = catalog.category.value === root.id
-                return (
-                  <Box
-                    key={root.id}
-                    component="button"
-                    type="button"
-                    sx={[styles.catTab, isActive && styles.catTabActive]}
-                    onClick={() =>
-                      catalog.setCategory({
-                        value: root.id,
-                        label: root.name,
-                        isNotTrans: true,
-                      })
-                    }
-                  >
-                    {root.name} ({root.productCount})
-                  </Box>
-                )
-              })}
-            </Box>
-          )}
         </Box>
 
         <GridView<IProduct>

@@ -11,54 +11,57 @@ import { SxProps, Theme } from '@mui/material/styles'
 export const styles = {
   layout: (theme: Theme) => ({
     overflowX: 'hidden',
-    marginTop: dimensions.headerHeight,
+    marginTop: 0,
     minHeight: `calc(100vh - ${dimensions.headerHeight})`,
     marginInline: 'auto',
-    paddingBlock: pxToRem(100),
+    paddingBlock: pxToRem(64),
     paddingInline: pxToRem(20),
 
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
     width: '100%',
-    gap: pxToRem(40),
+    gap: pxToRem(28),
 
     [theme.breakpoints.down('md')]: {
-      marginTop: `calc(${dimensions.headerHeightMobile} + var(--nudge-banner-height, 0px))`,
+      marginTop: 0,
       paddingBlock: pxToRem(40),
-      gap: pxToRem(32),
+      gap: pxToRem(24),
       minHeight: `calc(100vh - ${dimensions.headerHeightMobile} - var(--nudge-banner-height, 0px))`,
     },
     [theme.breakpoints.up('md')]: { maxWidth: 800 },
   }),
   code: (theme: Theme) => ({
-    fontSize: pxToRem(160),
-    color: '#8E8E93',
+    fontSize: pxToRem(128),
+    color: colors.primary.main,
+    fontWeight: 800,
     textAlign: 'center',
-    lineHeight: '93.75%',
+    lineHeight: '95%',
     [theme.breakpoints.down('md')]: {
-      fontSize: pxToRem(100),
+      fontSize: pxToRem(88),
       lineHeight: '100%',
     },
   }),
   errorTitle: (theme: Theme) => ({
-    fontSize: pxToRem(44),
-    color: colors.text.white,
+    fontSize: pxToRem(34),
+    fontWeight: 700,
+    color: colors.text.primary,
     textAlign: 'center',
     [theme.breakpoints.down('md')]: {
-      fontSize: pxToRem(30),
-      lineHeight: '100%',
+      fontSize: pxToRem(24),
+      lineHeight: '120%',
     },
   }),
-  errorDes: (theme: Theme) => ({
+  errorDes: (_: Theme) => ({
     typography: 'c1',
+    color: colors.text.secondary,
     lineHeight: '170%',
-    letterSpacing: pxToRem(0.72),
+    letterSpacing: pxToRem(0.2),
     textAlign: 'center',
   }),
   groupButton: (theme: Theme) => ({
     display: 'flex',
-    gap: pxToRem(20),
+    gap: pxToRem(16),
     width: '100%',
     justifyContent: 'center',
     [theme.breakpoints.down('sm')]: {
@@ -72,14 +75,15 @@ export const styles = {
     },
   }),
   highlightBox: (_: Theme) => ({
-    padding: pxToRem(25),
-    borderRadius: '8px',
-    border: '1px solid rgba(0, 187, 255, 0.20)',
-    background: 'rgba(0, 187, 255, 0.05)',
+    padding: pxToRem(24),
+    borderRadius: '3px',
+    border: '1px solid #e8e8e8',
+    background: '#ffffff',
   }),
   f24: (_: Theme) => ({
-    fontSize: pxToRem(24),
-    color: colors.text.white,
+    fontSize: pxToRem(20),
+    fontWeight: 700,
+    color: colors.text.primary,
   }),
   circle: (_: Theme) => ({
     position: 'relative',
@@ -120,10 +124,10 @@ export const styles = {
   action: (_: Theme) => ({
     height: pxToRem(50),
     width: pxToRem(50),
-    borderRadius: '10px',
+    borderRadius: '3px',
     justifyContent: 'center',
     alignItems: 'center',
-    background: 'linear-gradient(90deg, #0BF 0%, #118AE6 99.99%)',
+    background: colors.primary.main,
   }),
   actionIcon: {
     height: pxToRem(24),

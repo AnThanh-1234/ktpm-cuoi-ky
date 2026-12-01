@@ -5,6 +5,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { notifyCartUpdated } from '@/components/header'
 import { Lang } from '@/i18n/lang'
 import apiClient from '@/shared/api-client'
 import { PathApi } from '@/shared/constants'
@@ -79,6 +80,7 @@ export function useCart(customerId: string | undefined) {
       try {
         const res = await action()
         setCart(normalizeCart(res?.data))
+        notifyCartUpdated()
       } catch (err) {
         setErrorObj(err)
       } finally {

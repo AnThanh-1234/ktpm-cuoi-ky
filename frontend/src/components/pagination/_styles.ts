@@ -5,55 +5,63 @@ import { Theme } from '@mui/material/styles'
 
 export const styles = {
   previousArrow: { transform: 'rotate(180deg)' },
-  pagination: (_: Theme) => ({
+  pagination: () => ({
     justifyContent: 'center',
     display: 'flex',
     '& .MuiPagination-ul': {
       display: 'flex',
       alignItems: 'center',
-      gap: pxToRem(20),
+      gap: pxToRem(8),
     },
     '& .MuiPaginationItem-root.MuiPaginationItem-ellipsis': {
       alignItems: 'center',
       justifyContent: 'center',
+      border: 'none',
+      background: 'transparent',
+      color: '#757575',
     },
     '& .MuiPaginationItem-root': {
       display: 'flex',
-      width: '40px',
-      height: '40px',
+      width: '36px',
+      height: '36px',
       borderRadius: '2px',
-      border: '1px solid #FFF',
-      background: 'rgba(255, 255, 255, 0.08)',
-      color: '#FFF',
+      border: '1px solid #dcdcdc',
+      background: '#ffffff',
+      color: '#333333',
       minWidth: 'unset',
       margin: 0,
     },
     '& .MuiPaginationItem-page': {
-      fontSizes: fontSizes.md,
-      fontWeights: fontWeights.medium,
+      fontSize: fontSizes.sm,
+      fontWeight: fontWeights.medium,
     },
-    /* ===== Item ACTIVE ===== */
     '& .MuiPaginationItem-root.Mui-selected': {
-      background: '#FFF',
-      color: '#000',
-      border: '1px solid #FFF',
+      background: '#ee4d2d',
+      color: '#ffffff',
+      border: '1px solid #ee4d2d',
     },
-    /* ===== Hover ===== */
     '& .MuiPaginationItem-root:hover': {
-      background: 'rgba(255, 255, 255, 0.16)',
+      borderColor: '#ee4d2d',
+      color: '#ee4d2d',
+      background: '#fff8f6',
     },
     '& .MuiPaginationItem-root.Mui-selected:hover': {
-      background: '#FFF',
+      background: '#d73211',
+      color: '#ffffff',
     },
-    /* ===== Arrow ===== */
     '& .MuiPaginationItem-previousNext': {
-      border: 'none',
-      background: 'transparent !important',
-      width: 'auto',
-      height: 'auto',
+      border: '1px solid #dcdcdc',
+      background: '#ffffff',
+      color: '#555555',
+      width: '36px',
+      height: '36px',
       minWidth: 'unset',
-      padding: 1,
-      '&:hover': { background: 'transparent' },
+      padding: 0,
+      '&:hover': {
+        borderColor: '#ee4d2d',
+        color: '#ee4d2d',
+        background: '#fff8f6',
+      },
     },
     '& .MuiPaginationItem-icon': {
       display: 'block',

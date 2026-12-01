@@ -5,194 +5,163 @@
 
 import { alpha } from '@mui/material'
 
-// Base color palettes (primitives) - defined first for reference
+// Base color palettes (primitives) - Shopee-inspired flat light ecommerce system
 const baseColors = {
   gray: {
-    100: '#D6D6D6',
-    200: '#C6C6C6',
-    300: '#C2C8D6',
-    500: '#5C697D',
-    700: '#3A4150',
-    800: '#373737',
-    900: '#0D0F13',
+    100: '#222222',
+    200: '#555555',
+    300: '#757575',
+    500: '#9e9e9e',
+    700: '#dcdcdc',
+    800: '#ebebeb',
+    900: '#f5f5f5',
   },
   brand: {
-    50: '#00BBFF',
-    100: '#1BB0F5',
-    200: '#118AE6',
-    300: '#007BE3',
-    400: '#006AE3',
-    500: '#0058DD',
-    600: '#0049D6',
-    700: '#003BCC',
-    800: '#0030C8',
-    900: '#0027C4',
+    50: '#ffeee8',
+    100: '#ffd8cc',
+    200: '#ff9b7d',
+    300: '#f56a47',
+    400: '#ee4d2d',
+    500: '#ee4d2d',
+    600: '#e04223',
+    700: '#d73211',
+    800: '#c22a0d',
+    900: '#ee4d2d',
   },
 } as const
 
 export const colors = {
-  /**
-   * Base color palettes (primitives)
-   * Raw color values - foundation for semantic tokens
-   */
   base: baseColors,
 
-  /**
-   * Primary color (for MUI theme compatibility)
-   */
   primary: {
-    main: baseColors.brand[900],
-    gradient: `linear-gradient(90deg, ${baseColors.brand[400]} 0%, ${baseColors.brand[900]} 100%)`,
+    main: '#ee4d2d',
+    gradient: '#ee4d2d',
   },
 
-  /**
-   * Secondary color (for MUI theme compatibility)
-   */
   secondary: {
-    main: baseColors.brand[50],
-    gradient: `linear-gradient(90deg, ${baseColors.brand[50]} 0%, ${baseColors.brand[200]} 100%)`,
+    main: '#ee4d2d',
+    gradient: '#ee4d2d',
   },
 
-  /**
-   * Button colors
-   */
   backgroundButtons: {
     primary: {
-      main: `linear-gradient(90deg, ${baseColors.brand[400]} 0%, ${baseColors.brand[900]} 100%)`,
+      main: '#ee4d2d',
     },
     secondary: {
-      main: `${alpha(baseColors.brand[50], 0.08)}`,
+      main: '#ffeee8',
     },
     danger: {
-      main: '#E90000',
+      main: '#dc2626',
     },
     warning: {
-      main: '#FF8D28',
+      main: '#ea580c',
     },
     ghost: {
-      main: `${alpha('#FFFFFF', 0.08)}`,
+      main: '#ffffff',
     },
     tertiary: {
-      main: '#535353',
+      main: '#ffffff',
     },
   },
 
-  /**
-   * Status colors
-   */
   normal: {
-    main: '#FFF',
-    bg: `${alpha('#FFF', 0.08)}`,
-    border: '#FFF',
+    main: '#222222',
+    bg: '#f5f5f5',
+    border: '#d9d9d9',
   },
   error: {
-    main: '#FF4444',
-    bg: `${alpha('#FF4444', 0.08)}`,
-    border: '#FF4444',
-    dark: '#d32f2f',
+    main: '#d32f2f',
+    bg: alpha('#d32f2f', 0.08),
+    border: '#d32f2f',
+    dark: '#b71c1c',
   },
   danger: {
-    main: '#FF4444',
-    bg: `${alpha('#FF4444', 0.08)}`,
-    border: '#FF4444',
-    gradient: 'linear-gradient(94deg, #E34400 0.04%, #C42700 100.04%)',
+    main: '#dc2626',
+    bg: alpha('#dc2626', 0.08),
+    border: '#dc2626',
+    gradient: '#dc2626',
   },
   danger2: {
-    main: '#E90000',
-    bg: `${alpha('#E90000', 0.08)}`,
-    border: '#E90000',
-    gradient: 'linear-gradient(94deg, #E34400 0.04%, #E90000 100.04%)',
+    main: '#dc2626',
+    bg: alpha('#dc2626', 0.08),
+    border: '#dc2626',
+    gradient: '#dc2626',
   },
   success: {
-    main: baseColors.brand[50],
-    bg: `${alpha(baseColors.brand[50], 0.08)}`,
-    approved: 'rgba(52, 199, 89, 1)',
+    main: '#26aa99',
+    bg: alpha('#26aa99', 0.1),
+    approved: '#26aa99',
   },
   warning: {
-    main: '#FF8D28',
-    bg: `${alpha('#FF8D28', 0.08)}`,
+    main: '#ea580c',
+    bg: alpha('#ea580c', 0.08),
   },
   metaMask: {
     main: '#F6851B',
-    bg: `${alpha('#F6851B', 0.08)}`,
+    bg: alpha('#F6851B', 0.08),
   },
 
-  /**
-   * Text colors
-   */
   text: {
-    primary: '#D6D6D6',
-    secondary: '#C6C6C6',
-    disabled: '#D6D6D6', // Disabled text
+    primary: '#222222',
+    secondary: '#757575',
+    disabled: '#9e9e9e',
     white: '#FFFFFF',
-    label: '#D6D6D6',
+    label: '#333333',
   },
 
-  /**
-   * Border colors
-   */
   border: {
-    default: '#4A4A4A', // Default borders
-    modal: '#A0A0A0', // Default borders
-    light: '#FFFFFF', // Light borders
-    disabled: '#333',
+    default: '#dcdcdc',
+    modal: '#e5e5e5',
+    light: '#e8e8e8',
+    disabled: '#ececec',
   },
 
-  /**
-   * Default colors for placeholders and fallbacks
-   */
   default: {
-    placeholder: '#F8DADA',
+    placeholder: '#9e9e9e',
   },
-  /**
-   * Component-specific colors
-   * Only for components that need unique colors not covered by semantic tokens
-   */
+
   components: {
     body: {
-      bg: `linear-gradient(270deg, #0f1a2e 0%, #0a0a0a 25%, #0a0a0a 50%, #0a0a0a 75%, #0f1a2e 100%),linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.2) 100%), linear-gradient(180deg, rgba(0, 0, 0, 0.8) 3.85%, rgba(0, 0, 0, 0) 23.08%), linear-gradient(180deg,rgba(0, 70, 211, 0.75) 0%, rgba(0, 70, 211, 0.75) 21.37%, rgba(0, 0, 0, 0.75) 35.06%, rgba(0, 0, 0, 0.9) 66.29%), #000`,
-      text: '#d6d6d6',
+      bg: '#f5f5f5',
+      text: '#222222',
     },
     header: {
-      bg: `linear-gradient(180deg, rgba(0, 0, 0, 0.9) 36.19%, rgba(0, 0, 0, 0.4) 74.9%, rgba(0, 0, 0, 0) 100%)`,
+      bg: '#ee4d2d',
     },
     footer: {
-      bg: '#0A0A0A',
+      bg: '#ffffff',
     },
     upcoming: {
-      bg: `linear-gradient(93.83deg, ${alpha(
-        baseColors.brand[400],
-        0.2,
-      )} 0.04%, ${alpha(baseColors.brand[900], 0.2)} 100.04%)`,
+      bg: '#ffeee8',
     },
   },
 
   black: {
-    black_1: 'rgba(10, 10, 10, 1)',
+    black_1: '#ffffff',
   },
 
   greens: {
-    neon: 'rgba(0, 255, 94, 1)',
-    neon_bg: 'rgba(0, 255, 94, 0.1)',
+    neon: '#26aa99',
+    neon_bg: alpha('#26aa99', 0.1),
   },
 
   red: {
-    main: '#FF4842',
-    bg: 'rgba(255, 72, 66, 0.16)',
+    main: '#dc2626',
+    bg: alpha('#dc2626', 0.1),
   },
 
   ranking: {
     gold: {
-      main: '#FFD700',
-      bg: 'rgba(255, 215, 0, 0.15)',
+      main: '#d97706',
+      bg: alpha('#d97706', 0.12),
     },
     silver: {
-      main: '#C0C0C0',
-      bg: 'rgba(192, 192, 192, 0.15)',
+      main: '#64748b',
+      bg: alpha('#64748b', 0.12),
     },
     bronze: {
-      main: '#CD7F32',
-      bg: 'rgba(205, 127, 50, 0.15)',
+      main: '#b45309',
+      bg: alpha('#b45309', 0.12),
     },
   },
 } as const

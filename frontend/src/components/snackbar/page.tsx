@@ -6,7 +6,6 @@
 import { hideSnackBar } from '@/shared/shared.slice'
 import { pxToRem } from '@/shared/utils'
 import { useAppDispatch, useAppSelector } from '@/stores/hooks'
-import { colors } from '@/theme/colors'
 import { Portal, Snackbar as SnackbarMUI } from '@mui/material'
 import { useFullscreenContainer } from '@/shared/hooks/use-fullscreen-container'
 
@@ -28,7 +27,9 @@ export default function Snackbar() {
           content: {
             sx: {
               fontSize: pxToRem(13),
-              color: colors.text.primary,
+              backgroundColor: '#222222',
+              color: '#ffffff',
+              borderRadius: '3px',
             },
           },
         }}

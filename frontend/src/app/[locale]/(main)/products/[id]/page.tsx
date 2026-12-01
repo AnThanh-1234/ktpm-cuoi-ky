@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import { useLocale } from 'next-intl'
 import { Link, routes } from '@/app/routes'
+import { notifyCartUpdated } from '@/components/header'
 import { PageLayout } from '@/components/page-layout'
 import { Lang } from '@/i18n/lang'
 import apiClient from '@/shared/api-client'
@@ -185,6 +186,7 @@ export default function ProductDetail() {
         quantity: safeQty,
         ...(selectedVariant ? { variantId: selectedVariant.id } : {}),
       })
+      notifyCartUpdated()
       if (mode === 'buy') {
         pushScreen(routes.checkout.path)
         return

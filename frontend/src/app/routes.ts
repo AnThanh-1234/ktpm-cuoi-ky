@@ -65,6 +65,12 @@ export const routes: { [key: string]: IRouter } = {
     isPrivate: true,
     roles: ['Customer'],
   }),
+  profile: createRoute({
+    name: Lang.profile.name,
+    path: '/profile',
+    isPrivate: true,
+    roles: ['Customer'],
+  }),
   // Seller: quản lý sản phẩm của chính mình
   sellerProducts: createRoute({
     name: Lang.seller_products.name,

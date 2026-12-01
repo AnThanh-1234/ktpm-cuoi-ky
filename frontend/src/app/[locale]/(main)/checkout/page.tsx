@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Alert, Box, Card, Stack, Typography } from '@mui/material'
 import { Button } from '@/components/buttons'
+import { notifyCartUpdated } from '@/components/header'
 import { Input } from '@/components/input'
 import { Select } from '@/components/select'
 import { PageLayout } from '@/components/page-layout'
@@ -90,6 +91,7 @@ export default function CheckoutPage() {
         { headers: { 'Idempotency-Key': requestKey } },
       )
       if (response?.data) {
+        notifyCartUpdated()
         if (typeof response.message === 'string') {
           dispatch(showSnackBar(response.message))
         }

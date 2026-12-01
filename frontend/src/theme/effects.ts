@@ -3,32 +3,25 @@
  *  All rights reserved.
  */
 
-/**
- * Visual effects system
- * Shadows, transitions, border radius
- */
 export const effects = {
-  // Border radius variants
   borderRadius: {
     sm: '2px',
-    md: '5px',
-    lg: '110px',
+    md: '3px',
+    lg: '4px',
     full: '9999px',
   },
 
-  // Transition timings
   transitions: {
-    fast: '100ms ease-in',
-    normal: '200ms ease-in-out',
-    slow: '300ms ease-in-out',
+    fast: '120ms ease-in',
+    normal: '180ms ease-in-out',
+    slow: '260ms ease-in-out',
   },
 
-  // Box shadows
   shadows: {
     none: 'none',
-    sm: '0 1px 2px rgba(0,0,0,0.05)',
-    md: '0 4px 6px rgba(0,0,0,0.1)',
-    focus: '0 0 0 3px rgba(11, 135, 224, 0.5)',
-    error: '0 0 0 2px rgba(244, 67, 54, 0.2)',
+    sm: '0 1px 2px rgba(0, 0, 0, 0.05)',
+    md: '0 2px 8px rgba(0, 0, 0, 0.08)',
+    focus: '0 0 0 2px rgba(238, 77, 45, 0.2)',
+    error: '0 0 0 2px rgba(211, 47, 47, 0.16)',
   },
 } as const

@@ -183,64 +183,29 @@ export const styles = {
     whiteSpace: 'nowrap',
   },
 
-  // ---- Clean Filter & Category Tabs Bar ----
+  // ---- Clean Category Tabs Bar ----
   toolbar: {
     display: 'flex',
     flexDirection: 'column',
-    gap: pxToRem(12),
-    padding: `${pxToRem(16)} ${pxToRem(20)} 0`,
+    padding: `0 ${pxToRem(12)}`,
     borderRadius: pxToRem(3),
     backgroundColor: CARD_BG,
     border: `1px solid ${BORDER}`,
     boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
-    // Scoped light-mode styling for shared Input & Select
-    '& label, & .MuiFormControl-root > div > p, & .MuiTypography-root': {
-      color: TEXT_MUTED,
-    },
-    '& .MuiOutlinedInput-root': {
-      backgroundColor: '#ffffff',
-      color: TEXT_PRIMARY,
-      borderRadius: pxToRem(2),
-      borderColor: '#dcdcdc !important',
-    },
-    '& .MuiOutlinedInput-notchedOutline': {
-      borderColor: '#dcdcdc !important',
-    },
-    '& .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline': {
-      borderColor: '#b5b5b5 !important',
-    },
-    '& .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline': {
-      borderColor: `${SHOPEE_RED} !important`,
-    },
-    '& .MuiInputBase-input, & .MuiSelect-select': {
-      color: `${TEXT_PRIMARY} !important`,
-      WebkitTextFillColor: `${TEXT_PRIMARY} !important`,
-    },
-    '& .MuiSvgIcon-root': {
-      color: '#666666',
-    },
   },
-  filters: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'flex-end',
-    gap: pxToRem(16),
-  },
-  search: { width: { xs: '100%', sm: pxToRem(380) }, maxWidth: '100%' },
-  categorySelect: { width: { xs: '100%', sm: pxToRem(260) }, maxWidth: '100%' },
   total: {
     alignSelf: 'center',
-    marginLeft: { md: 'auto' },
-    color: `${TEXT_MUTED} !important`,
+    marginLeft: 'auto',
+    paddingInline: pxToRem(8),
+    color: TEXT_MUTED,
     fontSize: pxToRem(13),
+    whiteSpace: 'nowrap',
   },
   quickCats: {
     display: 'flex',
     flexWrap: 'wrap',
+    alignItems: 'center',
     gap: pxToRem(4),
-    borderTop: `1px solid #f0f0f0`,
-    marginInline: pxToRem(-20),
-    paddingInline: pxToRem(12),
   },
   catTab: {
     padding: `${pxToRem(11)} ${pxToRem(16)}`,
