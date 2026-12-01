@@ -25,6 +25,8 @@ export interface IOrder {
   total: number
   createdAt: string
   items: IOrderLine[]
+  trackingId?: string | null
+  paymentReference?: string | null
 }
 
 export interface ISellerOrder {
@@ -41,4 +43,15 @@ export interface ICheckoutResult {
   order: IOrder
   paymentUrl: string | null
   paymentReference: string | null
+}
+
+export interface IPromotionPreview {
+  subtotal: number
+  shippingFee: number
+  promotion: {
+    itemsDiscount: number
+    shippingDiscount: number
+    finalPrice: number
+    voucherCode: string | null
+  }
 }

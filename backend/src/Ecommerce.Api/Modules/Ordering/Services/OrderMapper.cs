@@ -19,7 +19,9 @@ internal static class OrderMapper
             order.ShippingDiscount,
             order.Total,
             order.CreatedAt,
-            order.Items.Select(ToLineResponse).ToArray());
+            order.Items.Select(ToLineResponse).ToArray(),
+            order.TrackingId,
+            order.PaymentReference);
 
     public static SellerOrderResponse ToSellerResponse(Order order, Guid sellerId)
     {
@@ -31,17 +33,18 @@ internal static class OrderMapper
             order.PaymentMethod,
             sellerItems.Sum(i => i.UnitPrice * i.Quantity),
             order.CreatedAt,
-            sellerItems.Select(ToLineResponse).ToArray());
+            sellerItems.Select(ToLineResponse).ToArray(),
+            order.TrackingId);
     }
 
-    private static OrderLineResponse ToLineResponse(OrderLine i)
+    private static OrderLineResponse ToLineResponse(OrderLine item)
         => new(
-            i.ProductId,
-            i.SellerId,
-            i.ProductName,
-            i.UnitPrice,
-            i.Quantity,
-            i.UnitPrice * i.Quantity,
-            i.VariantId,
-            i.VariantLabel);
+            item.ProductId,
+            item.SellerId,
+            item.ProductName,
+            item.UnitPrice,
+            item.Quantity,
+            item.UnitPrice * item.Quantity,
+            item.VariantId,
+            item.VariantLabel);
 }

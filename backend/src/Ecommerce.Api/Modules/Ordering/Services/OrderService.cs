@@ -40,6 +40,25 @@ public sealed class OrderService(
         return OrderMapper.ToResponse(order);
     }
 
+    public async Task<OrderResponse> GetByIdAsync(Guid orderId, CancellationToken ct = default)
+        => OrderMapper.ToResponse(await FindOrderAsync(orderId, ct));
+
+    public async Task SetTrackingIdAsync(Guid orderId, string trackingId, CancellationToken ct = default)
+    {
+        var order = await FindOrderAsync(orderId, ct);
+        order.SetTrackingId(trackingId);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await db.Entry(order).ReloadAsync(ct);
+            order.SetTrackingId(trackingId);
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
     public async Task CancelForCustomerAsync(Guid customerId, Guid orderId, CancellationToken ct = default)
     {
         var order = await FindOrderAsync(orderId, ct);

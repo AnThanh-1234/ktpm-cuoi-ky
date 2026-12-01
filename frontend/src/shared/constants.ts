@@ -72,6 +72,8 @@ export const PathApi = {
   orders: '/orders',
   order: (id: string) => `/orders/${id}`,
   orderCancel: (id: string) => `/orders/${id}/cancel`,
+  momoCallback: '/payments/momo/callback',
+  promotionApply: '/promotions/apply',
   products: '/products',
   product: (id: string) => `/products/${id}`,
   categories: '/categories',

@@ -64,7 +64,18 @@
     "voucher": "Mã giảm giá",
     "submit": "Tạo đơn hàng",
     "result": "Đơn hàng đã được tạo",
-    "mock_payment": "Đây là liên kết thanh toán mô phỏng, không thu tiền thật."
+    "mock_payment": "Đây là liên kết thanh toán mô phỏng, không thu tiền thật.",
+    "apply_voucher": "Áp dụng mã giảm giá",
+    "promotion_preview": "Tổng tiền dự kiến",
+    "item_discount": "Giảm giá sản phẩm",
+    "shipping_discount": "Giảm phí vận chuyển",
+    "payment_result": "Kết quả thanh toán",
+    "complete_mock_payment": "Giả lập thanh toán thành công",
+    "payment_pending": "Thanh toán đang chờ xử lý.",
+    "payment_complete": "Thanh toán hoàn tất.",
+    "cod_pending": "Thanh toán khi đơn hàng được giao đến.",
+    "order_cancelled": "Đơn hàng này đã bị hủy.",
+    "back_to_checkout": "Quay lại đặt hàng"
   },
   "orders": {
     "name": "Đơn hàng",
@@ -85,7 +96,8 @@
     "view_detail": "Xem chi tiết",
     "seller_title": "Đơn hàng của cửa hàng",
     "admin_title": "Quản lý đơn hàng",
-    "update_status": "Cập nhật trạng thái"
+    "update_status": "Cập nhật trạng thái",
+    "tracking_id": "Mã vận đơn"
   },
   "message": {
     "MSE00001": "Vui lòng nhập {0}.",

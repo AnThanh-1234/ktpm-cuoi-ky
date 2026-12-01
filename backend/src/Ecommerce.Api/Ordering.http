@@ -1,8 +1,11 @@
 @baseUrl = http://localhost:5119
 @orderId = REPLACE_WITH_ORDER_GUID
+@codCheckoutKey = 11111111-1111-4111-8111-111111111111
+@momoCheckoutKey = 22222222-2222-4222-8222-222222222222
 
 ### Đặt đơn COD (cần đăng nhập bằng Customer)
 POST {{baseUrl}}/orders/checkout
+Idempotency-Key: {{codCheckoutKey}}
 Content-Type: application/json
 
 {
@@ -13,6 +16,7 @@ Content-Type: application/json
 
 ### Đặt đơn Momo giả lập (cần đăng nhập bằng Customer)
 POST {{baseUrl}}/orders/checkout
+Idempotency-Key: {{momoCheckoutKey}}
 Content-Type: application/json
 
 {

@@ -64,7 +64,18 @@
     "voucher": "Voucher code",
     "submit": "Place order",
     "result": "Order created",
-    "mock_payment": "This is a mock payment link; no real charge is made."
+    "mock_payment": "This is a mock payment link; no real charge is made.",
+    "apply_voucher": "Apply voucher",
+    "promotion_preview": "Estimated total",
+    "item_discount": "Item discount",
+    "shipping_discount": "Shipping discount",
+    "payment_result": "Payment result",
+    "complete_mock_payment": "Simulate successful payment",
+    "payment_pending": "Payment is pending.",
+    "payment_complete": "Payment completed.",
+    "cod_pending": "Payment will be collected when the order is delivered.",
+    "order_cancelled": "This order has been cancelled.",
+    "back_to_checkout": "Back to checkout"
   },
   "orders": {
     "name": "Orders",
@@ -85,7 +96,8 @@
     "view_detail": "View details",
     "seller_title": "Store orders",
     "admin_title": "Order management",
-    "update_status": "Update status"
+    "update_status": "Update status",
+    "tracking_id": "Tracking ID"
   },
   "message": {
     "MSE00001": "The {0} field is required.",
