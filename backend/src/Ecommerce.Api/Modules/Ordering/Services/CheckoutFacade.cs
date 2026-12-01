@@ -60,14 +60,7 @@ public sealed class CheckoutFacade(
 
         var products = await catalogService.GetProductsAsync(cart.Items.Select(i => i.ProductId), ct);
         var productById = products.ToDictionary(p => p.Id);
-        var lines = cart.Items.Select(item =>
-        {
-            if (!productById.TryGetValue(item.ProductId, out var product) || product.IsHidden)
-                throw ApiException.NotFound("product");
-            if (item.Quantity < 1)
-                throw ApiException.BadRequest(MessageCodes.BadBody);
-            return OrderLine.Create(product.Id, product.SellerId, product.Name, product.Price, item.Quantity);
-        }).ToArray();
+        var lines = cart.Items.Select(item => ResolveOrderLine(item, productById)).ToArray();
 
         var subtotal = lines.Sum(line => line.UnitPrice * line.Quantity);
         var orderId = Guid.NewGuid();
@@ -95,9 +88,9 @@ public sealed class CheckoutFacade(
             lines,
             parsedIdempotencyKey);
 
-        var stockLines = cart.Items
-            .GroupBy(i => i.ProductId)
-            .Select(group => new StockLine(group.Key, group.Sum(i => i.Quantity)))
+        var stockLines = lines
+            .GroupBy(i => (i.ProductId, i.VariantId))
+            .Select(group => new StockLine(group.Key.ProductId, group.Sum(i => i.Quantity), group.Key.VariantId))
             .ToArray();
         if (!await inventoryService.TryReserveAsync(stockLines, ct))
             throw ApiException.BadRequest(MessageCodes.OutOfStock, "product");
@@ -200,6 +193,38 @@ public sealed class CheckoutFacade(
                 orderId,
                 customerId);
         }
+    }
+
+    private static OrderLine ResolveOrderLine(CartItemDto item, Dictionary<Guid, ProductDto> productById)
+    {
+        if (!productById.TryGetValue(item.ProductId, out var product) || product.IsHidden)
+            throw ApiException.NotFound("product");
+        if (item.Quantity < 1)
+            throw ApiException.BadRequest(MessageCodes.BadBody);
+
+        var variants = product.Variants ?? [];
+        if (variants.Count > 0)
+        {
+            if (item.VariantId is not { } requestedVariantId || requestedVariantId == Guid.Empty)
+                throw ApiException.FieldError("variantId", MessageCodes.Required, "variant");
+
+            var variant = variants.FirstOrDefault(v => v.Id == requestedVariantId)
+                ?? throw ApiException.NotFound("variant");
+
+            return OrderLine.Create(
+                product.Id,
+                product.SellerId,
+                product.Name,
+                variant.Price,
+                item.Quantity,
+                variant.Id,
+                variant.FormatLabel());
+        }
+
+        if (item.VariantId is { } unexpectedVariantId && unexpectedVariantId != Guid.Empty)
+            throw ApiException.NotFound("variant");
+
+        return OrderLine.Create(product.Id, product.SellerId, product.Name, product.Price, item.Quantity);
     }
 
     private async Task ReleaseReservationOrThrow(

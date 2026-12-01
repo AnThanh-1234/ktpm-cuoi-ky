@@ -7,6 +7,8 @@ export interface IOrderLine {
   unitPrice: number
   quantity: number
   lineTotal: number
+  variantId?: string | null
+  variantLabel?: string | null
 }
 
 export interface IOrder {
@@ -25,6 +27,16 @@ export interface IOrder {
   items: IOrderLine[]
   trackingId?: string | null
   paymentReference?: string | null
+}
+
+export interface ISellerOrder {
+  id: string
+  address: string
+  status: OrderStatus
+  paymentMethod: PaymentMethod
+  sellerSubtotal: number
+  createdAt: string
+  items: IOrderLine[]
 }
 
 export interface ICheckoutResult {

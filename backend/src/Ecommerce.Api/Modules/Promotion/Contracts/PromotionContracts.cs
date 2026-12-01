@@ -15,7 +15,30 @@ public abstract class PriceDecorator(IPriceComponent inner) : IPriceComponent
 }
 
 /// <summary>Biểu diễn riêng số tiền giảm trên hàng và phí vận chuyển. PromotionService chịu trách nhiệm áp dụng giới hạn cho từng khoản.</summary>
-public sealed record PromotionResult(decimal ItemsDiscount, decimal ShippingDiscount, string? VoucherCode);
+public sealed record PromotionResult
+{
+    public PromotionResult(decimal subtotal, decimal shippingFee, decimal itemsDiscount, decimal shippingDiscount,
+        string? voucherCode)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(subtotal);
+        ArgumentOutOfRangeException.ThrowIfNegative(shippingFee);
+        ArgumentOutOfRangeException.ThrowIfNegative(itemsDiscount);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(itemsDiscount, subtotal);
+        ArgumentOutOfRangeException.ThrowIfNegative(shippingDiscount);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(shippingDiscount, shippingFee);
+        OriginalPrice = subtotal + shippingFee;
+        ItemsDiscount = itemsDiscount;
+        ShippingDiscount = shippingDiscount;
+        VoucherCode = voucherCode;
+    }
+
+    public decimal ItemsDiscount { get; }
+    public decimal ShippingDiscount { get; }
+    public string? VoucherCode { get; }
+    public decimal OriginalPrice { get; }
+    public decimal TotalDiscount => ItemsDiscount + ShippingDiscount;
+    public decimal FinalPrice => OriginalPrice - TotalDiscount;
+}
 
 public interface IPromotionService
 {

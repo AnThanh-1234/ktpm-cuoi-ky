@@ -41,8 +41,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 src/i18n/lang.ts
-# Keep OpenAPI output local until the Cart/Promotion API stabilizes in Day 5.
-/src/shared/types/openapi.d.ts
+src/shared/types/openapi.d.ts
 
 # Project
 .stylelintcache

@@ -2,7 +2,8 @@ namespace Ecommerce.Api.Modules.Inventory.Contracts;
 
 // Chủ module: B.
 
-public sealed record StockLine(Guid ProductId, int Quantity);
+/// <summary>Dòng trừ/hoàn kho. VariantId = null nghĩa là tồn kho cấp sản phẩm (không có biến thể).</summary>
+public sealed record StockLine(Guid ProductId, int Quantity, Guid? VariantId = null);
 
 public interface IInventoryService
 {
@@ -13,8 +14,12 @@ public interface IInventoryService
     Task ReleaseAsync(IReadOnlyList<StockLine> lines, CancellationToken ct = default);
 }
 
-/// <summary>Đọc tồn kho (tách khỏi <see cref="IInventoryService"/> để không đổi hợp đồng đang dùng).</summary>
+/// <summary>Đọc tồn kho (ISP: tách khỏi <see cref="IInventoryService"/> cho module chỉ cần đọc như Catalog).</summary>
 public interface IStockReader
 {
+    /// <summary>Đọc tồn kho cấp sản phẩm (không có biến thể).</summary>
     Task<IReadOnlyDictionary<Guid, int>> GetStockAsync(IEnumerable<Guid> productIds, CancellationToken ct = default);
+
+    /// <summary>Đọc tồn kho theo từng biến thể (SKU).</summary>
+    Task<IReadOnlyDictionary<Guid, int>> GetVariantStockAsync(IEnumerable<Guid> variantIds, CancellationToken ct = default);
 }

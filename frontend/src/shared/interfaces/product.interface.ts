@@ -1,3 +1,21 @@
+export interface IProductVariant {
+  id: string
+  sku: string | null
+  price: number
+  stock: number
+  imageUrl?: string | null
+  attributes: Record<string, string>
+}
+
+export interface IProductVariantRequest {
+  id?: string
+  sku?: string | null
+  price?: number | null
+  stock: number
+  imageUrl?: string | null
+  attributes: Record<string, string>
+}
+
 /** Product returned by BE `GET /products`, `/seller/products`, `/admin/products` (ProductResponse). */
 export interface IProduct {
   id: string
@@ -8,6 +26,8 @@ export interface IProduct {
   description: string | null
   price: number
   imageUrl: string | null
+  imageUrls: string[]
+  variants: IProductVariant[]
   isHidden: boolean
   stock: number
   createdAt: string
@@ -28,6 +48,8 @@ export interface IProductRequest {
   description: string
   price: number
   categoryId: string
-  imageUrl: string
+  imageUrl?: string | null
+  imageUrls: string[]
+  variants?: IProductVariantRequest[]
   stock: number
 }

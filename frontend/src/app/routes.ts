@@ -47,6 +47,12 @@ export const routes: { [key: string]: IRouter } = {
     name: Lang.home.name,
     path: '/',
   }),
+  cart: createRoute({
+    name: Lang.cart.title,
+    path: '/cart',
+    isPrivate: true,
+    roles: ['Customer'],
+  }),
   checkout: createRoute({
     name: Lang.checkout.name,
     path: '/checkout',
@@ -63,6 +69,13 @@ export const routes: { [key: string]: IRouter } = {
   sellerProducts: createRoute({
     name: Lang.seller_products.name,
     path: '/seller/products',
+    isPrivate: true,
+    roles: ['Seller'],
+  }),
+  // Seller: xem và cập nhật trạng thái đơn có sản phẩm của shop mình
+  sellerOrders: createRoute({
+    name: Lang.seller_orders.name,
+    path: '/seller/orders',
     isPrivate: true,
     roles: ['Seller'],
   }),

@@ -161,5 +161,31 @@ export function usePaginatedList<T, F extends IPageForm>({
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), [])
 
-  return { data, form, loading, setPage, setFilters, setForm, reload }
+  /** Update a matching row in-place from a mutation response (avoids a redundant list GET). */
+  const updateItem = useCallback(
+    (predicate: (item: T) => boolean, updater: (item: T) => T) => {
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              data: prev.data.map((item) =>
+                predicate(item) ? updater(item) : item,
+              ),
+            }
+          : prev,
+      )
+    },
+    [],
+  )
+
+  return {
+    data,
+    form,
+    loading,
+    setPage,
+    setFilters,
+    setForm,
+    reload,
+    updateItem,
+  }
 }

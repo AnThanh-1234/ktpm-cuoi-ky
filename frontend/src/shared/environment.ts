@@ -26,3 +26,14 @@ export function apiUrl(): string {
 export function authUrl(): string {
   return `${apiUrl()}/auth`
 }
+
+/**
+ * Resolve a relative media path returned by BE (e.g. `/uploads/products/xxx.jpg`)
+ * to a full URL against the API host; absolute URLs are returned as-is.
+ */
+export function resolveMediaUrl(url?: string | null): string | null {
+  if (!url) return null
+  if (/^https?:\/\//i.test(url) || url.startsWith('data:')) return url
+  const base = apiUrl().replace(/\/+$/, '')
+  return `${base}${url.startsWith('/') ? url : `/${url}`}`
+}

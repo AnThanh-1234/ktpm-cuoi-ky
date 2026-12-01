@@ -286,6 +286,6 @@ public sealed class OrderingE2ETests
     {
         public Task<PromotionResult> ApplyAsync(
             string? voucherCode, decimal subtotal, decimal shippingFee, CancellationToken ct = default)
-            => Task.FromResult(new PromotionResult(0m, 0m, voucherCode));
+            => Task.FromResult(new PromotionResult(subtotal, shippingFee, 0m, 0m, voucherCode));
     }
 }

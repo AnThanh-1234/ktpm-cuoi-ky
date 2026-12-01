@@ -336,6 +336,93 @@ public sealed class OrderingPaymentTests
         Assert.False(MockPaymentCallbackPolicy.IsEnabled("Mock", isDevelopment: false));
     }
 
+    [Fact]
+    public async Task Checkout_with_variant_uses_variant_price_reserves_variant_stock_and_releases_on_cancel()
+    {
+        var db = CreateDb();
+        var productId = Guid.NewGuid();
+        var sellerId = Guid.NewGuid();
+        var variantA = Guid.NewGuid();
+        var variantB = Guid.NewGuid();
+        var product = new ProductDto(
+            productId,
+            sellerId,
+            Guid.NewGuid(),
+            "Áo thun biến thể",
+            10m,
+            false,
+            [
+                new ProductVariantDto(variantA, productId, "AT-M", 15m, new Dictionary<string, string> { ["Size"] = "M" }),
+                new ProductVariantDto(variantB, productId, "AT-L-DO", 25m, new Dictionary<string, string> { ["Size"] = "L", ["Màu"] = "Đỏ" }),
+            ]);
+
+        var inventory = new FakeInventory();
+        var cart = new FakeCart { ItemsOverride = [new CartItemDto(productId, "stale", 1m, 2, variantB)] };
+        var orderService = CreateOrderService(db, inventory);
+        var checkout = CreateCheckout(db, cart, inventory, CreatePaymentService(orderService), catalogOverride: new FakeCatalog(product));
+
+        var result = await checkout.CheckoutAsync(cart.CustomerId, new CheckoutRequest
+        {
+            Address = "12 Nguyen Trai, Quan 1, TP Ho Chi Minh",
+            PaymentMethod = PaymentMethods.CashOnDelivery,
+        });
+
+        var line = Assert.Single(result.Order.Items);
+        Assert.Equal(variantB, line.VariantId);
+        Assert.Equal("Size: L · Màu: Đỏ", line.VariantLabel);
+        Assert.Equal(25m, line.UnitPrice);
+        Assert.Equal(50m, result.Order.Subtotal);
+
+        var reserved = Assert.Single(inventory.LastReservedLines);
+        Assert.Equal(productId, reserved.ProductId);
+        Assert.Equal(variantB, reserved.VariantId);
+        Assert.Equal(2, reserved.Quantity);
+
+        await orderService.CancelForCustomerAsync(cart.CustomerId, result.Order.Id);
+        var released = Assert.Single(inventory.LastReleasedLines);
+        Assert.Equal(productId, released.ProductId);
+        Assert.Equal(variantB, released.VariantId);
+        Assert.Equal(2, released.Quantity);
+    }
+
+    [Fact]
+    public async Task Checkout_rejects_missing_or_unknown_variant_for_variant_product()
+    {
+        var db = CreateDb();
+        var productId = Guid.NewGuid();
+        var variantId = Guid.NewGuid();
+        var product = new ProductDto(
+            productId,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "Áo biến thể",
+            10m,
+            false,
+            [new ProductVariantDto(variantId, productId, "SKU-1", 12m, new Dictionary<string, string> { ["Size"] = "M" })]);
+
+        var inventory = new FakeInventory();
+        var orderService = CreateOrderService(db, inventory);
+        var payments = CreatePaymentService(orderService);
+
+        var missingVariantCart = new FakeCart { ItemsOverride = [new CartItemDto(productId, "stale", 10m, 1, null)] };
+        var missingCheckout = CreateCheckout(db, missingVariantCart, inventory, payments, catalogOverride: new FakeCatalog(product));
+        var errMissing = await Assert.ThrowsAsync<ApiException>(() => missingCheckout.CheckoutAsync(missingVariantCart.CustomerId, new CheckoutRequest
+        {
+            Address = "12 Nguyen Trai, Quan 1, TP Ho Chi Minh",
+            PaymentMethod = PaymentMethods.CashOnDelivery,
+        }));
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, errMissing.StatusCode);
+
+        var badVariantCart = new FakeCart { ItemsOverride = [new CartItemDto(productId, "stale", 10m, 1, Guid.NewGuid())] };
+        var badCheckout = CreateCheckout(db, badVariantCart, inventory, payments, catalogOverride: new FakeCatalog(product));
+        var errBad = await Assert.ThrowsAsync<ApiException>(() => badCheckout.CheckoutAsync(badVariantCart.CustomerId, new CheckoutRequest
+        {
+            Address = "12 Nguyen Trai, Quan 1, TP Ho Chi Minh",
+            PaymentMethod = PaymentMethods.CashOnDelivery,
+        }));
+        Assert.Equal(StatusCodes.Status404NotFound, errBad.StatusCode);
+    }
+
     private static AppDbContext CreateDb()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
@@ -371,10 +458,11 @@ public sealed class OrderingPaymentTests
         FakeInventory inventory,
         IPaymentService payments,
         decimal itemDiscount = 0m,
-        decimal shippingDiscount = 0m)
+        decimal shippingDiscount = 0m,
+        ICatalogService? catalogOverride = null)
         => new(
             cart,
-            new FakeCatalog(),
+            catalogOverride ?? new FakeCatalog(),
             inventory,
             new FakeShipping(),
             new FakePromotion(itemDiscount, shippingDiscount),
@@ -387,10 +475,11 @@ public sealed class OrderingPaymentTests
         public Guid CustomerId { get; } = Guid.NewGuid();
         public bool Cleared { get; private set; }
         public bool ThrowOnClear { get; init; }
+        public IReadOnlyList<CartItemDto>? ItemsOverride { get; init; }
 
         public Task<CartDto> GetCartAsync(Guid customerId, CancellationToken ct = default)
             => Task.FromResult(new CartDto(customerId,
-                [new CartItemDto(Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"), "ignored", 1m, 2)]));
+                ItemsOverride ?? [new CartItemDto(Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"), "ignored", 1m, 2)]));
 
         public Task ClearAsync(Guid customerId, CancellationToken ct = default)
         {
@@ -402,15 +491,17 @@ public sealed class OrderingPaymentTests
         }
     }
 
-    private sealed class FakeCatalog : ICatalogService
+    private sealed class FakeCatalog(ProductDto? customProduct = null) : ICatalogService
     {
-        private static readonly ProductDto Product = new(
+        private static readonly ProductDto DefaultProduct = new(
             Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
             Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
             Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc"),
             "Test product",
             10m,
             false);
+
+        private ProductDto Product => customProduct ?? DefaultProduct;
 
         public Task<ProductDto?> GetProductAsync(Guid productId, CancellationToken ct = default)
             => Task.FromResult<ProductDto?>(productId == Product.Id ? Product : null);
@@ -424,16 +515,20 @@ public sealed class OrderingPaymentTests
         public int ReserveCalls { get; private set; }
         public int ReleaseCalls { get; private set; }
         public int ReleaseFailuresRemaining { get; set; }
+        public IReadOnlyList<StockLine> LastReservedLines { get; private set; } = [];
+        public IReadOnlyList<StockLine> LastReleasedLines { get; private set; } = [];
 
         public Task<bool> TryReserveAsync(IReadOnlyList<StockLine> lines, CancellationToken ct = default)
         {
             ReserveCalls++;
+            LastReservedLines = lines;
             return Task.FromResult(true);
         }
 
         public Task ReleaseAsync(IReadOnlyList<StockLine> lines, CancellationToken ct = default)
         {
             ReleaseCalls++;
+            LastReleasedLines = lines;
             if (ReleaseFailuresRemaining > 0)
             {
                 ReleaseFailuresRemaining--;
@@ -454,6 +549,6 @@ public sealed class OrderingPaymentTests
     {
         public Task<PromotionResult> ApplyAsync(
             string? voucherCode, decimal subtotal, decimal shippingFee, CancellationToken ct = default)
-            => Task.FromResult(new PromotionResult(itemDiscount, shippingDiscount, voucherCode));
+            => Task.FromResult(new PromotionResult(subtotal, shippingFee, itemDiscount, shippingDiscount, voucherCode));
     }
 }

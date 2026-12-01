@@ -66,6 +66,7 @@ app.UseApiStatusCodeResponses();                         // 401/403/404 trống 
 if (app.Environment.IsDevelopment()) app.MapOpenApi();   // /openapi/v1.json
 
 app.UseCors();
+app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "ok", mode = app.Configuration["AppMode"] }));

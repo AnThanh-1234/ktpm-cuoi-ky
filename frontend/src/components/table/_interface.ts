@@ -13,6 +13,8 @@ export interface DataTableProps<T> {
   minWidth?: string | number
   containerSx?: SxProps<Theme>
   onPageChange?: (page: number) => void
+  /** Called when a main row is clicked */
+  onRowClick?: (row: T, index: number) => void
   /** Render expandable sub-rows beneath each parent row (e.g. seasons in a ranking) */
   renderSubRows?: (row: T, index: number) => ReactNode
   /** Whether sub-rows are expanded by default. Defaults to false */

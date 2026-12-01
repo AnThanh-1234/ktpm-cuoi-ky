@@ -30,7 +30,9 @@ public sealed record OrderLineResponse(
     string ProductName,
     decimal UnitPrice,
     int Quantity,
-    decimal LineTotal);
+    decimal LineTotal,
+    Guid? VariantId = null,
+    string? VariantLabel = null);
 
 public sealed record OrderResponse(
     Guid Id,

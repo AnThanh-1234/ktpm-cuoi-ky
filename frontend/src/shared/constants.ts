@@ -69,6 +69,12 @@ export const PathApi = {
   adminUserLock: (id: string) => `/admin/users/${id}/lock`,
   adminUserUnlock: (id: string) => `/admin/users/${id}/unlock`,
   orderCheckout: '/orders/checkout',
+  cart: '/cart',
+  cartItems: '/cart/items',
+  cartItem: (productId: string, variantId?: string | null) =>
+    variantId
+      ? `/cart/items/${encodeURIComponent(productId)}?variantId=${encodeURIComponent(variantId)}`
+      : `/cart/items/${encodeURIComponent(productId)}`,
   orders: '/orders',
   order: (id: string) => `/orders/${id}`,
   orderCancel: (id: string) => `/orders/${id}/cancel`,
@@ -79,7 +85,11 @@ export const PathApi = {
   categories: '/categories',
   sellerProducts: '/seller/products',
   sellerProduct: (id: string) => `/seller/products/${id}`,
+  sellerProductImages: '/seller/products/images',
   productStock: (id: string) => `/products/${id}/stock`,
+  productStockBatch: (id: string) => `/products/${id}/stock/batch`,
+  sellerOrders: '/seller/orders',
+  sellerOrderStatus: (id: string) => `/seller/orders/${id}/status`,
 } as const
 
 export default Constants

@@ -146,6 +146,8 @@ public sealed class OrderLine
     public Guid Id { get; private set; }
     public Guid OrderId { get; private set; }
     public Guid ProductId { get; private set; }
+    public Guid? VariantId { get; private set; }
+    public string? VariantLabel { get; private set; }
     public Guid SellerId { get; private set; }
     public string ProductName { get; private set; } = "";
     public decimal UnitPrice { get; private set; }
@@ -156,14 +158,24 @@ public sealed class OrderLine
         Guid sellerId,
         string name,
         decimal unitPrice,
-        int quantity)
-        => new()
+        int quantity,
+        Guid? variantId = null,
+        string? variantLabel = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfNegative(unitPrice);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
+
+        return new OrderLine
         {
             Id = Guid.NewGuid(),
             ProductId = productId,
+            VariantId = variantId,
+            VariantLabel = string.IsNullOrWhiteSpace(variantLabel) ? null : variantLabel.Trim(),
             SellerId = sellerId,
             ProductName = name,
             UnitPrice = unitPrice,
             Quantity = quantity,
         };
+    }
 }

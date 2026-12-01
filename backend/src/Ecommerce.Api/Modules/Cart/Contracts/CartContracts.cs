@@ -2,9 +2,18 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Ecommerce.Api.Modules.Cart.Contracts;
 
-// Chủ module: C.
+// Chủ module: C. (PR #7 bổ sung VariantId/VariantLabel tùy chọn cho luồng biến thể sản phẩm — giữ tương thích ngược.)
 
-public sealed record CartItemDto(Guid ProductId, string Name, decimal UnitPrice, int Quantity);
+public sealed record CartItemDto(
+    Guid ProductId,
+    string Name,
+    decimal UnitPrice,
+    int Quantity,
+    Guid? VariantId = null,
+    string? VariantLabel = null)
+{
+    public bool IsAvailable { get; init; } = true;
+}
 
 public sealed record CartDto(Guid CustomerId, IReadOnlyList<CartItemDto> Items)
 {
@@ -15,9 +24,10 @@ public sealed record CartDto(Guid CustomerId, IReadOnlyList<CartItemDto> Items)
 // The parameterless constructors let MVC use the property validation metadata.
 public sealed record AddCartItemRequest(
     [property: Required, NonEmptyProductId] Guid ProductId,
-    [property: Range(1, 99)] int Quantity)
+    [property: Range(1, 99)] int Quantity,
+    Guid? VariantId = null)
 {
-    public AddCartItemRequest() : this(Guid.Empty, 0) { }
+    public AddCartItemRequest() : this(Guid.Empty, 0, null) { }
 }
 
 public sealed record UpdateCartItemRequest([property: Range(1, 99)] int Quantity)
@@ -41,6 +51,6 @@ public interface ICartService
 public interface ICartItemService
 {
     Task<CartDto> AddItemAsync(Guid customerId, AddCartItemRequest request, CancellationToken ct = default);
-    Task<CartDto> UpdateItemAsync(Guid customerId, Guid productId, UpdateCartItemRequest request, CancellationToken ct = default);
-    Task<CartDto> RemoveItemAsync(Guid customerId, Guid productId, CancellationToken ct = default);
+    Task<CartDto> UpdateItemAsync(Guid customerId, Guid productId, UpdateCartItemRequest request, Guid? variantId = null, CancellationToken ct = default);
+    Task<CartDto> RemoveItemAsync(Guid customerId, Guid productId, Guid? variantId = null, CancellationToken ct = default);
 }

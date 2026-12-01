@@ -22,6 +22,47 @@ namespace Ecommerce.Api.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Ecommerce.Api.Modules.Cart.Entities.Cart", b =>
+                {
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("CustomerId")
+                        .HasName("pk_carts");
+
+                    b.ToTable("carts", (string)null);
+                });
+
+            modelBuilder.Entity("Ecommerce.Api.Modules.Cart.Entities.CartItem", b =>
+                {
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid>("VariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variant_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.HasKey("CustomerId", "ProductId", "VariantId")
+                        .HasName("pk_cart_items");
+
+                    b.ToTable("cart_items", (string)null);
+                });
+
             modelBuilder.Entity("Ecommerce.Api.Modules.Catalog.Entities.Category", b =>
                 {
                     b.Property<Guid>("Id")
@@ -73,6 +114,11 @@ namespace Ecommerce.Api.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("image_url");
 
+                    b.Property<string>("ImageUrls")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("image_urls");
+
                     b.Property<bool>("IsHidden")
                         .HasColumnType("boolean")
                         .HasColumnName("is_hidden");
@@ -106,6 +152,50 @@ namespace Ecommerce.Api.Migrations
                         .HasDatabaseName("ix_products_seller_id");
 
                     b.ToTable("products", (string)null);
+                });
+
+            modelBuilder.Entity("Ecommerce.Api.Modules.Catalog.Entities.ProductVariant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Attributes")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("attributes");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("image_url");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("price");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("Sku")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sku");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Id")
+                        .HasName("pk_product_variants");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_product_variants_product_id");
+
+                    b.ToTable("product_variants", (string)null);
                 });
 
             modelBuilder.Entity("Ecommerce.Api.Modules.Identity.Entities.User", b =>
@@ -181,12 +271,19 @@ namespace Ecommerce.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("product_id");
 
+                    b.Property<Guid>("VariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variant_id");
+
                     b.Property<int>("Quantity")
                         .HasColumnType("integer")
                         .HasColumnName("quantity");
 
-                    b.HasKey("ProductId")
+                    b.HasKey("ProductId", "VariantId")
                         .HasName("pk_stock_items");
+
+                    b.HasIndex("VariantId")
+                        .HasDatabaseName("ix_stock_items_variant_id");
 
                     b.ToTable("stock_items", null, t =>
                         {
@@ -366,6 +463,15 @@ namespace Ecommerce.Api.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("unit_price");
 
+                    b.Property<Guid?>("VariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variant_id");
+
+                    b.Property<string>("VariantLabel")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("variant_label");
+
                     b.HasKey("Id")
                         .HasName("pk_order_line");
 
@@ -376,6 +482,57 @@ namespace Ecommerce.Api.Migrations
                         .HasDatabaseName("ix_order_line_seller_id_order_id");
 
                     b.ToTable("order_line");
+                });
+
+            modelBuilder.Entity("Ecommerce.Api.Modules.Promotion.Entities.Voucher", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<bool>("FreeShipping")
+                        .HasColumnType("boolean")
+                        .HasColumnName("free_shipping");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<decimal>("MinimumSubtotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("minimum_subtotal");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Code")
+                        .HasName("pk_promotion_vouchers");
+
+                    b.ToTable("promotion_vouchers", (string)null);
+                });
+
+            modelBuilder.Entity("Ecommerce.Api.Modules.Cart.Entities.CartItem", b =>
+                {
+                    b.HasOne("Ecommerce.Api.Modules.Cart.Entities.Cart", null)
+                        .WithMany("Items")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cart_items_carts_customer_id");
                 });
 
             modelBuilder.Entity("Ecommerce.Api.Modules.Catalog.Entities.Category", b =>
@@ -397,6 +554,16 @@ namespace Ecommerce.Api.Migrations
                         .HasConstraintName("fk_products_categories_category_id");
                 });
 
+            modelBuilder.Entity("Ecommerce.Api.Modules.Catalog.Entities.ProductVariant", b =>
+                {
+                    b.HasOne("Ecommerce.Api.Modules.Catalog.Entities.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_product_variants_products_product_id");
+                });
+
             modelBuilder.Entity("Ecommerce.Api.Modules.Ordering.Entities.OrderLine", b =>
                 {
                     b.HasOne("Ecommerce.Api.Modules.Ordering.Entities.Order", null)
@@ -405,6 +572,11 @@ namespace Ecommerce.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_order_line_order_order_id");
+                });
+
+            modelBuilder.Entity("Ecommerce.Api.Modules.Cart.Entities.Cart", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Ecommerce.Api.Modules.Ordering.Entities.Order", b =>

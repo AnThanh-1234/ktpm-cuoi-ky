@@ -4,8 +4,9 @@
  */
 import axios, { AxiosError, HttpStatusCode } from 'axios'
 import { authUrl } from '@/shared/environment'
-import { PathAuthApi, REDIRECT } from '@/shared/constants'
+import { APP_IS_LOGGED, PathAuthApi, REDIRECT } from '@/shared/constants'
 import { setLogged } from '@/shared/shared.slice'
+import { setCookie } from '@/shared/utils'
 import { routes } from '@/app/routes'
 import { pushScreen } from '@/shared/utils.router'
 
@@ -111,6 +112,10 @@ const _isUnauthorizedError = (error: unknown): error is AxiosError => {
 export const redirectToLogin = async (): Promise<void> => {
   const { store } = await import('@/stores')
   store.dispatch(setLogged(false))
+  // Drop client flag and ask BE to clear httpOnly session cookies so proxy.ts
+  // does not bounce /login right back to / in a redirect loop.
+  setCookie(APP_IS_LOGGED, '', { maxAgeSeconds: 0 })
+  await _refreshClient.post(PathAuthApi.logout).catch(() => {})
 
   const currentPath = window.location.pathname + window.location.search
   const loginPath = `${routes.login.path}?${REDIRECT}=${encodeURIComponent(currentPath)}`
