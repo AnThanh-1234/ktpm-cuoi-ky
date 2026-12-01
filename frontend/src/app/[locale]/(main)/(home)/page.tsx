@@ -4,7 +4,7 @@
  */
 'use client'
 
-import { Box, Card, Typography } from '@mui/material'
+import { Box, Card, Skeleton, Typography } from '@mui/material'
 import { useLocale } from 'next-intl'
 import { Link } from '@/app/routes'
 import GridView from '@/components/grid-view'
@@ -175,11 +175,30 @@ export default function Home() {
 
         <GridView<IProduct>
           data={catalog.data}
+          loading={catalog.loading}
+          skeletonCount={15}
           getKey={(p) => p.id}
           columns={{ xs: 2, sm: 3, md: 4, lg: 5 }}
           gap={12}
           containerSx={styles.gridWrapper}
           onPageChange={catalog.setPage}
+          renderSkeleton={() => (
+            <Card sx={styles.card}>
+              <Skeleton
+                variant="rectangular"
+                width="100%"
+                sx={{ aspectRatio: '1 / 1', height: 'auto' }}
+              />
+              <Box sx={styles.cardBody}>
+                <Skeleton variant="text" width="90%" height={20} />
+                <Skeleton variant="text" width="60%" height={18} />
+                <Box sx={styles.cardFooter}>
+                  <Skeleton variant="text" width="45%" height={22} />
+                  <Skeleton variant="text" width="30%" height={16} />
+                </Box>
+              </Box>
+            </Card>
+          )}
           renderItem={(p) => {
             const img = resolveMediaUrl(p.imageUrl ?? p.imageUrls?.[0])
             const hasPriceRange =

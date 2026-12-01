@@ -20,7 +20,7 @@ public sealed class CatalogService(
     IProductVariantValidator variantValidator,
     IProductImageValidator imageValidator,
     IProductImageStorage imageStorage,
-    ISellerProfileReader? sellerProfiles = null) : ICatalogService
+    ISellerProfileReader sellerProfiles) : ICatalogService
 {
     // ---- Hợp đồng dùng cho module khác ----
 
@@ -95,39 +95,26 @@ public sealed class CatalogService(
         };
         if (!visible) throw ApiException.NotFound("product");
         var response = (await ToResponsesAsync([product!], ct))[0];
-        var shop = await BuildShopAsync(product!.SellerId, product.CreatedAt.UtcDateTime, ct);
+        var shop = await TryLoadShopAsync(product!.SellerId, ct);
         return response with { Shop = shop };
     }
 
     public async Task<ProductShopResponse> GetShopAsync(Guid sellerId, CancellationToken ct = default)
+        => await TryLoadShopAsync(sellerId, ct) ?? throw ApiException.NotFound("shop");
+
+    private async Task<ProductShopResponse?> TryLoadShopAsync(Guid sellerId, CancellationToken ct)
     {
-        var shopProfile = sellerProfiles is not null
-            ? await sellerProfiles.GetShopAsync(sellerId, ct)
-            : null;
+        var shopProfile = await sellerProfiles.GetShopAsync(sellerId, ct);
+        if (shopProfile is null) return null;
+
         var productCount = await db.Set<Product>().AsNoTracking()
             .CountAsync(p => p.SellerId == sellerId && !p.IsHidden, ct);
-        if (shopProfile is null && productCount == 0)
-            throw ApiException.NotFound("shop");
 
         return new ProductShopResponse(
-            sellerId,
-            shopProfile?.Name ?? "Shop",
+            shopProfile.SellerId,
+            shopProfile.Name,
             productCount,
-            shopProfile?.JoinedAt ?? DateTime.UtcNow);
-    }
-
-    private async Task<ProductShopResponse> BuildShopAsync(Guid sellerId, DateTime fallbackJoinedAt, CancellationToken ct)
-    {
-        var shopProfile = sellerProfiles is not null
-            ? await sellerProfiles.GetShopAsync(sellerId, ct)
-            : null;
-        var productCount = await db.Set<Product>().AsNoTracking()
-            .CountAsync(p => p.SellerId == sellerId && !p.IsHidden, ct);
-        return new ProductShopResponse(
-            sellerId,
-            shopProfile?.Name ?? "Shop",
-            productCount,
-            shopProfile?.JoinedAt ?? fallbackJoinedAt);
+            shopProfile.JoinedAt);
     }
 
     // ---- Seller ----

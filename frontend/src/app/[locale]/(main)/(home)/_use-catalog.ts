@@ -14,7 +14,6 @@ import {
   ISearchParamConfig,
 } from '@/shared/interfaces/share.interface'
 import { useCategories } from '@/shared/hooks/use-categories'
-import { useDebouncedValue } from '@/shared/hooks/use-debounced-value'
 import { usePaginatedList } from '@/shared/hooks/use-paginated-list'
 import { IProduct, IProductShop } from '@/shared/interfaces/product.interface'
 import { ICatalogForm } from '.'
@@ -51,26 +50,6 @@ export function useCatalog() {
     urlParams: URL_PARAMS,
   })
 
-  // Search box: typed text is debounced before it becomes a filter.
-  const [keywordInput, setKeywordInput] = useState(list.form.keyword)
-  const debouncedKeyword = useDebouncedValue(keywordInput.trim(), 400)
-  const { setFilters } = list
-
-  useEffect(() => {
-    if (debouncedKeyword !== list.form.keyword) {
-      setFilters({ keyword: debouncedKeyword })
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedKeyword])
-
-  // URL changed from outside (back/forward): show it in the box.
-  useEffect(() => {
-    if (list.form.keyword !== keywordInput.trim()) {
-      setKeywordInput(list.form.keyword)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list.form.keyword])
-
   const [activeShop, setActiveShop] = useState<IProductShop | null>(null)
   const sellerId = list.form.sellerId
 
@@ -97,13 +76,12 @@ export function useCatalog() {
     categoryOptions.find((o) => o.value === list.form.categoryId) ??
     ALL_CATEGORIES
   const setCategory = (o: IOptionValue) =>
-    setFilters({ categoryId: String(o.value) })
-  const clearSellerFilter = () => setFilters({ sellerId: '' })
+    list.setFilters({ categoryId: String(o.value) })
+  const clearSellerFilter = () => list.setFilters({ sellerId: '' })
 
   return {
     data: list.data,
-    keyword: keywordInput,
-    setKeyword: setKeywordInput,
+    loading: list.loading,
     categoryOptions,
     categoryTree: categories.tree,
     category,

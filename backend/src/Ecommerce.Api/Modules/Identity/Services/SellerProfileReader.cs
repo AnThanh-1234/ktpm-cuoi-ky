@@ -9,7 +9,7 @@ public sealed class SellerProfileReader(AppDbContext db) : ISellerProfileReader
 {
     public async Task<SellerShopDto?> GetShopAsync(Guid sellerId, CancellationToken ct = default)
         => await db.Set<User>().AsNoTracking()
-            .Where(u => u.Id == sellerId)
+            .Where(u => u.Id == sellerId && u.Role == Roles.Seller && !u.IsLocked)
             .Select(u => new SellerShopDto(u.Id, u.Name, u.CreatedAt))
             .FirstOrDefaultAsync(ct);
 }
