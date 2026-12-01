@@ -31,6 +31,16 @@ public sealed class CategoriesController(CatalogService catalog) : ApiController
     public async Task<IActionResult> Tree(CancellationToken ct) => Success(await catalog.CategoryTreeAsync(ct));
 }
 
+[Route("shops")]
+[AllowAnonymous]
+public sealed class ShopsController(CatalogService catalog) : ApiControllerBase
+{
+    /// <summary>Thông tin công khai của Shop (người bán) khi khách bấm "Xem Shop".</summary>
+    [HttpGet("{sellerId:guid}")]
+    public async Task<IActionResult> Get(Guid sellerId, CancellationToken ct)
+        => Success(await catalog.GetShopAsync(sellerId, ct));
+}
+
 /// <summary>Seller chỉ thao tác trên sản phẩm của chính mình (SellerId lấy từ phiên đăng nhập).</summary>
 [Route("seller/products")]
 [Authorize(Roles = Roles.Seller)]

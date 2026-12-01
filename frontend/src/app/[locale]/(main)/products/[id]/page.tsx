@@ -226,7 +226,7 @@ export default function ProductDetail() {
     : ''
 
   return (
-    <PageLayout isLoading={loading} title={product?.name ?? ''}>
+    <PageLayout isLoading={loading}>
       <Box sx={styles.container}>
         <Box sx={styles.topBar}>
           <Box sx={styles.breadcrumb}>

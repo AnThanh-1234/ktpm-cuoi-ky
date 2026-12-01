@@ -5,6 +5,7 @@
 'use client'
 
 import { Box, Card, Chip, Typography } from '@mui/material'
+import { useLocale } from 'next-intl'
 import { Link } from '@/app/routes'
 import GridView from '@/components/grid-view'
 import { Input } from '@/components/input'
@@ -13,31 +14,132 @@ import { Select } from '@/components/select'
 import { Lang } from '@/i18n/lang'
 import { resolveMediaUrl } from '@/shared/environment'
 import { IProduct } from '@/shared/interfaces/product.interface'
+import { showSnackBar } from '@/shared/shared.slice'
 import { formatMoney, trans } from '@/shared/utils'
+import { useAppDispatch } from '@/stores/hooks'
 import { styles, useCatalog } from '.'
 
-/** Home = modern storefront catalog: hero banner, search, category filter & Shopee-inspired cards. */
+/** Home = modern storefront catalog: hero banner (or shop banner when viewing a shop), search, category filter & Shopee-inspired cards. */
 export default function Home() {
   const catalog = useCatalog()
+  const dispatch = useAppDispatch()
+  const locale = useLocale()
+
+  const shopName = catalog.activeShop?.name || trans(Lang.catalog.sold_by)
+  const shopInitial = shopName.trim().charAt(0).toUpperCase() || 'S'
+  const shopJoinedText = catalog.activeShop?.joinedAt
+    ? new Date(catalog.activeShop.joinedAt).toLocaleDateString(
+        locale === 'en' ? 'en-US' : 'vi-VN',
+        { year: 'numeric', month: '2-digit', day: '2-digit' },
+      )
+    : '—'
+  const shopProductCount =
+    catalog.activeShop?.productCount ?? catalog.data?.totalItem ?? 0
 
   return (
-    <PageLayout
-      title={trans(Lang.catalog.title)}
-      subTitle={trans(Lang.catalog.subtitle)}
-    >
+    <PageLayout>
       <Box sx={styles.container}>
-        {/* Modern Storefront Hero */}
-        <Box sx={styles.hero}>
-          <Box component="span" sx={styles.heroBadge}>
-            {trans(Lang.catalog.hero_badge)}
+        {/* Top Banner: Shop Profile Banner when viewing a shop, otherwise Storefront Hero */}
+        {catalog.sellerId ? (
+          <Box sx={styles.shopHero} data-testid="home-shop-banner">
+            <Box sx={styles.shopHeroLeft}>
+              <Box sx={styles.shopAvatarWrap}>
+                <Box sx={styles.shopAvatar}>{shopInitial}</Box>
+                <Box sx={styles.shopBadge}>
+                  {trans(Lang.catalog.shop_badge)}
+                </Box>
+              </Box>
+              <Box sx={styles.shopIdentity}>
+                <Typography variant="h5" sx={styles.shopName}>
+                  {shopName}
+                </Typography>
+                <Box sx={styles.shopStatusRow}>
+                  <Box component="span" sx={styles.onlineDot} />
+                  <Typography variant="c3" sx={styles.muted}>
+                    {trans(Lang.catalog.shop_online)}
+                  </Typography>
+                </Box>
+                <Box sx={styles.shopActions}>
+                  <Box
+                    component="button"
+                    type="button"
+                    sx={styles.shopChatBtn}
+                    onClick={() =>
+                      dispatch(
+                        showSnackBar(trans(Lang.catalog.shop_chat_coming)),
+                      )
+                    }
+                  >
+                    {trans(Lang.catalog.shop_chat_now)}
+                  </Box>
+                  <Box
+                    component="button"
+                    type="button"
+                    sx={styles.clearShopBtn}
+                    onClick={catalog.clearSellerFilter}
+                  >
+                    {trans(Lang.catalog.clear_shop_filter)}
+                  </Box>
+                </Box>
+              </Box>
+            </Box>
+
+            <Box sx={styles.shopMetrics}>
+              <Box sx={styles.shopMetricItem}>
+                <Typography variant="c3" sx={styles.muted}>
+                  {trans(Lang.catalog.shop_products)}
+                </Typography>
+                <Typography variant="t2" sx={styles.shopMetricValue}>
+                  {shopProductCount}
+                </Typography>
+              </Box>
+              <Box sx={styles.shopMetricItem}>
+                <Typography variant="c3" sx={styles.muted}>
+                  {trans(Lang.catalog.shop_response_rate)}
+                </Typography>
+                <Typography variant="t2" sx={styles.shopMetricValue}>
+                  100%
+                </Typography>
+              </Box>
+              <Box sx={styles.shopMetricItem}>
+                <Typography variant="c3" sx={styles.muted}>
+                  {trans(Lang.catalog.shop_joined)}
+                </Typography>
+                <Typography variant="t2" sx={styles.shopMetricValue}>
+                  {shopJoinedText}
+                </Typography>
+              </Box>
+              <Box sx={styles.shopMetricItem}>
+                <Typography variant="c3" sx={styles.muted}>
+                  {trans(Lang.catalog.shop_guarantee)}
+                </Typography>
+                <Typography variant="t2" sx={styles.shopMetricValue}>
+                  {trans(Lang.catalog.shop_guarantee_value)}
+                </Typography>
+              </Box>
+              <Box sx={styles.shopMetricItem}>
+                <Typography variant="c3" sx={styles.muted}>
+                  {trans(Lang.catalog.shop_response_time)}
+                </Typography>
+                <Typography variant="t2" sx={styles.shopMetricValue}>
+                  {trans(Lang.catalog.shop_response_fast)}
+                </Typography>
+              </Box>
+            </Box>
           </Box>
-          <Typography variant="h4" sx={styles.heroHeading}>
-            {trans(Lang.catalog.hero_heading)}
-          </Typography>
-          <Typography variant="c2" sx={styles.heroDesc}>
-            {trans(Lang.catalog.hero_desc)}
-          </Typography>
-        </Box>
+        ) : (
+          <Box sx={styles.hero} data-testid="home-hero-banner">
+            <Box component="span" sx={styles.heroBadge}>
+              {trans(Lang.catalog.hero_badge)}
+            </Box>
+            <Typography variant="h4" sx={styles.heroHeading}>
+              {trans(Lang.catalog.hero_heading)}
+            </Typography>
+            <Typography variant="c2" sx={styles.heroDesc}>
+              {trans(Lang.catalog.hero_desc)}
+            </Typography>
+          </Box>
+        )}
 
         {/* Search & Category Filter Toolbar */}
         <Box sx={styles.toolbar}>
@@ -100,22 +202,6 @@ export default function Home() {
             </Box>
           )}
         </Box>
-
-        {catalog.sellerId && (
-          <Box sx={styles.shopFilterBanner}>
-            <Typography variant="c2">
-              {trans(Lang.catalog.filtering_by_shop)}
-            </Typography>
-            <Box
-              component="button"
-              type="button"
-              sx={styles.clearShopBtn}
-              onClick={catalog.clearSellerFilter}
-            >
-              {trans(Lang.catalog.clear_shop_filter)}
-            </Box>
-          </Box>
-        )}
 
         <GridView<IProduct>
           data={catalog.data}
