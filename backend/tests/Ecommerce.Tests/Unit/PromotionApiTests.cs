@@ -1,7 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Ecommerce.Api.Common.Persistence;
 using Ecommerce.Api.Modules.Promotion.Contracts;
+using Ecommerce.Api.Modules.Promotion.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Ecommerce.Tests.Unit;
 
@@ -87,6 +91,60 @@ public sealed class PromotionApiTests
         Assert.Equal(HttpStatusCode.UnprocessableEntity, invalid.StatusCode);
         var error = await invalid.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("MSE10002", error.GetProperty("message").GetProperty("voucherCode").GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Customer_wallet_is_private_and_claim_is_idempotent()
+    {
+        using var app = TestHost.Create();
+        using var admin = app.CreateClient();
+        using var customer = app.CreateClient();
+        using var otherCustomer = app.CreateClient();
+        using var guest = app.CreateClient();
+        await Data(await admin.PostAsJsonAsync("/auth/login", new { email = "admin@shop.local", password = "Admin@123456" }));
+        await Register(customer, "Customer");
+        await Register(otherCustomer, "Customer");
+        const string wallet = "/promotions/vouchers";
+        await Data(await admin.PostAsJsonAsync("/admin/vouchers", new { code = "WALLET", kind = "Fixed", value = 10 }));
+        await Data(await admin.PostAsJsonAsync("/admin/vouchers", new
+        {
+            code = "EXPIRED", kind = "Fixed", value = 10, expiresAt = DateTimeOffset.UtcNow.AddDays(-1)
+        }));
+        await Data(await admin.PostAsJsonAsync("/admin/vouchers", new
+        {
+            code = "DISABLED", kind = "Fixed", value = 10, isActive = false
+        }));
+        var request = new { code = " wallet " };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await guest.PostAsJsonAsync(wallet + "/claim", request)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync(wallet)).StatusCode);
+        Assert.Contains((await Data(await customer.GetAsync(wallet))).EnumerateArray(),
+            entry => entry.GetProperty("status").GetString() == "available" &&
+                     entry.GetProperty("voucher").GetProperty("code").GetString() == "WALLET");
+        foreach (var code in new[] { "EXPIRED", "DISABLED" })
+            Assert.Equal(HttpStatusCode.BadRequest, (await customer.PostAsJsonAsync(wallet + "/claim", new { code })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await customer.PostAsJsonAsync(wallet + "/claim", new { code = "MISSING" })).StatusCode);
+
+        var first = await Data(await customer.PostAsJsonAsync(wallet + "/claim", request));
+        var again = await Data(await customer.PostAsJsonAsync(wallet + "/claim", request));
+        Assert.Equal("saved", first.GetProperty("status").GetString());
+        Assert.Equal(first.GetProperty("claimedAt").GetDateTimeOffset(), again.GetProperty("claimedAt").GetDateTimeOffset());
+        Assert.Equal(1, (await Data(await customer.GetAsync(wallet + "/saved"))).GetArrayLength());
+        Assert.Equal(0, (await Data(await otherCustomer.GetAsync(wallet + "/saved"))).GetArrayLength());
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync("/admin/vouchers/WALLET")).StatusCode);
+
+        await Data(await admin.PutAsJsonAsync("/admin/vouchers/WALLET", new { kind = "Fixed", value = 10, isActive = false }));
+        var saved = (await Data(await customer.GetAsync(wallet + "/saved"))).EnumerateArray().Single();
+        Assert.Equal("disabled", saved.GetProperty("status").GetString());
+
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var claim = await db.Set<CustomerVoucher>().SingleAsync();
+        db.Entry(claim).Property(c => c.UsedAt).CurrentValue = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync();
+        var used = (await Data(await customer.GetAsync(wallet + "/saved"))).EnumerateArray().Single();
+        Assert.Equal("used", used.GetProperty("status").GetString());
+        Assert.Equal("used", (await Data(await customer.PostAsJsonAsync(wallet + "/claim", request)))
+            .GetProperty("status").GetString());
     }
 
     private static async Task Register(HttpClient client, string role)

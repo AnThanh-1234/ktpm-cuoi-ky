@@ -12,7 +12,7 @@
 | Ordering + Payment (D) | ~90% ✅ | từ ~70%: PR #5 đã sửa 2 lỗi nghiêm trọng và merge | Còn kiểm tra FE (PaymentResult, CancelDialog, seller xem đơn) |
 | Catalog + Inventory (B) | ~85% 🟡 | từ ~5%: backend + FE xong trên nhánh | Còn `seller/SellerOrdersPage`; chờ mở PR và merge |
 | Shipping + Notification + Integration (E) | ~40% | — | Mock + DI xong; thiếu service, handler, FE |
-| Cart + Promotion (C) | ~75% (ước tính) | PR #8 đã có Cart CRUD và CartPage. Working tree bổ sung Admin CRUD voucher/FreeShip, API xem trước và seed Development. Chờ tích hợp Catalog Variant, Checkout, Shipping và xác minh migration PostgreSQL. |
+| Cart + Promotion (C) | 🟡 Đã triển khai Cart, Promotion và kho voucher | Cart theo SKU, chọn dòng, kiểm tra giỏ mới nhất, preview, Admin CRUD và Customer claim/lưu voucher | Cần phối hợp D để kiểm tra quyền sử dụng, ghi tiêu thụ voucher và ràng buộc phiên bản giỏ với Checkout. Xem `docs/cart-promotion-progress.md`. |
 | Frontend | ~50% | từ ~15% | Auth, Admin users, Checkout/Orders (D, đã merge), Catalog + Seller (nhánh) |
 | **Cả dự án (luồng demo)** | **~55%** | từ ~35% | Luồng mua hàng chưa chạy được do thiếu Cart/Shipping/Promotion |
 
@@ -27,7 +27,7 @@
 | A: solution, `Program.cs`, `AppDbContext`, PostgreSQL, CI build + test | ✅ |
 | A: `IEventBus`, `InMemoryEventBus`, `DomainEventInterceptor`; dựng `frontend/` từ base ssr-user | ✅ |
 | B, C, D, E: Contracts của module | ✅ |
-| C: nối OpenAPI với FE (`gen-api`), layout Admin | 🟡 `gen-api` xong (file sinh ra bị `.gitignore`); layout Admin chưa có |
+| C: nối OpenAPI với FE (`gen-api`), layout Admin | 🟡 `gen-api` đã sinh từ backend Development (file sinh ra bị `.gitignore`); giao diện Admin voucher chưa triển khai |
 | E: `IIntegrationKit` + `MockIntegrationKit` | ✅ (đã nối DI theo `AppMode`, có test) |
 
 ### Ngày 2 — CRUD cơ bản
@@ -46,7 +46,7 @@
 | :-- | :-- |
 | A: test ranh giới NetArchTest; API admin users (danh sách, khóa/mở khóa) | ✅ |
 | B: `Composite` danh mục; `StockService` trừ kho nguyên tử; API admin sản phẩm | 🟡 nhánh `feature/catalog-inventory` (trừ kho test 30 người mua song song không âm; Composite có test) |
-| C: voucher, `PriceDecorator` (Voucher, FreeShip), Strategy | ✅ (mới có base class `PriceDecorator`) |
+| C: voucher, `PriceDecorator` (Voucher, FreeShip), Strategy | ✅ Đã có Decorator và Strategy, CRUD Admin, seed Development và test Promotion |
 | D: `PaymentProviderBase`, COD, Momo, callback idempotent, `CheckoutFacade`, hủy đơn, API đơn seller/admin | ✅ (đã sửa lỗi review: callback chỉ bật ở Development + Mock, đơn Momo chưa trả tiền không xác nhận được) |
 | E: Notification InApp nghe `OrderPlaced`; Shipping tạo vận đơn khi `OrderConfirmed` | ⬜ (mới có kênh mock, chưa có handler) |
 
@@ -58,7 +58,7 @@
 | B: HomePage (tìm kiếm + lọc danh mục), ProductDetail, seller/ProductManage | 🟡 nhánh `feature/catalog-inventory` (E2E 34/34) |
 | B: SearchPage riêng | ➖ gộp vào trang chủ |
 | B: seller/SellerOrdersPage | ⬜ (API `/seller/orders` đã có từ D) |
-| C: CartPage, VoucherInput | ⬜ |
+| C: CartPage, VoucherInput | 🟡 Cart theo SKU, chọn dòng, preview toàn bộ giỏ và Customer Wallet đã triển khai trên nhánh C |
 | D: Checkout, OrderList, OrderDetail | ✅ |
 | D: PaymentResult, CancelDialog | ❓ chưa kiểm tra |
 | E: admin/UserAdmin | ✅ (A làm thay, có bảng + lưới + phân trang) |
@@ -69,6 +69,7 @@
 | Việc | Trạng thái |
 | :-- | :-- |
 | Cả nhóm: chạy luồng đăng nhập → sản phẩm → giỏ → đặt COD → xem đơn | ⬜ (thiếu Cart, Shipping, Promotion) |
+| C: nối Cart/Promotion qua shared API | 🟡 Cart, preview và kho voucher gọi API thật. Chờ D nối vòng đời voucher đã nhận vào Checkout. |
 | D: E2E luồng đặt hàng chính (xUnit + WebApplicationFactory) | ✅ `OrderingE2ETests` (dùng bản giả cho C/E; Catalog/Inventory thật chưa nối) |
 
 ### Ngày 6–7 — Pattern, kiểm thử, báo cáo
@@ -76,6 +77,7 @@
 | Việc | Trạng thái |
 | :-- | :-- |
 | Hoàn thiện pattern + unit test mỗi module | Xem mục 3 |
+| C: kiểm thử và tài liệu Cart/Promotion | 🟡 Có test API, test Playwright, kiểm tra nâng cấp PostgreSQL và tài liệu 4+1 trên nhánh C. |
 | A: duyệt `tests/Architecture` xanh, kiểm tra CI | ✅ hiện xanh |
 | Biểu đồ 4+1, mục đối chiếu pattern, slide (mỗi người) | ⬜ (D có `part-d-viva-guide.md`) |
 | Dữ liệu mẫu demo + phương án dự phòng | 🟡 có dữ liệu mẫu sản phẩm/danh mục/người bán (Development) trên nhánh Catalog; chưa có voucher |
@@ -92,17 +94,17 @@
 | Template Method | D | ✅ (`PaymentProviderBase`) |
 | Abstract Factory | E | ✅ `IIntegrationKit` + `MockIntegrationKit` |
 | Composite | B | 🟡 `CategoryNode`/`ProductLeaf` + test (nhánh Catalog) |
-| Decorator | C | ✅ mới có base class |
+| Decorator | C | ✅ Có `VoucherDecorator` và `FreeShipDecorator` xếp chuỗi, có test |
 | Bridge | E | ⬜ mới có `NotificationMessage` + `INotificationChannel` |
 
 ## 4. Rủi ro và việc cần làm ngay
 
 1. **Mở và merge PR `feature/catalog-inventory`** để B, D, C, E dùng được Catalog/Inventory. Sau đó mọi người `git pull`; migration `AddCatalogInventory` đụng `AppDbContextModelSnapshot.cs`, nên ai merge sau tạo lại migration của mình, không sửa tay snapshot.
-2. **C đang là điểm nghẽn mới:** chưa có `CartService`, `PromotionService`, `CartPage`. Không có giỏ hàng thì checkout không chạy. Cần nhánh trong hôm nay.
+2. **C:** Cart, Promotion và kho voucher đã có trên nhánh. Cần thống nhất với D cơ chế kiểm tra voucher đã nhận và ghi tiêu thụ trong xác nhận đơn.
 3. **E:** thiếu `ShippingService` (`IShippingService`, báo phí) và handler `OrderConfirmed`/`OrderPlaced`. Cần chốt với D chữ ký `QuoteAsync` (đang yêu cầu `OrderId` nhưng lúc báo phí chưa có đơn).
 4. **Checkout trả 500** cho đến khi có `ICartService`, `IShippingService`, `IPromotionService`.
 5. **D:** kiểm tra FE (PaymentResult, CancelDialog, seller xem đơn); nối checkout với Catalog/Inventory thật sau khi PR Catalog merge.
-6. **Voucher:** chưa có dữ liệu mẫu cho demo.
+6. **Voucher (C):** cấu hình Development hỗ trợ seed `DEMO10` và `DEMOSHIP`.
 7. **Chưa ai làm tài liệu/biểu đồ 4+1/slide**; nên bắt đầu từ ngày 5 theo kế hoạch.
 8. **Chỉnh lại Header cho Customer (A, C):** Hiện Header đang để rời nút `Đơn hàng`, `Đặt hàng`, tên user và `Đăng xuất`. Cần sửa lại thành **Giỏ hàng** (C gắn khi xong `CartPage`, bỏ nút `Đặt hàng` rời) + **Avatar dropdown** (A gom `Lịch sử đơn hàng`, `Profile` nếu bổ sung, và `Đăng xuất` vào menu Avatar). Chi tiết xem `docs/ui-header-request.md`.
 

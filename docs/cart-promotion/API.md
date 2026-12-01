@@ -11,7 +11,7 @@ Các route yêu cầu role `Customer`. `CustomerId` lấy từ `ICurrentUser.Id`
 | `PUT /cart/items/{productId}?variantId=<uuid>` | `{ "quantity": 3 }` | Đặt số lượng mới cho dòng `(productId, variantId)` đã có (`variantId` tùy chọn cho sản phẩm đơn). Kiểm tra lại khả dụng và tồn theo sản phẩm/biến thể. |
 | `DELETE /cart/items/{productId}?variantId=<uuid>` | Không có body | Xóa dòng `(productId, variantId)` của khách hiện tại. Xóa lại một dòng đã vắng mặt trả giỏ hiện tại. |
 
-`data` chứa `customerId`, `items`, `totalQuantity` và `subtotal`. Một dòng chứa `productId`, `variantId`, `variantLabel`, `name`, `unitPrice`, `quantity` và `isAvailable`. Tên, nhãn biến thể và giá lấy từ Catalog hiện tại (ưu tiên giá biến thể nếu có `variantId`). Nếu sản phẩm hoặc biến thể đã mất, dòng vẫn có thể xóa và được hiển thị với giá 0 và `isAvailable: false`. Giỏ kiểm tra tồn bằng `IStockReader` (`GetStockAsync` / `GetVariantStockAsync`); checkout chịu trách nhiệm reserve tồn và định giá đơn.
+`data` chứa `customerId`, `items`, `totalQuantity` và `subtotal`. Một dòng chứa `productId`, `variantId`, `variantLabel`, `sku`, `imageUrl`, `name`, `unitPrice`, `quantity` và `isAvailable`. Tên, nhãn biến thể và giá lấy từ Catalog hiện tại. SKU và ảnh lấy từ biến thể khi Catalog cung cấp. Nếu sản phẩm hoặc biến thể đã mất, dòng vẫn có thể xóa và được hiển thị với giá 0 và `isAvailable: false`. Giỏ kiểm tra tồn bằng `IStockReader` (`GetStockAsync` / `GetVariantStockAsync`). Checkout chịu trách nhiệm reserve tồn và định giá đơn.
 
 | HTTP | Trường hợp |
 | --- | --- |
@@ -31,7 +31,7 @@ Tất cả các route dưới đây yêu cầu role `Admin`. Mã chỉ dùng ch�
 | `GET /admin/vouchers/{code}` | Mã trên route | Chi tiết `VoucherDto`. |
 | `POST /admin/vouchers` | `code` và quy tắc giảm giá | Voucher vừa tạo. |
 | `PUT /admin/vouchers/{code}` | Quy tắc giảm giá và `isActive` | Voucher sau cập nhật. |
-| `DELETE /admin/vouchers/{code}` | Mã trên route | Xác nhận xóa. Mã ngừng áp dụng ngay sau khi xóa. |
+| `DELETE /admin/vouchers/{code}` | Mã trên route | Xác nhận xóa. Nếu đã có khách nhận thì trả `409`. Admin có thể tắt mã để giữ lịch sử đã nhận. |
 
 Ví dụ tạo một mã FreeShip bằng `POST /admin/vouchers`:
 
@@ -56,6 +56,24 @@ Ví dụ tạo một mã FreeShip bằng `POST /admin/vouchers`:
 Endpoint này dùng để cập nhật số tiền dự kiến trên màn checkout. Lượt xem trước không tạo đơn, giữ hàng hay tiêu thụ mã. Khi xác nhận, FE gửi lại `voucherCode` trong `POST /orders/checkout`. D đã có lời gọi `IPromotionService.ApplyAsync` trong `CheckoutFacade` để tính lại với giá và phí ship của đơn. Mã thuần FreeShip, mã giảm hàng và mã kết hợp đều đi qua cùng flow. Contract checkout hiện nhận một `voucherCode`.
 
 Quote dùng trực tiếp `IShippingService` (đã đăng ký từ module Shipping) để tính phí vận chuyển đồng nhất với `CheckoutFacade`.
+
+CartPage chỉ mở preview và chuyển sang checkout cho toàn bộ giỏ. FE tải lại giỏ khi cửa sổ lấy focus và trước khi chuyển trang hoặc preview. Nếu danh sách, số lượng, giá hoặc khả dụng thay đổi, khách phải xem và xác nhận lại lựa chọn. Giỏ được kiểm tra lại sau preview trước khi hiển thị kết quả. Checkout hiện đọc toàn bộ giỏ và chưa có snapshot/version trong request, nên server vẫn có thể nhận một phiên bản giỏ khác nếu nó đổi sau lượt kiểm tra cuối.
+
+## Kho voucher Customer
+
+Các endpoint dùng role `Customer` và lấy tài khoản từ `ICurrentUser.Id`. Thành công trả HTTP 200 với `data` trong envelope chuẩn.
+
+| Endpoint | Request | Kết quả |
+| --- | --- | --- |
+| `GET /promotions/vouchers` | Không có | Voucher đang bật và còn hạn, kèm trạng thái nhận của khách hiện tại. |
+| `GET /promotions/vouchers/saved` | Không có | Voucher khách hiện tại đã nhận, gồm mã hết hạn hoặc đã tắt. |
+| `POST /promotions/vouchers/claim` | `{ "code": "DEMO10" }` | Lưu hoặc trả lại bản ghi đã nhận của khách đó. Gửi lại cùng mã không tạo dòng mới. |
+
+Mỗi dòng gồm `voucher`, `claimedAt`, `usedAt` và `status` (`available`, `saved`, `expired`, `disabled` hoặc `used`). Claim mã thiếu trả `404`, lần nhận đầu tiên với mã tắt/hết hạn trả `400`, body thiếu hoặc sai chiều dài trả `422`. Route `/vouchers` có các tab tất cả, giảm sản phẩm, miễn phí vận chuyển và đã lưu.
+
+Migration `AddCustomerVouchers` thêm bảng `promotion_customer_vouchers`, khóa chính `(customer_id, voucher_code)` và FK tới `promotion_vouchers.code`. PostgreSQL chèn claim theo điều kiện hiệu lực và bỏ qua xung đột trên khóa chính. Dữ liệu voucher hiện có được giữ nguyên.
+
+Checkout tiếp tục hỗ trợ nhập một mã và tính lại giảm giá theo hợp đồng hiện tại. Hiện chưa có đường ghi `usedAt` hay bộ chọn trực tiếp từ ví trong Checkout. Đề xuất C/D thống nhất contract kiểm tra claim theo `(customerId, code)` trước khi tính ưu đãi và thao tác tiêu thụ có điều kiện theo `(customerId, code, orderId)` trong transaction xác nhận đơn. Cần bảo đảm cùng `orderId` retry được, đơn khác không lấy lại claim, và chốt thời điểm giữ/nhả claim khi thanh toán online bị hủy. Checkout cũng cần nhận phiên bản giỏ khách đã xác nhận và dọn đúng dòng/số lượng đã đưa vào đơn. Luồng hiện tại gọi dọn toàn bộ giỏ theo kiểu best effort sau khi đặt đơn.
 
 ## Promotion nội bộ
 

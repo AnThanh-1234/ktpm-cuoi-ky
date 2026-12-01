@@ -44,8 +44,16 @@ public sealed class VoucherAdminService(AppDbContext db)
 
     public async Task DeleteAsync(string code, CancellationToken ct)
     {
-        db.Remove(await FindAsync(code, ct));
-        await SaveExistingAsync(ct);
+        var voucher = await FindAsync(code, ct);
+        if (await db.Set<CustomerVoucher>().AnyAsync(v => v.VoucherCode == voucher.Code, ct))
+            throw ApiException.Conflict();
+        db.Remove(voucher);
+        try { await SaveExistingAsync(ct); }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException
+            { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        {
+            throw ApiException.Conflict();
+        }
     }
 
     private async Task<Voucher> FindAsync(string code, CancellationToken ct)

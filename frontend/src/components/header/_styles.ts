@@ -26,6 +26,8 @@ export const styles = {
   },
   brand: { fontWeight: 700, color: 'text.primary' },
   actions: { display: 'flex', alignItems: 'center', gap: pxToRem(12) },
+  customerInner: { flexWrap: { xs: 'wrap', md: 'nowrap' } },
+  customerActions: { flexWrap: 'wrap', minWidth: 0 },
   locale: { minWidth: pxToRem(110) },
   userName: { fontWeight: 600 },
 } as const satisfies Record<string, SxProps<Theme>>

@@ -18,14 +18,14 @@ export default function Header() {
 
   return (
     <Box component="header" sx={styles.header}>
-      <Box sx={styles.inner}>
+      <Box sx={[styles.inner, header.isCustomer && styles.customerInner]}>
         <Link href={routes.home.path} style={{ textDecoration: 'none' }}>
           <Typography variant="h4" sx={styles.brand}>
             {trans(Lang.header.brand)}
           </Typography>
         </Link>
 
-        <Box sx={styles.actions}>
+        <Box sx={[styles.actions, header.isCustomer && styles.customerActions]}>
           <Select
             size="small"
             value={header.locale}
@@ -90,9 +90,9 @@ export default function Header() {
                 <Button
                   type="ghost"
                   size="small"
-                  onClick={() => pushScreen(routes.checkout.path)}
+                  onClick={() => pushScreen(routes.vouchers.path)}
                 >
-                  {trans(Lang.checkout.name)}
+                  {trans(Lang.wallet.title)}
                 </Button>
               )}
               <Typography variant="t2" sx={styles.userName}>

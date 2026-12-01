@@ -1,6 +1,8 @@
 # Tiến độ Developer C
 
-## Tổng kết hiện tại
+## Tổng kết lịch sử trước đồng bộ PR #7–#11
+
+Kết quả mới nhất nằm ở mục [Đối chiếu mới nhất](#đối-chiếu-mới-nhất-trên-cart-promotion).
 
 **Cart CRUD, Promotion độc lập và CartPage đã có mã triển khai.** PR #3 đã đưa contracts, validation và generator vào `main`. Phần triển khai Ngày 2–7 đang ở working tree của `cart-promotion` dựa trên `3de1952`.
 
@@ -171,3 +173,26 @@ Tại thời điểm chuẩn bị ma trận, Ngày 2 chưa bắt đầu triển 
 - Phần còn chờ tại thời điểm triển khai: E đăng ký `IShippingService` cho CheckoutFacade và chốt quote trước khi có đơn để bật preview/VoucherInput. B chốt nguồn ảnh và nối nút thêm ở Catalog UI. Chưa chạy browser E2E hoặc luồng checkout trên PostgreSQL thật.
 
 </details>
+
+## Đối chiếu mới nhất trên `cart-promotion`
+
+Đối chiếu từ `d085ba4`. File tiến độ chung là `tien-do-full.md`. Các dòng tổng hợp liên quan nhiều thành viên vẫn phản ánh mốc báo cáo cũ.
+
+| Công việc | Trạng thái trong tài liệu trước lượt này | Trạng thái thực tế | Việc cần làm |
+| --- | --- | --- | --- |
+| Cart CRUD, tồn kho, VariantId | CRUD có, phần tổng quan vẫn chờ Variant | Catalog và Inventory được gọi qua contract. SKU phân biệt theo cặp product/variant. Có test API và test ghi chồng. | Ảnh/SKU biến thể đọc từ Catalog. Ảnh sản phẩm đơn chưa có trong DTO Catalog dùng cho Cart. |
+| Promotion, Decorator, Strategy, seed | Ghi mới có base class và chưa có dữ liệu demo | Voucher và FreeShip có Decorator, fixed/percentage có Strategy, Development hỗ trợ DEMO10 và DEMOSHIP. | Usage quota và ngày bắt đầu nằm ngoài phạm vi hiện tại. |
+| Cart UI và preview | Chưa làm | Có CartPage, chọn SKU, tổng theo lựa chọn, preview toàn giỏ và bước xác nhận lại khi server thay đổi. | Checkout cần phiên bản giỏ để đóng khoảng đua sau lần kiểm tra. |
+| Kho voucher Customer | Chưa triển khai | Có endpoint list/claim/saved, role Customer và bảng lưu riêng. | Checkout chưa gắn ownership và tiêu thụ voucher. |
+| OpenAPI | Có generator cục bộ | Schema sinh từ API Development. Type sinh ra được ignore theo convention repo, build sạch dùng DTO frontend như các feature hiện hữu. | Giữ schema và DTO đồng bộ khi đổi API. |
+| Nối Checkout và Shipping | Ghi chờ tích hợp | Shipping đã cấp quote qua DI. Ordering đã tính lại theo mã và toàn bộ giỏ, chưa có vòng đời Customer voucher. | D và C chốt cơ chế kiểm tra quyền, tiêu thụ nguyên tử và xử lý COD/online. |
+
+Selection mặc định chọn tất cả sau mỗi lần vào hoặc reload. Trong cùng phiên xem, lựa chọn được giữ theo SKU. SKU mới được chọn mặc định nhưng khi Cart đổi ngoài phiên, người dùng phải xác nhận trước khi preview hoặc checkout. SKU đã bị bỏ chọn vẫn bị bỏ chọn nếu xuất hiện lại trong cùng phiên xem.
+
+Migration `AddCustomerVouchers` nối sau `AddCartAndPromotionVouchers`. Chi tiết endpoint và kiểm thử ở [API](cart-promotion/API.md) và [Review](cart-promotion/REVIEW.md).
+
+Backend build và 180/180 test đạt, gồm test hợp đồng Cart, quyền Customer, claim lặp, cô lập dữ liệu theo khách và hiển thị claim đã dùng. Frontend build, `tsc --noEmit` và ESLint đạt với 0 lỗi, 198 cảnh báo. Browser regression Cart/Wallet đạt. PostgreSQL thử nghiệm nâng cấp giữ voucher cũ, snapshot khớp và tám lượt nhận đồng thời chỉ lưu một bản ghi. Browser tiếng Việt 390 px xác nhận voucher đã nhận vẫn hiện sau reload.
+
+Bài smoke test qua HTTP trên PostgreSQL đã xác nhận thêm dồn hai lần, preview `DEMO10`, tạo đơn COD, đọc đơn và dọn giỏ trong luồng tuần tự.
+
+Bộ browser chung đạt Admin 38/38 và Catalog 34/34. Auth đạt 24/25 vì một ca còn yêu cầu chữ “chào mừng” ở trang chủ Catalog. Assertion này nằm ngoài phạm vi C.

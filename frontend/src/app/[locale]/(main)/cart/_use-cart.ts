@@ -10,7 +10,7 @@ import apiClient from '@/shared/api-client'
 import { PathApi } from '@/shared/constants'
 import { parseApiError } from '@/shared/error-handler'
 import type { IBaseResponse } from '@/shared/interfaces/api.interface'
-import type { ICart } from '@/shared/interfaces/cart.interface'
+import type { ICart, ICartItem } from '@/shared/interfaces/cart.interface'
 import { trans } from '@/shared/utils'
 
 const REQUEST_CONFIG = {
@@ -22,8 +22,46 @@ const REQUEST_CONFIG = {
   skipHandleBadGateway: true,
 }
 
-function normalizeCart(data?: ICart | null): ICart | undefined {
-  if (!data) return undefined
+export const itemKey = (item: ICartItem) =>
+  `${item.productId}:${item.variantId ?? ''}`
+export const cartSignature = (items: ICartItem[]) =>
+  JSON.stringify(
+    items
+      .map((item) =>
+        JSON.stringify([
+          itemKey(item),
+          item.quantity,
+          item.unitPrice,
+          item.isAvailable,
+        ]),
+      )
+      .sort(),
+  )
+
+function normalizeCart(data?: ICart | null): ICart {
+  const isNumber = (value: unknown) =>
+    (typeof value === 'number' ||
+      (typeof value === 'string' && !!value.trim())) &&
+    Number.isFinite(Number(value))
+  if (
+    !data ||
+    typeof data.customerId !== 'string' ||
+    !Array.isArray(data.items) ||
+    !isNumber(data.totalQuantity) ||
+    !isNumber(data.subtotal) ||
+    data.items.some(
+      (item) =>
+        !item ||
+        typeof item.productId !== 'string' ||
+        typeof item.name !== 'string' ||
+        !isNumber(item.unitPrice) ||
+        !Number.isInteger(Number(item.quantity)) ||
+        Number(item.quantity) < 1 ||
+        typeof item.isAvailable !== 'boolean',
+    )
+  ) {
+    throw new Error('Invalid Cart API response')
+  }
   return {
     ...data,
     items: (data.items ?? []).map((item) => ({
@@ -41,16 +79,16 @@ function normalizeCart(data?: ICart | null): ICart | undefined {
 
 export function useCart(customerId: string | undefined) {
   const [cart, setCart] = useState<ICart | undefined>(undefined)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [errorObj, setErrorObj] = useState<unknown>(undefined)
   const inFlight = useRef(false)
+  const latest = useRef<ICart | undefined>(undefined)
+  const [needsConfirmation, setNeedsConfirmation] = useState(false)
 
   const load = useCallback(async () => {
-    if (!customerId) {
-      setCart(undefined)
-      return
-    }
+    if (!customerId || inFlight.current) return
+    inFlight.current = true
     setLoading(true)
     setErrorObj(undefined)
     try {
@@ -58,27 +96,53 @@ export function useCart(customerId: string | undefined) {
         PathApi.cart,
         REQUEST_CONFIG,
       )
-      setCart(normalizeCart(res?.data))
+      const next = normalizeCart(res?.data)
+      if (next.customerId !== customerId)
+        throw new Error('Unexpected cart owner')
+      if (
+        latest.current &&
+        cartSignature(latest.current.items) !== cartSignature(next.items)
+      )
+        setNeedsConfirmation(true)
+      latest.current = next
+      setCart(next)
+      return next
     } catch (err) {
       setErrorObj(err)
     } finally {
+      inFlight.current = false
       setLoading(false)
     }
   }, [customerId])
 
   useEffect(() => {
     void load()
+    const refresh = () => void load()
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
   }, [load])
 
   const mutate = useCallback(
-    async (action: () => Promise<IBaseResponse<ICart>>) => {
+    async (key: string, action: () => Promise<IBaseResponse<ICart>>) => {
       if (inFlight.current) return
       inFlight.current = true
       setBusy(true)
       setErrorObj(undefined)
       try {
         const res = await action()
-        setCart(normalizeCart(res?.data))
+        const next = normalizeCart(res?.data)
+        if (next.customerId !== customerId)
+          throw new Error('Unexpected cart owner')
+        const otherItems = (cart: ICart) =>
+          cart.items.filter((item) => itemKey(item) !== key)
+        if (
+          latest.current &&
+          cartSignature(otherItems(latest.current)) !==
+            cartSignature(otherItems(next))
+        )
+          setNeedsConfirmation(true)
+        latest.current = next
+        setCart(next)
       } catch (err) {
         setErrorObj(err)
       } finally {
@@ -86,12 +150,12 @@ export function useCart(customerId: string | undefined) {
         setBusy(false)
       }
     },
-    [],
+    [customerId],
   )
 
   const update = useCallback(
     (productId: string, quantity: number, variantId?: string | null) =>
-      mutate(() =>
+      mutate(`${productId}:${variantId ?? ''}`, () =>
         apiClient.put<ICart, IBaseResponse<ICart>>(
           PathApi.cartItem(productId, variantId),
           { quantity },
@@ -103,7 +167,7 @@ export function useCart(customerId: string | undefined) {
 
   const remove = useCallback(
     (productId: string, variantId?: string | null) =>
-      mutate(() =>
+      mutate(`${productId}:${variantId ?? ''}`, () =>
         apiClient.delete<ICart, IBaseResponse<ICart>>(
           PathApi.cartItem(productId, variantId),
           REQUEST_CONFIG,
@@ -116,14 +180,18 @@ export function useCart(customerId: string | undefined) {
   const error =
     parsed?.code === 'MSE10001'
       ? trans(Lang.cart.out_of_stock)
-      : parsed?.message
+      : errorObj
+        ? parsed?.message || trans(Lang.cart.load_error)
+        : undefined
 
   return {
     cart,
     loading,
     busy,
     error,
-    retry: () => void load(),
+    refresh: load,
+    needsConfirmation,
+    confirm: () => setNeedsConfirmation(false),
     update,
     remove,
   }
