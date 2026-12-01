@@ -7,6 +7,7 @@
 import { Box, MenuItem, Select, Typography } from '@mui/material'
 import { Suspense } from 'react'
 import { Link, routes } from '@/app/routes'
+import NotificationBell from '@/components/notification-bell'
 import { Lang } from '@/i18n/lang'
 import Constants from '@/shared/constants'
 import { trans } from '@/shared/utils'
@@ -104,6 +105,8 @@ function HeaderContent() {
         )}
 
         <Box sx={styles.rightZone}>
+          {header.mounted && header.isLogged && <NotificationBell />}
+
           {header.mounted &&
             header.isLogged &&
             header.isCustomer &&

@@ -92,6 +92,18 @@ export const routes: { [key: string]: IRouter } = {
     isPrivate: true,
     roles: ['Admin'],
   }),
+  adminProducts: createRoute({
+    name: Lang.admin_products.name,
+    path: '/admin/products',
+    isPrivate: true,
+    roles: ['Admin'],
+  }),
+  adminOrders: createRoute({
+    name: Lang.admin_orders.name,
+    path: '/admin/orders',
+    isPrivate: true,
+    roles: ['Admin'],
+  }),
   notFound: createRoute({
     name: 'NotFound',
     path: '/404',
