@@ -34,8 +34,6 @@ type ProductAction = 'hide' | 'unhide' | 'delete'
 export function useAdminProducts() {
   const dispatch = useAppDispatch()
   const guard = useRequireRole([Role.ADMIN])
-  const [keywordInput, setKeywordInput] = useState('')
-  const debouncedKeyword = useDebouncedValue(keywordInput.trim(), 400)
   const list = usePaginatedList<IProduct, IAdminProductForm>({
     url: PathApi.adminProducts,
     take: 10,
@@ -43,6 +41,8 @@ export function useAdminProducts() {
     urlParams: URL_PARAMS,
     enabled: guard.allowed,
   })
+  const [keywordInput, setKeywordInput] = useState(list.form.keyword)
+  const debouncedKeyword = useDebouncedValue(keywordInput.trim(), 400)
 
   useEffect(() => {
     if (debouncedKeyword !== list.form.keyword) {
