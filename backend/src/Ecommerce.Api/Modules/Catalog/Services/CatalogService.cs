@@ -5,6 +5,7 @@ using Ecommerce.Api.Common.Persistence;
 using Ecommerce.Api.Modules.Catalog.Composite;
 using Ecommerce.Api.Modules.Catalog.Contracts;
 using Ecommerce.Api.Modules.Catalog.Entities;
+using Ecommerce.Api.Modules.Identity.Contracts;
 using Ecommerce.Api.Modules.Inventory.Contracts;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,7 +19,8 @@ public sealed class CatalogService(
     IStockReader stock,
     IProductVariantValidator variantValidator,
     IProductImageValidator imageValidator,
-    IProductImageStorage imageStorage) : ICatalogService
+    IProductImageStorage imageStorage,
+    ISellerProfileReader? sellerProfiles = null) : ICatalogService
 {
     // ---- Hợp đồng dùng cho module khác ----
 
@@ -63,6 +65,7 @@ public sealed class CatalogService(
         var products = db.Set<Product>().AsNoTracking().AsQueryable();
         if (scope == ProductScope.Public) products = products.Where(p => !p.IsHidden);
         if (scope == ProductScope.Seller) products = products.Where(p => p.SellerId == sellerId);
+        else if (query.SellerId is { } filterSellerId) products = products.Where(p => p.SellerId == filterSellerId);
 
         if (!string.IsNullOrWhiteSpace(query.Keyword))
         {
@@ -91,7 +94,20 @@ public sealed class CatalogService(
             _ => true,
         };
         if (!visible) throw ApiException.NotFound("product");
-        return (await ToResponsesAsync([product!], ct))[0];
+        var response = (await ToResponsesAsync([product!], ct))[0];
+
+        var shopProfile = sellerProfiles is not null
+            ? await sellerProfiles.GetShopAsync(product!.SellerId, ct)
+            : null;
+        var shopProductCount = await db.Set<Product>().AsNoTracking()
+            .CountAsync(p => p.SellerId == product!.SellerId && !p.IsHidden, ct);
+        var shop = new ProductShopResponse(
+            product!.SellerId,
+            shopProfile?.Name ?? "Shop",
+            shopProductCount,
+            shopProfile?.JoinedAt ?? product.CreatedAt.UtcDateTime);
+
+        return response with { Shop = shop };
     }
 
     // ---- Seller ----

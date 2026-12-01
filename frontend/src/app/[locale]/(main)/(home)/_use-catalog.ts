@@ -19,12 +19,18 @@ import { ICatalogForm } from '.'
 
 const PAGE_SIZE = 12
 
-const INITIAL_FORM: ICatalogForm = { page: 1, keyword: '', categoryId: '' }
+const INITIAL_FORM: ICatalogForm = {
+  page: 1,
+  keyword: '',
+  categoryId: '',
+  sellerId: '',
+}
 
 const URL_PARAMS: ISearchParamConfig<ICatalogForm>[] = [
   { key: 'page', type: 'number' },
   { key: 'keyword', type: 'string' },
   { key: 'categoryId', type: 'string' },
+  { key: 'sellerId', type: 'string' },
 ]
 
 const ALL_CATEGORIES: IOptionValue = {
@@ -69,14 +75,18 @@ export function useCatalog() {
     ALL_CATEGORIES
   const setCategory = (o: IOptionValue) =>
     setFilters({ categoryId: String(o.value) })
+  const clearSellerFilter = () => setFilters({ sellerId: '' })
 
   return {
     data: list.data,
     keyword: keywordInput,
     setKeyword: setKeywordInput,
     categoryOptions,
+    categoryTree: categories.tree,
     category,
     setCategory,
+    sellerId: list.form.sellerId,
+    clearSellerFilter,
     setPage: list.setPage,
   }
 }

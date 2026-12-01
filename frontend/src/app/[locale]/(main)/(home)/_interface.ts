@@ -4,8 +4,9 @@
  */
 import { IPageForm } from '@/shared/hooks/use-paginated-list'
 
-/** Catalog filters (mirrored in the URL: ?page=2&keyword=phone&categoryId=...). */
+/** Catalog filters (mirrored in the URL: ?page=2&keyword=phone&categoryId=...&sellerId=...). */
 export interface ICatalogForm extends IPageForm {
   keyword: string
   categoryId: string
+  sellerId: string
 }

@@ -83,6 +83,12 @@ public sealed class ProductVariantRequest
     public Dictionary<string, string>? Attributes { get; set; }
 }
 
+public sealed record ProductShopResponse(
+    Guid SellerId,
+    string Name,
+    int ProductCount,
+    DateTime JoinedAt);
+
 public sealed record ProductResponse(
     Guid Id,
     Guid SellerId,
@@ -96,7 +102,8 @@ public sealed record ProductResponse(
     IReadOnlyList<ProductVariantResponse> Variants,
     bool IsHidden,
     int Stock,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    ProductShopResponse? Shop = null);
 
 public sealed class ProductRequest
 {
@@ -117,6 +124,8 @@ public sealed class ProductListQuery : PageOptions
     [StringLength(100)] public string? Keyword { get; set; }
     /// <summary>Lọc theo danh mục, gồm cả danh mục con (Composite).</summary>
     public Guid? CategoryId { get; set; }
+    /// <summary>Lọc sản phẩm công khai theo cửa hàng (người bán).</summary>
+    public Guid? SellerId { get; set; }
 }
 
 public sealed record CategoryResponse(Guid Id, Guid? ParentId, string Name, int ProductCount, IReadOnlyList<CategoryResponse> Children);

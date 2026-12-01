@@ -16,6 +16,14 @@ export interface IProductVariantRequest {
   attributes: Record<string, string>
 }
 
+/** Public shop summary returned on `GET /products/{id}`. */
+export interface IProductShop {
+  sellerId: string
+  name: string
+  productCount: number
+  joinedAt: string
+}
+
 /** Product returned by BE `GET /products`, `/seller/products`, `/admin/products` (ProductResponse). */
 export interface IProduct {
   id: string
@@ -31,6 +39,7 @@ export interface IProduct {
   isHidden: boolean
   stock: number
   createdAt: string
+  shop?: IProductShop | null
 }
 
 /** Node of `GET /categories` (productCount covers the whole branch). */

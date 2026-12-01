@@ -24,3 +24,11 @@ public interface ICurrentUser
 }
 
 public sealed record UserRegisteredEvent(Guid UserId, string Email, string Role) : DomainEvent;
+
+/// <summary>Thông tin công khai của Shop (người bán) hiển thị trên trang chi tiết sản phẩm.</summary>
+public sealed record SellerShopDto(Guid SellerId, string Name, DateTime JoinedAt);
+
+public interface ISellerProfileReader
+{
+    Task<SellerShopDto?> GetShopAsync(Guid sellerId, CancellationToken ct = default);
+}
