@@ -21,12 +21,14 @@ export default function Button({
     startIcon,
     endIcon,
     sx,
+    htmlType,
   } = props
   return (
     <Tooltip title={hoverTooltip} placement="top" arrow>
       <ButtonMUI
         sx={mergeSx(styles.getButtonSx(type, size), sx)}
         disabled={disabled}
+        {...(htmlType ? { type: htmlType } : {})}
         onClick={onClick}
         onMouseDown={onMouseDown}
         startIcon={startIcon}

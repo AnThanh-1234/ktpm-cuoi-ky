@@ -30,9 +30,7 @@ public sealed record OrderLineResponse(
     string ProductName,
     decimal UnitPrice,
     int Quantity,
-    decimal LineTotal,
-    Guid? VariantId = null,
-    string? VariantLabel = null);
+    decimal LineTotal);
 
 public sealed record OrderResponse(
     Guid Id,
@@ -73,8 +71,8 @@ public interface ICheckoutService
     Task<CheckoutResponse> CheckoutAsync(
         Guid customerId,
         CheckoutRequest request,
-        CancellationToken ct = default,
-        string? idempotencyKey = null);
+        string? idempotencyKey = null,
+        CancellationToken ct = default);
 }
 
 /// <summary>Application service for order queries, cancellation, and seller/admin state transitions.</summary>
@@ -82,6 +80,7 @@ public interface IOrderService
 {
     Task<PageDto<OrderResponse>> ListForCustomerAsync(Guid customerId, OrderListQuery query, CancellationToken ct = default);
     Task<OrderResponse> GetForCustomerAsync(Guid customerId, Guid orderId, CancellationToken ct = default);
+    Task<OrderResponse> GetByIdAsync(Guid orderId, CancellationToken ct = default);
     Task SetTrackingIdAsync(Guid orderId, string trackingId, CancellationToken ct = default);
     Task CancelForCustomerAsync(Guid customerId, Guid orderId, CancellationToken ct = default);
     Task<PageDto<SellerOrderResponse>> ListForSellerAsync(Guid sellerId, OrderListQuery query, CancellationToken ct = default);

@@ -153,11 +153,9 @@ public sealed class OrderingPaymentTests
                 OrderLine.Create(
                     Guid.NewGuid(),
                     Guid.NewGuid(),
-                    "Variant product",
+                    "Product",
                     10m,
-                    1,
-                    Guid.NewGuid(),
-                    "Blue / Large"),
+                    1),
             ]);
         db.Set<Order>().Add(order);
         await db.SaveChangesAsync();
@@ -167,10 +165,8 @@ public sealed class OrderingPaymentTests
         await service.SetTrackingIdAsync(order.Id, "MOCK-tracking-123");
 
         var response = await service.GetForCustomerAsync(order.CustomerId, order.Id);
-        var line = Assert.Single(response.Items);
         Assert.Equal("MOCK-tracking-123", response.TrackingId);
-        Assert.Equal("Blue / Large", line.VariantLabel);
-        Assert.NotNull(line.VariantId);
+        Assert.Equal("Product", Assert.Single(response.Items).ProductName);
         Assert.Equal(1, (await db.Set<Order>().SingleAsync()).Version);
     }
 

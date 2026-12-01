@@ -10,7 +10,8 @@ Ordering mà gọi `IOrderPaymentService`.
 
 1. Customer đã đăng nhập gửi địa chỉ, phương thức `cod` hoặc `momo`, và voucher tùy chọn.
 2. `CheckoutFacade` kiểm tra giỏ, đọc lại sản phẩm hiện hành, lấy phí ship và mức giảm giá. Voucher có thể
-   được preview ở `POST /promotions/apply` (khi module Promotion tích hợp); checkout vẫn tính lại ở backend.
+   được preview ở `POST /promotions/apply` khi bật `NEXT_PUBLIC_PROMOTION_PREVIEW_ENABLED=true` sau khi
+   module Promotion tích hợp; checkout vẫn tính lại ở backend.
 3. Facade yêu cầu Inventory giữ tồn kho nguyên tử, lưu đơn + các dòng sản phẩm (snapshot tên/giá/SellerId),
    tạo yêu cầu thanh toán rồi xóa giỏ.
 4. Đơn COD bắt đầu ở `Pending` và có thể được xác nhận. Đơn Momo phải nhận callback thanh toán thành công
@@ -37,10 +38,10 @@ Ordering mà gọi `IOrderPaymentService`.
 | `POST /payments/momo/callback` | Public callback (chỉ Development + `AppMode=Mock`) | Xử lý callback Momo mock, lặp lại an toàn |
 
 Checkout nhận header `Idempotency-Key` (GUID); frontend giữ cùng key trong suốt một lần gửi/retry. Cùng
-Customer + key trả lại đơn cũ và không reserve kho lần nữa; khi bắt đầu một ý định mua mới, dùng key mới.
-Order/OrderLine response có `trackingId`, `variantId`, `variantLabel` khi dữ liệu variant đã được gửi qua Cart.
-Đơn lưu snapshot giá/tên/seller và schema đã có trường snapshot variant; việc điền variant end-to-end cần Cart
-và Catalog dùng chung hợp đồng variant sau khi PR #7/#8 tích hợp.
+Customer + key luôn trả lại đơn cũ, kể cả request gửi lại có nội dung khác; backend không so sánh payload.
+Khi địa chỉ, phương thức thanh toán, voucher hoặc ý định mua thay đổi, frontend tạo key mới. Đơn lưu snapshot
+giá/tên/seller; `trackingId` được trả về khi Shipping tạo vận đơn. Biến thể thuộc phần B và không nằm trong
+model/migration Ordering của phần D để tránh xung đột với PR #7.
 
 Sơ đồ 4+1 process view và sequence checkout/callback/cancel/tracking: [part-d-process-view.md](./part-d-process-view.md).
 
@@ -96,12 +97,13 @@ copy .env.development.example .env.development
 npm run dev
 ```
 
-Customer mở `http://localhost:4000/checkout` để xem trước voucher, đặt COD/Momo và `/orders` để xem/hủy đơn
+Customer mở `http://localhost:4000/checkout` để đặt COD/Momo và `/orders` để xem/hủy đơn
 Pending. Sau khi checkout, giao diện chuyển tới `/checkout/result/{id}`. Với `.env.development` có
 `NEXT_PUBLIC_APP_MODE=Mock`, trang này có nút giả lập thanh toán Momo; nút chỉ xuất hiện trong frontend
 Development và backend vẫn chỉ chấp nhận callback khi môi trường Development + `AppMode=Mock`. Giao diện
 dùng cookie auth và client API chung; quyền thật vẫn được kiểm tra ở backend. `mock://...` không phải URL
-có thể thanh toán thật.
+có thể thanh toán thật. Voucher preview bị ẩn mặc định; chỉ đặt
+`NEXT_PUBLIC_PROMOTION_PREVIEW_ENABLED=true` sau khi PR #8 cung cấp endpoint `/promotions/apply`.
 
 ## Callback Momo ở chế độ demo
 
@@ -144,4 +146,5 @@ checkout/voucher flow với tất cả module thật. Chạy E2E tích hợp th�
 Trong bản demo hiện tại, một đơn là một Order aggregate và có thể chứa nhiều SellerId. Seller chỉ nhận
 các dòng hàng của shop mình và subtotal tương ứng; không nhận tổng tiền/chi tiết sản phẩm của Seller khác.
 Vì trạng thái là toàn đơn, Seller chỉ được cập nhật đơn mà mọi dòng hàng đều thuộc shop mình; đơn nhiều
-Seller cần Admin xử lý hoặc nhóm nên tách đơn theo shop ở bước mở rộng.
+Seller chỉ Admin xử lý được trong phiên bản này. Đây là giới hạn đã chấp nhận cho bản một tuần; có thể mở
+rộng bằng cách tách đơn theo shop sau khi nhóm thống nhất nghiệp vụ.

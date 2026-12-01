@@ -2,17 +2,10 @@
 
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import {
-  Alert,
-  Box,
-  Button as MuiButton,
-  Card,
-  MenuItem,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material'
+import { Alert, Box, Card, Stack, Typography } from '@mui/material'
 import { Button } from '@/components/buttons'
+import { Input } from '@/components/input'
+import { Select } from '@/components/select'
 import { PageLayout } from '@/components/page-layout'
 import { Lang } from '@/i18n/lang'
 import { useRequireRole } from '@/shared/hooks/use-require-role'
@@ -24,10 +17,13 @@ import {
   ICheckoutResult,
   IPromotionPreview,
 } from '@/shared/interfaces/order.interface'
-import { trans } from '@/shared/utils'
+import { formatMoney, trans } from '@/shared/utils'
 import { useAppDispatch } from '@/stores/hooks'
 import { hideLoading, showLoading, showSnackBar } from '@/shared/shared.slice'
 import { useRouter } from '@/app/routes'
+
+const promotionPreviewEnabled =
+  process.env.NEXT_PUBLIC_PROMOTION_PREVIEW_ENABLED === 'true'
 
 export default function CheckoutPage() {
   const guard = useRequireRole([Role.CUSTOMER])
@@ -118,90 +114,110 @@ export default function CheckoutPage() {
       <Card sx={{ maxWidth: 720, mx: 'auto', p: 3 }}>
         <Box component="form" onSubmit={submit}>
           <Stack spacing={2}>
-            <TextField
-              required
+            <Input
+              isRequired
               fullWidth
               multiline
               minRows={2}
               label={trans(Lang.checkout.address)}
               value={address}
-              onChange={(event) => {
-                setAddress(event.target.value)
+              onChange={(value) => {
+                setAddress(value)
                 setPreview(null)
                 previewRequestVersion.current++
                 idempotencyKey.current = null
               }}
-              inputProps={{ maxLength: 500, minLength: 5 }}
+              maxLength={500}
             />
-            <TextField
-              select
-              fullWidth
+            <Select
               label={trans(Lang.checkout.payment_method)}
-              value={paymentMethod}
-              onChange={(event) => {
-                setPaymentMethod(event.target.value as PaymentMethod)
+              data={[
+                {
+                  value: PaymentMethod.COD,
+                  label: trans(Lang.checkout.cod),
+                  isNotTrans: true,
+                },
+                {
+                  value: PaymentMethod.MOMO,
+                  label: trans(Lang.checkout.momo),
+                  isNotTrans: true,
+                },
+              ]}
+              value={{
+                value: paymentMethod,
+                label:
+                  paymentMethod === PaymentMethod.COD
+                    ? trans(Lang.checkout.cod)
+                    : trans(Lang.checkout.momo),
+                isNotTrans: true,
+              }}
+              onChange={(option) => {
+                if (
+                  option.value === PaymentMethod.COD ||
+                  option.value === PaymentMethod.MOMO
+                ) {
+                  setPaymentMethod(option.value)
+                }
                 idempotencyKey.current = null
               }}
-            >
-              <MenuItem value={PaymentMethod.COD}>
-                {trans(Lang.checkout.cod)}
-              </MenuItem>
-              <MenuItem value={PaymentMethod.MOMO}>
-                {trans(Lang.checkout.momo)}
-              </MenuItem>
-            </TextField>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-              <TextField
-                fullWidth
-                label={trans(Lang.checkout.voucher)}
-                value={voucherCode}
-                onChange={(event) => {
-                  setVoucherCode(event.target.value)
-                  setPreview(null)
-                  previewRequestVersion.current++
-                  idempotencyKey.current = null
-                }}
-                inputProps={{ maxLength: 50 }}
-              />
-              <Button
-                type="secondary"
-                size="small"
-                disabled={
-                  applyingVoucher ||
-                  !voucherCode.trim() ||
-                  address.trim().length < 5
-                }
-                onClick={applyVoucher}
-              >
-                {trans(Lang.checkout.apply_voucher)}
-              </Button>
-            </Stack>
-            {preview && (
-              <Alert severity="info">
-                <Stack spacing={0.5}>
-                  <Typography>
-                    {trans(Lang.checkout.item_discount)}:{' '}
-                    {preview.promotion.itemsDiscount.toLocaleString()}
-                  </Typography>
-                  <Typography>
-                    {trans(Lang.checkout.shipping_discount)}:{' '}
-                    {preview.promotion.shippingDiscount.toLocaleString()}
-                  </Typography>
-                  <Typography variant="subtitle1">
-                    {trans(Lang.checkout.promotion_preview)}:{' '}
-                    {preview.promotion.finalPrice.toLocaleString()}
-                  </Typography>
+            />
+            {promotionPreviewEnabled && (
+              <>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                  <Input
+                    fullWidth
+                    isRequired={false}
+                    label={trans(Lang.checkout.voucher)}
+                    value={voucherCode}
+                    onChange={(value) => {
+                      setVoucherCode(value)
+                      setPreview(null)
+                      previewRequestVersion.current++
+                      idempotencyKey.current = null
+                    }}
+                    maxLength={50}
+                  />
+                  <Button
+                    type="secondary"
+                    size="small"
+                    htmlType="button"
+                    disabled={
+                      applyingVoucher ||
+                      !voucherCode.trim() ||
+                      address.trim().length < 5
+                    }
+                    onClick={applyVoucher}
+                  >
+                    {trans(Lang.checkout.apply_voucher)}
+                  </Button>
                 </Stack>
-              </Alert>
+                {preview && (
+                  <Alert severity="info">
+                    <Stack spacing={0.5}>
+                      <Typography>
+                        {trans(Lang.checkout.item_discount)}:{' '}
+                        {formatMoney(preview.promotion.itemsDiscount)}
+                      </Typography>
+                      <Typography>
+                        {trans(Lang.checkout.shipping_discount)}:{' '}
+                        {formatMoney(preview.promotion.shippingDiscount)}
+                      </Typography>
+                      <Typography variant="subtitle1">
+                        {trans(Lang.checkout.promotion_preview)}:{' '}
+                        {formatMoney(preview.promotion.finalPrice)}
+                      </Typography>
+                    </Stack>
+                  </Alert>
+                )}
+              </>
             )}
-            <MuiButton
-              type="submit"
-              variant="contained"
+            <Button
+              htmlType="submit"
               size="large"
               disabled={address.trim().length < 5 || isSubmitting}
             >
               {trans(Lang.checkout.submit)}
-            </MuiButton>
+            </Button>
           </Stack>
         </Box>
       </Card>

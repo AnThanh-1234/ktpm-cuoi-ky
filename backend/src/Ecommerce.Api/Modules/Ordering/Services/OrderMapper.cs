@@ -44,7 +44,5 @@ internal static class OrderMapper
             item.ProductName,
             item.UnitPrice,
             item.Quantity,
-            item.UnitPrice * item.Quantity,
-            item.VariantId,
-            item.VariantLabel);
+            item.UnitPrice * item.Quantity);
 }

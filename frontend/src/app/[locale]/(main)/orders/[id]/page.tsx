@@ -121,8 +121,7 @@ export default function OrderDetailPage() {
               >
                 <Typography>
                   {item.productName}
-                  {item.variantLabel ? ` (${item.variantLabel})` : ''} ×{' '}
-                  {item.quantity}
+                  {' × '} {item.quantity}
                 </Typography>
                 <Typography>{item.lineTotal.toLocaleString()}</Typography>
               </Stack>

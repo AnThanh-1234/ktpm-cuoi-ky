@@ -3,10 +3,12 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using Ecommerce.Api.Common.Persistence;
 using Ecommerce.Api.Modules.Cart.Contracts;
 using Ecommerce.Api.Modules.Catalog.Contracts;
 using Ecommerce.Api.Modules.Identity.Contracts;
 using Ecommerce.Api.Modules.Inventory.Contracts;
+using Ecommerce.Api.Modules.Notification.Entities;
 using Ecommerce.Api.Modules.Payment.Contracts;
 using Ecommerce.Api.Modules.Promotion.Contracts;
 using Ecommerce.Api.Modules.Shipping.Contracts;
@@ -16,6 +18,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.EntityFrameworkCore;
 
 namespace Ecommerce.Tests.E2E;
 
@@ -108,6 +111,11 @@ public sealed class OrderingE2ETests
 
         Assert.Equal(firstOrderId, retriedOrderId);
         Assert.Equal(1, ((FakeInventory)host.Services.GetRequiredService<IInventoryService>()).ReserveCalls);
+        using var scope = host.Services.CreateScope();
+        var notification = await scope.ServiceProvider.GetRequiredService<AppDbContext>()
+            .Set<InAppNotification>()
+            .SingleAsync(n => n.UserId == customerId && n.Type == "order_placed");
+        Assert.False(notification.IsRead);
     }
 
     [Fact]

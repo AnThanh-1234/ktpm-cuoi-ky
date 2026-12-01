@@ -6,8 +6,8 @@ and order transitions remain owned by their respective modules.
 
 ## Logical and development views
 
-- **Logical view:** `Order` is the aggregate root; `OrderLine` stores the product, price, seller, and optional
-  variant snapshot. `CheckoutFacade` coordinates module contracts and `OrderService` owns order transitions.
+- **Logical view:** `Order` is the aggregate root; `OrderLine` stores the product, price, and seller snapshot.
+  `CheckoutFacade` coordinates module contracts and `OrderService` owns order transitions.
 - **Development view:** Ordering, Payment, Cart, Catalog, Inventory, Shipping, and Promotion are separate
   modules in the modular monolith. They share public contracts, not each other's persistence entities.
 - **Process view:** checkout, payment callbacks, cancellation, and shipment creation are shown below.
@@ -156,5 +156,5 @@ and stock-release orchestration; it does not prove a full real-module checkout.
 
 The Seller Orders/variant work in PR #7 and Cart/Promotion work in PR #8 are not on this branch's `main`
 baseline yet. Run the full real-module checkout and voucher-preview flow after those contracts and service
-registrations are merged and aligned. In particular, Cart must carry a selected `VariantId` and snapshot label
-through to Ordering before the order's optional variant snapshot fields can be populated end to end.
+registrations are merged and aligned. Variant columns belong to Part B and are intentionally excluded from
+Part D's OrderLine model and migration to avoid overlapping schema ownership.

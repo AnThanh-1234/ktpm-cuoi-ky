@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Ecommerce.Api.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261201013005_AddOrderTrackingAndIdempotency")]
+    [Migration("20261201025253_AddOrderTrackingAndIdempotency")]
     partial class AddOrderTrackingAndIdempotency
     {
         /// <inheritdoc />
@@ -368,15 +368,6 @@ namespace Ecommerce.Api.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("unit_price");
-
-                    b.Property<Guid?>("VariantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("variant_id");
-
-                    b.Property<string>("VariantLabel")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("variant_label");
 
                     b.HasKey("Id")
                         .HasName("pk_order_line");

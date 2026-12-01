@@ -13,7 +13,7 @@ public sealed class OrderConfirmedShipmentHandler(
         await using var scope = scopes.CreateAsyncScope();
         var orders = scope.ServiceProvider.GetRequiredService<IOrderService>();
         var provider = scope.ServiceProvider.GetRequiredService<IShippingProvider>();
-        var order = await orders.GetForCustomerAsync(e.CustomerId, e.OrderId, ct);
+        var order = await orders.GetByIdAsync(e.OrderId, ct);
         var request = new ShipmentRequest(
             order.Id,
             order.Address,

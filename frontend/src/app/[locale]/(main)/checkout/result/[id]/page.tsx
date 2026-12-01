@@ -159,7 +159,7 @@ export default function CheckoutResultPage() {
                   {trans(Lang.checkout.complete_mock_payment)}
                 </MuiButton>
               )}
-            <Link href={PathApi.order(order.id)}>
+            <Link href={`/orders/${order.id}`}>
               {trans(Lang.orders.detail)}
             </Link>
             <Link href="/checkout">

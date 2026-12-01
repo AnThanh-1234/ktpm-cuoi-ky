@@ -27,8 +27,8 @@ public sealed class CheckoutFacade(
     public async Task<CheckoutResponse> CheckoutAsync(
         Guid customerId,
         CheckoutRequest request,
-        CancellationToken ct = default,
-        string? idempotencyKey = null)
+        string? idempotencyKey = null,
+        CancellationToken ct = default)
     {
         Guid? parsedIdempotencyKey = null;
         if (!string.IsNullOrWhiteSpace(idempotencyKey))

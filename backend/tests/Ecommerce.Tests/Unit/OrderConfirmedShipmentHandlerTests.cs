@@ -69,7 +69,10 @@ public sealed class OrderConfirmedShipmentHandlerTests
         public List<string> TrackingIds { get; } = [];
 
         public Task<OrderResponse> GetForCustomerAsync(Guid customerId, Guid orderId, CancellationToken ct = default)
-            => customerId == order.CustomerId && orderId == order.Id
+            => throw new NotSupportedException("The shipment handler uses the internal order lookup.");
+
+        public Task<OrderResponse> GetByIdAsync(Guid orderId, CancellationToken ct = default)
+            => orderId == order.Id
                 ? Task.FromResult(order)
                 : throw new InvalidOperationException("Unexpected order lookup.");
 

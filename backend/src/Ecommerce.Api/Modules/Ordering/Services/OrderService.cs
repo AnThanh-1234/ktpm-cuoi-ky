@@ -40,6 +40,9 @@ public sealed class OrderService(
         return OrderMapper.ToResponse(order);
     }
 
+    public async Task<OrderResponse> GetByIdAsync(Guid orderId, CancellationToken ct = default)
+        => OrderMapper.ToResponse(await FindOrderAsync(orderId, ct));
+
     public async Task SetTrackingIdAsync(Guid orderId, string trackingId, CancellationToken ct = default)
     {
         var order = await FindOrderAsync(orderId, ct);

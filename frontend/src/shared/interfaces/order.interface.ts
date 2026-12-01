@@ -7,8 +7,6 @@ export interface IOrderLine {
   unitPrice: number
   quantity: number
   lineTotal: number
-  variantId?: string | null
-  variantLabel?: string | null
 }
 
 export interface IOrder {
