@@ -25,7 +25,13 @@ export const styles = {
     gap: pxToRem(16),
   },
   brand: { fontWeight: 700, color: 'text.primary' },
-  actions: { display: 'flex', alignItems: 'center', gap: pxToRem(12) },
+  actions: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: pxToRem(12),
+  },
   locale: { minWidth: pxToRem(110) },
   userName: { fontWeight: 600 },
 } as const satisfies Record<string, SxProps<Theme>>
