@@ -107,6 +107,11 @@ export default function OrderDetailPage() {
             <Typography>
               {trans(Lang.orders.address)}: {order.address}
             </Typography>
+            {order.trackingId && (
+              <Typography>
+                {trans(Lang.orders.tracking_id)}: {order.trackingId}
+              </Typography>
+            )}
             <Divider />
             {order.items.map((item) => (
               <Stack
@@ -115,7 +120,9 @@ export default function OrderDetailPage() {
                 justifyContent="space-between"
               >
                 <Typography>
-                  {item.productName} × {item.quantity}
+                  {item.productName}
+                  {item.variantLabel ? ` (${item.variantLabel})` : ''} ×{' '}
+                  {item.quantity}
                 </Typography>
                 <Typography>{item.lineTotal.toLocaleString()}</Typography>
               </Stack>

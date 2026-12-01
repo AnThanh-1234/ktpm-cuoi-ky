@@ -3,15 +3,14 @@
 Tài liệu này giải thích phần D theo góc nhìn nghiệp vụ, kiến trúc, luồng chạy và kiểm thử. Dùng kèm với
 [hướng dẫn chạy ngắn](./part-d-ordering-payment.md) và mã nguồn được dẫn liên kết trong từng mục.
 
-> **Phạm vi hiện tại:** phần D triển khai nghiệp vụ đơn hàng/thanh toán và giao diện Customer checkout, danh
-> sách, chi tiết đơn. Checkout trên web thật cần Cart, Catalog, Inventory, Shipping và Promotion từ các
-> module khác. Tại lần kiểm tra ngày 30/11/2026, một số module vẫn có TODO đăng ký service; phần 12 ghi rõ
-> ảnh hưởng.
+> **Phạm vi hiện tại:** phần D triển khai nghiệp vụ đơn hàng/thanh toán, checkout/result, voucher preview UI,
+> danh sách và chi tiết đơn. Checkout với toàn bộ module thật cần kiểm thử sau khi các hợp đồng liên quan được
+> tích hợp; phần 10 ghi rõ các PR còn chờ.
 
 ## 1. Cách giới thiệu trong khoảng một phút
 
 > “Phần D phụ trách Ordering và Payment trong một ứng dụng thương mại điện tử dạng modular monolith. Customer
-> checkout tạo một Order aggregate có các OrderLine lưu snapshot tên và giá sản phẩm. `CheckoutFacade` điều
+> checkout tạo một Order aggregate có các OrderLine lưu snapshot tên, giá, seller và variant tùy chọn. `CheckoutFacade` điều
 > phối Cart, Catalog, Shipping, Promotion, Inventory, Payment và lưu dữ liệu; các module giao tiếp qua
 > interface trong Contracts thay vì phụ thuộc trực tiếp vào entity nội bộ. Trạng thái đơn được kiểm soát
 > bằng State pattern. Payment dùng provider Strategy; provider chung có Template Method, còn Momo hiện là
@@ -31,7 +30,8 @@ Tài liệu này giải thích phần D theo góc nhìn nghiệp vụ, kiến tr
 ### Order và OrderLine
 
 - `Order` là **Aggregate Root**, nắm trạng thái, tổng tiền và tập hợp các dòng hàng.
-- `OrderLine` lưu `ProductId`, `SellerId`, tên sản phẩm, giá tại thời điểm mua và số lượng.
+- `OrderLine` lưu `ProductId`, `SellerId`, tên sản phẩm, giá tại thời điểm mua, số lượng và trường snapshot
+  variant tùy chọn.
 - Tên/giá được lưu thành **snapshot** để hóa đơn cũ không thay đổi khi sản phẩm được sửa sau này.
 - Công thức tổng tiền:
 
@@ -76,11 +76,16 @@ thay vì tự viết điều kiện ở từng controller.
 | [PaymentCallbacksController.cs](../backend/src/Ecommerce.Api/Modules/Payment/Controllers/PaymentCallbacksController.cs) | Endpoint nhận callback payment |
 | [OrderingModule.cs](../backend/src/Ecommerce.Api/Modules/Ordering/OrderingModule.cs) | Đăng ký service phần D vào DI container |
 | [20261130020347_AddOrdering.cs](../backend/src/Ecommerce.Api/Migrations/20261130020347_AddOrdering.cs) | Migration tạo bảng Order và OrderLine |
-| [checkout/page.tsx](../frontend/src/app/%5Blocale%5D/%28main%29/checkout/page.tsx) | Form Customer checkout |
+| [20261201013005_AddOrderTrackingAndIdempotency.cs](../backend/src/Ecommerce.Api/Migrations/20261201013005_AddOrderTrackingAndIdempotency.cs) | TrackingId, variant snapshots và Idempotency-Key |
+| [checkout/page.tsx](../frontend/src/app/%5Blocale%5D/%28main%29/checkout/page.tsx) | Form checkout, preview voucher, idempotency key |
+| [result/[id]/page.tsx](../frontend/src/app/%5Blocale%5D/%28main%29/checkout/result/%5Bid%5D/page.tsx) | Trang kết quả và thao tác giả lập Momo trong dev/mock |
 | [orders/page.tsx](../frontend/src/app/%5Blocale%5D/%28main%29/orders/page.tsx) | Danh sách đơn của Customer |
 | [orders/[id]/page.tsx](../frontend/src/app/%5Blocale%5D/%28main%29/orders/%5Bid%5D/page.tsx) | Chi tiết đơn và thao tác hủy Pending |
 | [OrderingPaymentTests.cs](../backend/tests/Ecommerce.Tests/Unit/OrderingPaymentTests.cs) | Test nghiệp vụ với EF InMemory và fake services |
 | [OrderingE2ETests.cs](../backend/tests/Ecommerce.Tests/E2E/OrderingE2ETests.cs) | Test HTTP pipeline với fake module collaborators |
+
+Sơ đồ 4+1/process view với trình tự checkout, callback, cancellation và tracking được mô tả trong
+[part-d-process-view.md](./part-d-process-view.md).
 
 ## 4. Luồng checkout chi tiết
 
@@ -89,18 +94,23 @@ thực; không nhận `CustomerId` do client tự gửi. Controller chuyển req
 thiện là `CheckoutFacade`.
 
 1. **Kiểm tra phương thức:** chỉ chấp nhận `cod` hoặc `momo`.
-2. **Đọc giỏ:** lấy giỏ của Customer từ `ICartService`; giỏ rỗng bị từ chối.
-3. **Đọc lại Catalog:** không tin tên/giá do client gửi. Lấy sản phẩm hiện hành từ `ICatalogService`, từ chối
+2. **Chống gửi lặp:** tìm đơn hiện có theo Customer + header `Idempotency-Key`; nếu có thì trả lại order cũ,
+   không giữ kho lần nữa. Khóa không hợp lệ bị từ chối.
+3. **Đọc giỏ:** lấy giỏ của Customer từ `ICartService`; giỏ rỗng bị từ chối.
+4. **Đọc lại Catalog:** không tin tên/giá do client gửi. Lấy sản phẩm hiện hành từ `ICatalogService`, từ chối
    sản phẩm không tồn tại/đang ẩn hoặc số lượng không hợp lệ.
-4. **Tạo snapshot:** dựng `OrderLine` từ thông tin sản phẩm hiện hành, rồi tính subtotal.
-5. **Tính giao hàng/khuyến mãi:** gọi Shipping để lấy phí, Promotion để tính giảm giá. Kiểm tra các giá trị
+5. **Tạo snapshot:** dựng `OrderLine` từ thông tin sản phẩm hiện hành, rồi tính subtotal.
+6. **Tính giao hàng/khuyến mãi:** gọi Shipping để lấy phí, Promotion để tính giảm giá. Kiểm tra các giá trị
    giảm không âm và không vượt quá phần tiền tương ứng.
-6. **Giữ tồn kho:** gọi `TryReserveAsync`. Nếu không đủ hàng thì dừng trước khi tạo đơn.
-7. **Lưu Order:** thêm aggregate vào `AppDbContext`, lưu Order và OrderLine.
-8. **Tạo thanh toán:** nếu tổng tiền dương, `IPaymentService` chọn provider; nếu bằng 0 thì bỏ qua provider,
+7. **Giữ tồn kho:** gọi `TryReserveAsync`. Nếu không đủ hàng thì dừng trước khi tạo đơn.
+8. **Lưu Order:** thêm aggregate vào `AppDbContext`, lưu Order và OrderLine.
+9. **Tạo thanh toán:** nếu tổng tiền dương, `IPaymentService` chọn provider; nếu bằng 0 thì bỏ qua provider,
    đánh dấu Paid với reference `NO_PAYMENT_REQUIRED`.
-9. **Dọn giỏ:** chỉ xóa giỏ sau khi lưu đơn và thiết lập thanh toán thành công.
-10. **Trả response:** DTO của đơn cùng payment URL/reference (nếu có).
+10. **Lưu thanh toán:** ghi kết quả provider/settlement thành công vào database.
+11. **Phát sự kiện:** sau khi payment result đã commit, gọi `MarkPlaced()` để phát `OrderPlacedEvent` trong
+    một lần SaveChanges riêng; interceptor publish sau commit.
+12. **Dọn giỏ:** chỉ xóa giỏ sau khi lưu đơn và thiết lập thanh toán thành công.
+13. **Trả response:** DTO của đơn cùng payment URL/reference (nếu có).
 
 Nếu lưu Order thất bại sau khi reserve kho, facade cố gọi `ReleaseAsync`. Nếu thiết lập thanh toán thất bại sau
 khi đã lưu Order, facade hủy đơn và hoàn kho. Đây là **compensation** cho các bước đã xảy ra; nó không phải
@@ -212,8 +222,11 @@ repository tự viết cho Order trong phần D.
 
 ## 8. PostgreSQL, concurrency và sự kiện
 
-- `OrderConfiguration` cấu hình khóa, độ dài, precision tiền tệ, index theo Customer/CreatedAt và quan hệ
+- `OrderConfiguration` cấu hình khóa, độ dài, precision tiền tệ, index theo Customer/CreatedAt và
+  unique index theo Customer/IdempotencyKey, cùng quan hệ
   cascade Order -> OrderLine.
+- `Order` lưu IdempotencyKey và TrackingId; `OrderLine` lưu VariantId/VariantLabel tùy chọn để giữ snapshot
+  theo thời điểm đặt hàng.
 - Tiền dùng `decimal` với precision `(18,2)`, không dùng floating point cho phép tính tiền.
 - `Version` được cấu hình là concurrency token. Khi hai thao tác ghi cùng lúc, EF có thể phát hiện
   `DbUpdateConcurrencyException`; code trả conflict hoặc reload để xử lý callback idempotent.
@@ -305,7 +318,9 @@ Nếu PATH vẫn không nhận ở các terminal mới, đóng toàn bộ VS Cod
 
 - Tài khoản Admin seed **chỉ dành cho Development**: `admin@shop.local` / `Admin@123456`.
 - Đăng ký Customer bằng nút **Đăng ký**; ứng dụng đăng nhập ngay sau khi đăng ký thành công.
-- Customer vào `/orders` để xem đơn và `/checkout` để nhập địa chỉ, chọn COD/Momo, nhập voucher tùy chọn.
+- Customer vào `/orders` để xem đơn và `/checkout` để nhập địa chỉ, xem trước voucher (nếu Promotion tích hợp),
+chọn COD/Momo. Sau khi checkout sẽ tới `/checkout/result/{id}`; Momo mock có nút giả lập thành công trong
+Development + `NEXT_PUBLIC_APP_MODE=Mock`.
 - Seller có thể tự đăng ký bằng API theo contract, nhưng màn hình đăng ký hiện tại chủ yếu phục vụ Customer.
 - Không dùng tài khoản/mật khẩu seed này ở môi trường production.
 
@@ -319,31 +334,29 @@ dotnet test --no-restore --filter "FullyQualifiedName~OrderingPaymentTests"
 dotnet test --no-restore --filter "FullyQualifiedName~OrderingE2ETests"
 ```
 
-`OrderingPaymentTests` kiểm tra COD, callback Momo lặp lại, hủy Pending/hoàn kho và quyền Seller. E2E tests
-kiểm tra HTTP/OpenAPI, checkout, callback, quyền dữ liệu. Các tests thay Cart/Catalog/Inventory/Shipping/
-Promotion bằng fake; vì vậy test pass chứng minh luồng D với hợp đồng giả lập, **không chứng minh các module
-nhóm đã tích hợp**. Ở lượt kiểm tra trước, `dotnet test --no-restore` chạy thành công với 104 tests; hãy chạy
-lại trên máy để xác nhận trạng thái hiện tại. Có request mẫu trong
+`OrderingPaymentTests` kiểm tra COD, callback Momo lặp lại, hủy Pending/hoàn kho, idempotency và quyền Seller.
+E2E tests kiểm tra HTTP/OpenAPI, checkout retry cùng key, callback trùng, hủy/hoàn kho và quyền dữ liệu.
+Các tests thay Cart/Catalog/Inventory/Shipping/Promotion bằng fake; vì vậy test pass chứng minh luồng D với
+hợp đồng giả lập, **không chứng minh các module nhóm đã tích hợp**. Có request mẫu trong
 [Ordering.http](../backend/src/Ecommerce.Api/Ordering.http).
 
 ## 10. Giới hạn tích hợp hiện tại — cần nói rõ khi demo
 
-Các file `InventoryModule.cs`, `CartModule.cs` và `CatalogModule.cs` hiện có TODO đăng ký service. `OrderService`
-cần `IInventoryService`; `CheckoutFacade` cần `ICartService`, `ICatalogService`, Inventory, Shipping và
-Promotion. Vì vậy:
+Inventory và Shipping/Notification đã có service trong baseline hiện tại. Tuy nhiên, Cart/Promotion (PR #8)
+và Seller Orders/variant contracts (PR #7) vẫn cần merge và thống nhất trước khi chạy E2E toàn bộ bằng module
+thật. Vì vậy:
 
-- DI validation có thể làm API host lỗi ngay khi khởi động do thiếu `IInventoryService`.
-- Catalog chưa có sản phẩm thật.
-- Checkout form có thể mở, nhưng chưa thể hoàn thành checkout thật nếu collaborator chưa được đăng ký.
-- Trong lần test web ngày 30/11/2026, trước khi đăng ký concrete `OrderService`, `GET /orders?page=1&take=50`
-  trả HTTP 500 do thiếu service tích hợp. Với đăng ký DI đã được sửa theo review, lỗi thiếu `IInventoryService`
-  được phát hiện sớm khi host khởi động thay vì đợi đến request.
-- Không nên thêm mock production để che lỗi thiếu module. Dùng fake trong tests; production cần implementation
-  thật từ chủ module B/C/E.
+- Unit/E2E test D thay Cart/Catalog/Inventory/Shipping/Promotion bằng fake; chúng không chứng minh checkout
+  toàn luồng hoặc voucher preview đã tích hợp với service thật.
+- Checkout gửi `Idempotency-Key` để cùng lần thử không tạo Order/trừ kho lần thứ hai. Nếu order gắn với key
+  đã bị hủy, server trả Conflict; bắt đầu một intent mới cần key mới.
+- Model và response D có trường snapshot `VariantId`/`VariantLabel`, nhưng các trường này chỉ được điền khi
+  Cart/Catalog truyền lựa chọn variant qua hợp đồng. Cần đồng bộ hợp đồng đó trong lúc ghép PR #7/#8.
+- `OrderConfirmedShipmentHandler` lưu mã vận đơn vào Order; kiểm tra API `GET /orders/{id}` sau khi Shipping
+  handler đã xử lý event.
 - Momo là `mock://`, callback không có chữ ký. Không dùng để nhận thanh toán thật.
-- Callback mock chỉ chạy trong Development + `AppMode=Mock`.
-- Checkout chưa có Idempotency-Key nên double-click đồng thời vẫn có thể tạo hai đơn. Nếu xóa giỏ lỗi sau khi
-  tạo Order, API trả kết quả đơn thành công và ghi log thay vì trả lỗi khiến client thử tạo lại.
+- Callback mock chỉ chạy trong Development + `AppMode=Mock`; frontend chỉ hiện nút giả lập trong Development
+  + `NEXT_PUBLIC_APP_MODE=Mock`.
 
 ## 11. Câu hỏi vấn đáp thường gặp
 
@@ -407,9 +420,9 @@ Inventory/Shipping/Promotion thật đã hoàn thành hoặc tích hợp đúng.
 
 Nhớ 5 ý chính:
 
-1. **Facade** điều phối checkout.
-2. **Order aggregate + snapshot** giữ tính nhất quán lịch sử đơn.
+1. **Facade** điều phối checkout và replay theo idempotency key.
+2. **Order aggregate + snapshot** giữ tính nhất quán lịch sử đơn/variant.
 3. **State** bảo vệ chuyển trạng thái hợp lệ.
 4. **Strategy + Template Method + Adapter** tổ chức provider thanh toán; Momo hiện mock.
-5. **Authorization + collaborator contracts** giữ ranh giới module; checkout web thật chờ các module nhóm
-   đăng ký service.
+5. **Authorization + collaborator contracts** giữ ranh giới module; checkout E2E với mọi module thật chờ PR
+   #7/#8 merge và hợp đồng variant thống nhất.

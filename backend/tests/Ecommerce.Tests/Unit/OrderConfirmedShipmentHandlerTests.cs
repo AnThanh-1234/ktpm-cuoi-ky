@@ -32,8 +32,9 @@ public sealed class OrderConfirmedShipmentHandlerTests
                 new OrderLineResponse(Guid.NewGuid(), Guid.NewGuid(), "Item B", 30m, 2, 60m),
             ]);
         var provider = new CapturingShippingProvider();
+        var orderService = new OrderServiceStub(order);
         using var services = new ServiceCollection()
-            .AddScoped<IOrderService>(_ => new OrderServiceStub(order))
+            .AddScoped<IOrderService>(_ => orderService)
             .AddScoped<IShippingProvider>(_ => provider)
             .BuildServiceProvider();
         var handler = new OrderConfirmedShipmentHandler(
@@ -43,6 +44,7 @@ public sealed class OrderConfirmedShipmentHandlerTests
         await handler.HandleAsync(new OrderConfirmedEvent(orderId, customerId), default);
 
         Assert.Equal(new ShipmentRequest(orderId, order.Address, 4m), provider.Request);
+        Assert.Equal($"MOCK-{orderId:N}", Assert.Single(orderService.TrackingIds));
     }
 
     private sealed class CapturingShippingProvider : IShippingProvider
@@ -64,10 +66,18 @@ public sealed class OrderConfirmedShipmentHandlerTests
 
     private sealed class OrderServiceStub(OrderResponse order) : IOrderService
     {
+        public List<string> TrackingIds { get; } = [];
+
         public Task<OrderResponse> GetForCustomerAsync(Guid customerId, Guid orderId, CancellationToken ct = default)
             => customerId == order.CustomerId && orderId == order.Id
                 ? Task.FromResult(order)
                 : throw new InvalidOperationException("Unexpected order lookup.");
+
+        public Task SetTrackingIdAsync(Guid orderId, string trackingId, CancellationToken ct = default)
+        {
+            TrackingIds.Add(trackingId);
+            return Task.CompletedTask;
+        }
 
         public Task<PageDto<OrderResponse>> ListForCustomerAsync(
             Guid customerId, OrderListQuery query, CancellationToken ct = default)

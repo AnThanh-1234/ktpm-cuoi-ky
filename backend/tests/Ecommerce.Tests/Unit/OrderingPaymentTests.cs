@@ -45,6 +45,44 @@ public sealed class OrderingPaymentTests
     }
 
     [Fact]
+    public async Task Checkout_retries_with_same_idempotency_key_return_existing_order()
+    {
+        var db = CreateDb();
+        var inventory = new FakeInventory();
+        var cart = new FakeCart();
+        var checkout = CreateCheckout(
+            db,
+            cart,
+            inventory,
+            CreatePaymentService(CreateOrderService(db, inventory)));
+        var key = Guid.NewGuid().ToString();
+        var request = new CheckoutRequest
+        {
+            Address = "12 Nguyen Trai, Quan 1, TP Ho Chi Minh",
+            PaymentMethod = PaymentMethods.CashOnDelivery,
+        };
+
+        var first = await checkout.CheckoutAsync(cart.CustomerId, request, idempotencyKey: key);
+        var retry = await checkout.CheckoutAsync(cart.CustomerId, request, idempotencyKey: key);
+
+        Assert.Equal(first.Order.Id, retry.Order.Id);
+        Assert.Single(await db.Set<Order>().ToListAsync());
+        Assert.Equal(1, inventory.ReserveCalls);
+    }
+
+    [Fact]
+    public void Order_placed_event_is_deferred_until_payment_setup_succeeds()
+    {
+        var order = CreateOrder(PaymentMethods.CashOnDelivery);
+
+        Assert.Empty(order.DomainEvents);
+
+        order.MarkPlaced();
+
+        Assert.IsType<OrderPlacedEvent>(Assert.Single(order.DomainEvents));
+    }
+
+    [Fact]
     public async Task Repeated_momo_callback_marks_order_paid_only_once()
     {
         var db = CreateDb();
@@ -96,6 +134,44 @@ public sealed class OrderingPaymentTests
         Assert.Equal(OrderStatus.Cancelled,
             (await orderService.GetForCustomerAsync(cart.CustomerId, result.Order.Id)).Status);
         Assert.Equal(StatusCodes.Status400BadRequest, error.StatusCode);
+    }
+
+    [Fact]
+    public async Task Shipment_tracking_id_is_persisted_and_same_provider_result_is_idempotent()
+    {
+        var db = CreateDb();
+        var order = Order.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "12 Nguyen Trai, Quan 1, TP Ho Chi Minh",
+            PaymentMethods.CashOnDelivery,
+            10m,
+            0m,
+            0m,
+            0m,
+            [
+                OrderLine.Create(
+                    Guid.NewGuid(),
+                    Guid.NewGuid(),
+                    "Variant product",
+                    10m,
+                    1,
+                    Guid.NewGuid(),
+                    "Blue / Large"),
+            ]);
+        db.Set<Order>().Add(order);
+        await db.SaveChangesAsync();
+        var service = CreateOrderService(db, new FakeInventory());
+
+        await service.SetTrackingIdAsync(order.Id, "MOCK-tracking-123");
+        await service.SetTrackingIdAsync(order.Id, "MOCK-tracking-123");
+
+        var response = await service.GetForCustomerAsync(order.CustomerId, order.Id);
+        var line = Assert.Single(response.Items);
+        Assert.Equal("MOCK-tracking-123", response.TrackingId);
+        Assert.Equal("Blue / Large", line.VariantLabel);
+        Assert.NotNull(line.VariantId);
+        Assert.Equal(1, (await db.Set<Order>().SingleAsync()).Version);
     }
 
     [Fact]

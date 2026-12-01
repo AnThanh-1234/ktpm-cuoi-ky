@@ -27,8 +27,29 @@ public sealed class CheckoutFacade(
     public async Task<CheckoutResponse> CheckoutAsync(
         Guid customerId,
         CheckoutRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? idempotencyKey = null)
     {
+        Guid? parsedIdempotencyKey = null;
+        if (!string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            if (!Guid.TryParse(idempotencyKey, out var key))
+                throw ApiException.FieldError("idempotencyKey", MessageCodes.EnterCorrect, "idempotencyKey");
+
+            parsedIdempotencyKey = key;
+            var existingOrder = await FindByIdempotencyKeyAsync(customerId, key, ct);
+            if (existingOrder is not null)
+            {
+                if (existingOrder.Status == OrderStatus.Cancelled)
+                    throw ApiException.Conflict();
+
+                return new CheckoutResponse(
+                    OrderMapper.ToResponse(existingOrder),
+                    existingOrder.PaymentUrl,
+                    existingOrder.PaymentReference);
+            }
+        }
+
         var method = request.PaymentMethod.Trim().ToLowerInvariant();
         if (method is not (PaymentMethods.CashOnDelivery or PaymentMethods.Momo))
             throw ApiException.FieldError("paymentMethod", MessageCodes.EnterCorrect, "paymentMethod");
@@ -71,7 +92,8 @@ public sealed class CheckoutFacade(
             quote.Fee,
             promotion.ItemsDiscount,
             promotion.ShippingDiscount,
-            lines);
+            lines,
+            parsedIdempotencyKey);
 
         var stockLines = cart.Items
             .GroupBy(i => i.ProductId)
@@ -88,6 +110,21 @@ public sealed class CheckoutFacade(
         catch (Exception saveError)
         {
             await ReleaseReservationOrThrow(stockLines, saveError, CancellationToken.None);
+            if (parsedIdempotencyKey is Guid key)
+            {
+                var existingOrder = await FindByIdempotencyKeyAsync(customerId, key, CancellationToken.None);
+                if (existingOrder is not null)
+                {
+                    if (existingOrder.Status == OrderStatus.Cancelled)
+                        throw ApiException.Conflict();
+
+                    return new CheckoutResponse(
+                        OrderMapper.ToResponse(existingOrder),
+                        existingOrder.PaymentUrl,
+                        existingOrder.PaymentReference);
+                }
+            }
+
             throw;
         }
 
@@ -133,6 +170,24 @@ public sealed class CheckoutFacade(
             throw;
         }
 
+        order.MarkPlaced();
+        await db.SaveChangesAsync(ct);
+
+        await ClearCartBestEffortAsync(customerId, order.Id);
+
+        return new CheckoutResponse(OrderMapper.ToResponse(order), payment.PayUrl, payment.Reference);
+    }
+
+    private Task<Order?> FindByIdempotencyKeyAsync(Guid customerId, Guid key, CancellationToken ct)
+        => db.Set<Order>()
+            .AsNoTracking()
+            .Include(order => order.Items)
+            .FirstOrDefaultAsync(
+                order => order.CustomerId == customerId && order.IdempotencyKey == key,
+                ct);
+
+    private async Task ClearCartBestEffortAsync(Guid customerId, Guid orderId)
+    {
         try
         {
             await cartService.ClearAsync(customerId, CancellationToken.None);
@@ -141,12 +196,10 @@ public sealed class CheckoutFacade(
         {
             logger.LogError(
                 clearError,
-                "Order {OrderId} was created, but the cart could not be cleared for customer {CustomerId}.",
-                order.Id,
+                "Order {OrderId} exists, but the cart could not be cleared for customer {CustomerId}.",
+                orderId,
                 customerId);
         }
-
-        return new CheckoutResponse(OrderMapper.ToResponse(order), payment.PayUrl, payment.Reference);
     }
 
     private async Task ReleaseReservationOrThrow(

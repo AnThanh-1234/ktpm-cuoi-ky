@@ -65,7 +65,12 @@ public sealed class OrderingE2ETests
             reference = "MOMO-e2e-reference",
         };
         using var callback1 = await client.PostAsJsonAsync("/payments/momo/callback", callbackBody);
-        using var callback2 = await client.PostAsJsonAsync("/payments/momo/callback", callbackBody);
+        using var callback2 = await client.PostAsJsonAsync("/payments/momo/callback", new
+        {
+            orderId,
+            paid = "true",
+            reference = "MOMO-different-retry-reference",
+        });
         Assert.Equal(HttpStatusCode.OK, callback1.StatusCode);
         Assert.Equal(HttpStatusCode.OK, callback2.StatusCode);
 
@@ -73,6 +78,71 @@ public sealed class OrderingE2ETests
         Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
         var detailBody = await detail.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Paid", detailBody.GetProperty("data").GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Repeated_checkout_request_with_same_key_returns_same_order_and_reserves_once()
+    {
+        var customerId = Guid.NewGuid();
+        using var host = CreateHost();
+        using var client = host.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Role", Roles.Customer);
+        client.DefaultRequestHeaders.Add("X-Test-User", customerId.ToString());
+        client.DefaultRequestHeaders.Add("Idempotency-Key", Guid.NewGuid().ToString());
+
+        async Task<Guid> Checkout()
+        {
+            using var response = await client.PostAsJsonAsync("/orders/checkout", new
+            {
+                address = "12 Nguyen Trai, Quan 1, TP Ho Chi Minh",
+                paymentMethod = PaymentMethods.CashOnDelivery,
+                voucherCode = (string?)null,
+            });
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+            return body.GetProperty("data").GetProperty("order").GetProperty("id").GetGuid();
+        }
+
+        var firstOrderId = await Checkout();
+        var retriedOrderId = await Checkout();
+
+        Assert.Equal(firstOrderId, retriedOrderId);
+        Assert.Equal(1, ((FakeInventory)host.Services.GetRequiredService<IInventoryService>()).ReserveCalls);
+    }
+
+    [Fact]
+    public async Task Cancelled_momo_order_ignores_late_callback_after_releasing_stock()
+    {
+        var customerId = Guid.NewGuid();
+        using var host = CreateHost();
+        using var client = host.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Role", Roles.Customer);
+        client.DefaultRequestHeaders.Add("X-Test-User", customerId.ToString());
+
+        using var checkout = await client.PostAsJsonAsync("/orders/checkout", new
+        {
+            address = "12 Nguyen Trai, Quan 1, TP Ho Chi Minh",
+            paymentMethod = PaymentMethods.Momo,
+            voucherCode = (string?)null,
+        });
+        Assert.Equal(HttpStatusCode.OK, checkout.StatusCode);
+        var checkoutBody = await checkout.Content.ReadFromJsonAsync<JsonElement>();
+        var orderId = checkoutBody.GetProperty("data").GetProperty("order").GetProperty("id").GetGuid();
+
+        using var cancel = await client.PostAsync($"/orders/{orderId}/cancel", null);
+        Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
+        using var callback = await client.PostAsJsonAsync("/payments/momo/callback", new
+        {
+            orderId,
+            paid = "true",
+            reference = "MOMO-after-cancel",
+        });
+
+        Assert.Equal(HttpStatusCode.OK, callback.StatusCode);
+        Assert.Equal(1, ((FakeInventory)host.Services.GetRequiredService<IInventoryService>()).ReleaseCalls);
+        using var detail = await client.GetAsync($"/orders/{orderId}");
+        var detailBody = await detail.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Cancelled", detailBody.GetProperty("data").GetProperty("status").GetString());
     }
 
     [Fact]
@@ -103,6 +173,9 @@ public sealed class OrderingE2ETests
 
         using var cancel = await client.PostAsync($"/orders/{orderId}/cancel", null);
         Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
+        using var repeatedCancel = await client.PostAsync($"/orders/{orderId}/cancel", null);
+        Assert.Equal(HttpStatusCode.BadRequest, repeatedCancel.StatusCode);
+        Assert.Equal(1, ((FakeInventory)host.Services.GetRequiredService<IInventoryService>()).ReleaseCalls);
         using var detail = await client.GetAsync($"/orders/{orderId}");
         var detailBody = await detail.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Cancelled", detailBody.GetProperty("data").GetProperty("status").GetString());
@@ -179,11 +252,20 @@ public sealed class OrderingE2ETests
 
     private sealed class FakeInventory : IInventoryService
     {
+        public int ReserveCalls { get; private set; }
+        public int ReleaseCalls { get; private set; }
+
         public Task<bool> TryReserveAsync(IReadOnlyList<StockLine> lines, CancellationToken ct = default)
-            => Task.FromResult(true);
+        {
+            ReserveCalls++;
+            return Task.FromResult(true);
+        }
 
         public Task ReleaseAsync(IReadOnlyList<StockLine> lines, CancellationToken ct = default)
-            => Task.CompletedTask;
+        {
+            ReleaseCalls++;
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FakeShipping : IShippingService

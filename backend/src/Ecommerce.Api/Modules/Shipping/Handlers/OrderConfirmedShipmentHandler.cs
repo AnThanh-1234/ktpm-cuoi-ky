@@ -19,6 +19,7 @@ public sealed class OrderConfirmedShipmentHandler(
             order.Address,
             order.Items.Sum(item => item.Quantity));
         var shipment = await provider.CreateShipmentAsync(request, ct);
+        await orders.SetTrackingIdAsync(order.Id, shipment.TrackingCode, ct);
 
         logger.LogInformation(
             "Created mock shipment {TrackingCode} for confirmed order {OrderId}.",
