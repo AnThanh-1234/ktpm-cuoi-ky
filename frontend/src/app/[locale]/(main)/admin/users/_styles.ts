@@ -20,10 +20,16 @@ export const styles = {
   },
   search: { width: pxToRem(320), maxWidth: '100%' },
   roleSelect: { width: pxToRem(220), maxWidth: '100%' },
-  total: { alignSelf: 'center', color: 'text.secondary' },
+  total: {
+    alignSelf: 'flex-end',
+    height: pxToRem(42),
+    display: 'flex',
+    alignItems: 'center',
+    color: 'text.secondary',
+  },
   chip: { fontWeight: 600 },
   actionButton: { minWidth: pxToRem(96) },
-  viewToggle: { marginLeft: 'auto' },
+  viewToggle: { marginLeft: 'auto', height: pxToRem(42) },
   card: {
     display: 'flex',
     flexDirection: 'column',

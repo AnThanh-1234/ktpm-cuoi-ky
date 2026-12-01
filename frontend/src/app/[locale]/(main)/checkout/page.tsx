@@ -165,7 +165,11 @@ export default function CheckoutPage() {
             />
             {promotionPreviewEnabled && (
               <>
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                <Stack
+                  direction={{ xs: 'column', sm: 'row' }}
+                  spacing={1}
+                  alignItems={{ sm: 'flex-end' }}
+                >
                   <Input
                     fullWidth
                     isRequired={false}
@@ -183,6 +187,7 @@ export default function CheckoutPage() {
                     type="secondary"
                     size="small"
                     htmlType="button"
+                    sx={{ height: 42, whiteSpace: 'nowrap', flexShrink: 0 }}
                     disabled={
                       applyingVoucher ||
                       !voucherCode.trim() ||
