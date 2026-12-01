@@ -4,7 +4,7 @@
  */
 'use client'
 
-import { Button, Paper, Stack, Typography } from '@mui/material'
+import { Button, Card, Stack, Typography } from '@mui/material'
 import { Lang } from '@/i18n/lang'
 import { trans } from '@/shared/utils'
 import { ICartItemRowProps, styles } from '.'
@@ -17,7 +17,7 @@ export function CartItemRow({
   onRemove,
 }: ICartItemRowProps) {
   return (
-    <Paper variant="outlined" sx={styles.card}>
+    <Card sx={styles.card}>
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         gap={2}
@@ -61,6 +61,6 @@ export function CartItemRow({
           {trans(Lang.cart.remove)}
         </Button>
       </Stack>
-    </Paper>
+    </Card>
   )
 }

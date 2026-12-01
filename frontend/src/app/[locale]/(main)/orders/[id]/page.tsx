@@ -115,12 +115,13 @@ export default function OrderDetailPage() {
             <Divider />
             {order.items.map((item) => (
               <Stack
-                key={item.productId}
+                key={`${item.productId}:${item.variantId ?? ''}`}
                 direction="row"
                 justifyContent="space-between"
               >
                 <Typography>
                   {item.productName}
+                  {item.variantLabel ? ` (${item.variantLabel})` : ''}
                   {' × '} {item.quantity}
                 </Typography>
                 <Typography>{item.lineTotal.toLocaleString()}</Typography>

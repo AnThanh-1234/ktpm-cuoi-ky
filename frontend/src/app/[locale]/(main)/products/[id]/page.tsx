@@ -10,11 +10,14 @@ import { Link, routes } from '@/app/routes'
 import { Button } from '@/components/buttons'
 import { PageLayout } from '@/components/page-layout'
 import { Lang } from '@/i18n/lang'
-import { REDIRECT } from '@/shared/constants'
+import apiClient from '@/shared/api-client'
+import { PathApi, REDIRECT } from '@/shared/constants'
 import { resolveMediaUrl } from '@/shared/environment'
+import { IBaseResponse } from '@/shared/interfaces/api.interface'
+import { ICart } from '@/shared/interfaces/cart.interface'
 import { IProductVariant } from '@/shared/interfaces/product.interface'
 import { Role } from '@/shared/shared.enum'
-import { showSnackBar } from '@/shared/shared.slice'
+import { hideLoading, showLoading, showSnackBar } from '@/shared/shared.slice'
 import { formatMoney, trans } from '@/shared/utils'
 import { pushScreen } from '@/shared/utils.router'
 import { useAppDispatch, useAppSelector } from '@/stores/hooks'
@@ -151,7 +154,7 @@ export default function ProductDetail() {
     }
   }
 
-  const handlePurchase = (mode: 'cart' | 'buy') => {
+  const handlePurchase = async (mode: 'cart' | 'buy') => {
     if (!product || isOutOfStock) return
     if (hasVariants && !selectedVariant) {
       setVariantError(true)
@@ -167,14 +170,29 @@ export default function ProductDetail() {
       dispatch(showSnackBar(trans(Lang.catalog.only_customer_buy)))
       return
     }
-    if (mode === 'buy') {
-      pushScreen(routes.checkout.path)
-      return
+
+    dispatch(showLoading())
+    try {
+      await apiClient.post<ICart, IBaseResponse<ICart>>(PathApi.cartItems, {
+        productId: product.id,
+        quantity: safeQty,
+        ...(selectedVariant ? { variantId: selectedVariant.id } : {}),
+      })
+      if (mode === 'buy') {
+        pushScreen(routes.checkout.path)
+        return
+      }
+      const label = selectedVariant
+        ? `${product.name} (${formatVariantLabel(selectedVariant)})`
+        : product.name
+      dispatch(
+        showSnackBar(trans(Lang.catalog.added_to_cart, [label, safeQty])),
+      )
+    } catch {
+      // apiClient shows the shared error dialog (e.g. out of stock / 409).
+    } finally {
+      dispatch(hideLoading())
     }
-    const label = selectedVariant
-      ? `${product.name} (${formatVariantLabel(selectedVariant)})`
-      : product.name
-    dispatch(showSnackBar(trans(Lang.catalog.added_to_cart, [label, safeQty])))
   }
 
   return (

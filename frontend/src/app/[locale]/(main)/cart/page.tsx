@@ -7,8 +7,8 @@
 import {
   Alert,
   Button,
+  Card,
   CircularProgress,
-  Paper,
   Stack,
   Typography,
 } from '@mui/material'
@@ -62,14 +62,14 @@ export default function CartPage() {
           />
         ))}
         {!!cart?.items.length && (
-          <Paper variant="outlined" sx={styles.card}>
+          <Card sx={styles.card}>
             <Typography>
               {trans(Lang.cart.total_quantity)}: {cart.totalQuantity}
             </Typography>
             <Typography variant="h6">
               {trans(Lang.cart.subtotal)}: {money(cart.subtotal)}
             </Typography>
-          </Paper>
+          </Card>
         )}
         <Stack direction="row" gap={1} flexWrap="wrap">
           <Button component={Link} href={routes.home.path}>

@@ -23,7 +23,7 @@ import { hideLoading, showLoading, showSnackBar } from '@/shared/shared.slice'
 import { useRouter } from '@/app/routes'
 
 const promotionPreviewEnabled =
-  process.env.NEXT_PUBLIC_PROMOTION_PREVIEW_ENABLED === 'true'
+  process.env.NEXT_PUBLIC_PROMOTION_PREVIEW_ENABLED !== 'false'
 
 export default function CheckoutPage() {
   const guard = useRequireRole([Role.CUSTOMER])
