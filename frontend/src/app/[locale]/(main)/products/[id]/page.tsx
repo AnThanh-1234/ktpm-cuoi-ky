@@ -226,7 +226,7 @@ export default function ProductDetail() {
     : ''
 
   return (
-    <PageLayout isLoading={loading}>
+    <PageLayout isLoading={loading} sxLayout={{ marginTop: '0 !important' }}>
       <Box sx={styles.container}>
         <Box sx={styles.topBar}>
           <Box sx={styles.breadcrumb}>

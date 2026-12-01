@@ -37,7 +37,7 @@ export default function Home() {
     catalog.activeShop?.productCount ?? catalog.data?.totalItem ?? 0
 
   return (
-    <PageLayout>
+    <PageLayout sxLayout={{ marginTop: '0 !important' }}>
       <Box sx={styles.container}>
         {/* Top Banner: Shop Profile Banner when viewing a shop, otherwise Storefront Hero */}
         {catalog.sellerId ? (
