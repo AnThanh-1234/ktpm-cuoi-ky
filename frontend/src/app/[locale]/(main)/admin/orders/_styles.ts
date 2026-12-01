@@ -10,7 +10,10 @@ export const styles = {
   },
   total: { color: 'text.secondary' },
   orderId: { fontFamily: 'monospace' },
-  chip: { fontWeight: 600 },
+  chip: { fontWeight: 600, alignSelf: 'flex-start' },
+  itemName: { display: 'block', fontWeight: 500 },
+  itemVariant: { display: 'block', color: 'text.secondary', marginTop: '2px' },
+  totalAmount: { fontWeight: 700, color: '#ee4d2d' },
   actionButton: { minWidth: pxToRem(92) },
   detailBody: {
     display: 'flex',
