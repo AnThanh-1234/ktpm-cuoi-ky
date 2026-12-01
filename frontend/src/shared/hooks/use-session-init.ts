@@ -52,6 +52,9 @@ export function useSessionInit(): void {
     const key = userInfo?.id ?? ''
     if (fetchedFor.current === key) return
     fetchedFor.current = key
+    // Đã có userInfo (từ localStorage hoặc từ phản hồi đăng nhập) thì không gọi thêm /user/profile:
+    // bớt 1 request ở mỗi lần đăng nhập / tải trang. Chỉ gọi khi có cookie đăng nhập mà chưa có hồ sơ.
+    if (userInfo) return
 
     const fetchProfile = async () => {
       try {
