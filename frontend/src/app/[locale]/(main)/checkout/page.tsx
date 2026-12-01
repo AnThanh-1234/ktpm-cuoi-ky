@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Alert, Box, Card, Stack, Typography } from '@mui/material'
 import { Button } from '@/components/buttons'
+import { notifyCartUpdated } from '@/components/header'
 import { Input } from '@/components/input'
 import { Select } from '@/components/select'
 import { PageLayout } from '@/components/page-layout'
@@ -90,6 +91,7 @@ export default function CheckoutPage() {
         { headers: { 'Idempotency-Key': requestKey } },
       )
       if (response?.data) {
+        notifyCartUpdated()
         if (typeof response.message === 'string') {
           dispatch(showSnackBar(response.message))
         }
@@ -163,7 +165,11 @@ export default function CheckoutPage() {
             />
             {promotionPreviewEnabled && (
               <>
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                <Stack
+                  direction={{ xs: 'column', sm: 'row' }}
+                  spacing={1}
+                  alignItems={{ sm: 'flex-end' }}
+                >
                   <Input
                     fullWidth
                     isRequired={false}
@@ -181,6 +187,7 @@ export default function CheckoutPage() {
                     type="secondary"
                     size="small"
                     htmlType="button"
+                    sx={{ height: 42, whiteSpace: 'nowrap', flexShrink: 0 }}
                     disabled={
                       applyingVoucher ||
                       !voucherCode.trim() ||

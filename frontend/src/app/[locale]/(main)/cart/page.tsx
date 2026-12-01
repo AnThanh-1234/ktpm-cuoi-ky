@@ -165,8 +165,13 @@ function CustomerCart({ customerId }: { customerId: string }) {
             </Typography>
           </Card>
         )}
-        <Stack direction="row" gap={1} flexWrap="wrap">
-          <Button component={Link} href={routes.home.path}>
+        <Stack
+          direction="row"
+          gap={1.5}
+          flexWrap="wrap"
+          justifyContent="space-between"
+        >
+          <Button variant="outlined" component={Link} href={routes.home.path}>
             {trans(Lang.cart.continue_shopping)}
           </Button>
           {!!items.length && (

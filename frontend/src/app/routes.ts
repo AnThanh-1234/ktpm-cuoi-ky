@@ -71,6 +71,12 @@ export const routes: { [key: string]: IRouter } = {
     isPrivate: true,
     roles: ['Customer'],
   }),
+  profile: createRoute({
+    name: Lang.profile.name,
+    path: '/profile',
+    isPrivate: true,
+    roles: ['Customer'],
+  }),
   // Seller: quản lý sản phẩm của chính mình
   sellerProducts: createRoute({
     name: Lang.seller_products.name,
@@ -89,6 +95,18 @@ export const routes: { [key: string]: IRouter } = {
   adminUsers: createRoute({
     name: Lang.admin_users.name,
     path: '/admin/users',
+    isPrivate: true,
+    roles: ['Admin'],
+  }),
+  adminProducts: createRoute({
+    name: Lang.admin_products.name,
+    path: '/admin/products',
+    isPrivate: true,
+    roles: ['Admin'],
+  }),
+  adminOrders: createRoute({
+    name: Lang.admin_orders.name,
+    path: '/admin/orders',
     isPrivate: true,
     roles: ['Admin'],
   }),

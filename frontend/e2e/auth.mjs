@@ -17,7 +17,7 @@ const email = `new.${tag}@e2e.test`
 // 1. Trang chủ (khách)
 await page.goto(FE + '/', { waitUntil: 'networkidle' })
 let t = await textOf(page)
-ok('Trang chủ tiếng Việt + nút Đăng nhập/Đăng ký', t.toLowerCase().includes('chào mừng') && t.includes('Đăng nhập') && t.includes('Đăng ký'), t.slice(0, 200))
+ok('Trang chủ tiếng Việt + nút Đăng nhập/Đăng ký', t.includes('Tất cả danh mục') && t.includes('Đăng nhập') && t.includes('Đăng ký'), t.slice(0, 200))
 
 // 2. Đăng ký: kiểm tra phía client
 await page.goto(FE + '/register', { waitUntil: 'networkidle' })
@@ -51,7 +51,10 @@ t = await textOf(page)
 let ck = await cookiesOf(ctx)
 ok('Đăng ký OK -> rời /register', !page.url().includes('/register'), page.url())
 ok('Cookie APP_TOKEN + APP_TOKEN_REFRESH là httpOnly', ck.APP_TOKEN?.httpOnly && ck.APP_TOKEN_REFRESH?.httpOnly, Object.keys(ck).join())
-ok('Header hiện tên + Đăng xuất', t.includes('Nguyễn An') && t.includes('Đăng xuất'), t.slice(0, 200))
+await page.locator('[data-testid="header-avatar-btn"]').hover()
+await page.waitForTimeout(300)
+t = await textOf(page)
+ok('Header hiện avatar tên + menu Đăng xuất khi hover', t.includes('Nguyễn An') && t.includes('Hồ sơ của tôi') && t.includes('Đăng xuất'), t.slice(0, 240))
 ok('FE đặt cookie APP_IS_LOGGED', !!ck.APP_IS_LOGGED, Object.keys(ck).join())
 
 // 5. /login khi đã đăng nhập
@@ -61,12 +64,14 @@ ok('Đã đăng nhập: /login -> về trang chủ', !new URL(page.url()).pathna
 // 6. Tải lại trang giữ phiên
 await page.reload({ waitUntil: 'networkidle' })
 await page.waitForTimeout(800)
+await page.locator('[data-testid="header-avatar-btn"]').hover()
+await page.waitForTimeout(300)
 t = await textOf(page)
-ok('Reload: vẫn thấy tên + Đăng xuất', t.includes('Nguyễn An') && t.includes('Đăng xuất'), t.slice(0, 160))
+ok('Reload: vẫn thấy tên + menu Đăng xuất', t.includes('Nguyễn An') && t.includes('Đăng xuất'), t.slice(0, 200))
 ok('Reload: gọi lại GET /user/profile', calls.some((x) => x.startsWith('GET /user/profile 200')), calls.join(' | '))
 
-// 7. Đăng xuất
-await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
+// 7. Đăng xuất (qua menu avatar)
+await page.getByRole('menuitem', { name: 'Đăng xuất', exact: true }).click()
 await page.waitForTimeout(1200)
 t = await textOf(page)
 ck = await cookiesOf(ctx)
@@ -83,8 +88,10 @@ ok('Login sai: "Email hoặc mật khẩu không đúng." trên form', (await te
 await fill('password', PASSWORD)
 await button(page, 'Đăng nhập').click()
 await page.waitForTimeout(1500)
+await page.locator('[data-testid="header-avatar-btn"]').hover()
+await page.waitForTimeout(300)
 t = await textOf(page)
-ok('Login đúng -> trang chủ, thấy Đăng xuất', !page.url().includes('/login') && t.includes('Đăng xuất'), page.url())
+ok('Login đúng -> trang chủ, thấy avatar + Đăng xuất', !page.url().includes('/login') && t.includes('Đăng xuất'), page.url())
 
 // 9. Tài khoản bị khóa
 const admin = await adminCookie()

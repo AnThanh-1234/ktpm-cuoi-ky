@@ -52,24 +52,28 @@ export function CartItemRow({
             </Typography>
           )}
         </Stack>
-        <Stack direction="row" alignItems="center" gap={1}>
+        <Stack direction="row" alignItems="center" sx={styles.qtyBox}>
           <Button
             aria-label={trans(Lang.cart.decrease)}
             disabled={busy || item.quantity <= 1}
             onClick={() => onQuantity(item.quantity - 1)}
+            sx={styles.qtyBtn}
           >
             −
           </Button>
-          <Typography>{item.quantity}</Typography>
+          <Typography sx={styles.qtyValue}>{item.quantity}</Typography>
           <Button
             aria-label={trans(Lang.cart.increase)}
             disabled={busy || !item.isAvailable || item.quantity >= 99}
             onClick={() => onQuantity(item.quantity + 1)}
+            sx={styles.qtyBtn}
           >
             +
           </Button>
         </Stack>
-        <Typography>{money(item.quantity * item.unitPrice)}</Typography>
+        <Typography sx={styles.lineTotal}>
+          {money(item.quantity * item.unitPrice)}
+        </Typography>
         <Button color="error" disabled={busy} onClick={onRemove}>
           {trans(Lang.cart.remove)}
         </Button>

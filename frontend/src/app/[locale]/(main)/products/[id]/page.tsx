@@ -5,9 +5,10 @@
 'use client'
 
 import { useState } from 'react'
-import { Box, Chip, Typography } from '@mui/material'
+import { Box, Typography } from '@mui/material'
+import { useLocale } from 'next-intl'
 import { Link, routes } from '@/app/routes'
-import { Button } from '@/components/buttons'
+import { notifyCartUpdated } from '@/components/header'
 import { PageLayout } from '@/components/page-layout'
 import { Lang } from '@/i18n/lang'
 import apiClient from '@/shared/api-client'
@@ -21,7 +22,7 @@ import { hideLoading, showLoading, showSnackBar } from '@/shared/shared.slice'
 import { formatMoney, trans } from '@/shared/utils'
 import { pushScreen } from '@/shared/utils.router'
 import { useAppDispatch, useAppSelector } from '@/stores/hooks'
-import { styles, useProductDetail } from '.'
+import { ShopCard, styles, useProductDetail } from '.'
 
 function formatVariantLabel(v: IProductVariant): string {
   return Object.entries(v.attributes)
@@ -48,8 +49,9 @@ function extractOptionGroups(
 }
 
 export default function ProductDetail() {
-  const { product, loading, notFound } = useProductDetail()
+  const { product, shopProducts, loading, notFound } = useProductDetail()
   const dispatch = useAppDispatch()
+  const locale = useLocale()
   const { isLogged, userInfo } = useAppSelector((s) => s.shared)
 
   const [manualImageUrl, setManualImageUrl] = useState<string | null>(null)
@@ -71,7 +73,6 @@ export default function ProductDetail() {
       ) ?? null)
     : null
 
-  // Ảnh đại diện của biến thể đang chọn (khớp chính xác SKU hoặc khớp theo các tùy chọn đã bấm).
   const matchedVariantImage = (() => {
     if (selectedVariant?.imageUrl) return selectedVariant.imageUrl
     const pickedEntries = Object.entries(selectedAttrs).filter(([, v]) =>
@@ -139,6 +140,13 @@ export default function ProductDetail() {
     return matching.length === 0 || matching.every((v) => v.stock <= 0)
   }
 
+  const getOptionThumb = (groupName: string, value: string): string | null => {
+    const found = variants.find(
+      (v) => Boolean(v.imageUrl) && (v.attributes ?? {})[groupName] === value,
+    )
+    return resolveMediaUrl(found?.imageUrl ?? null)
+  }
+
   const handleSelectAttr = (groupName: string, value: string) => {
     const next = { ...selectedAttrs, [groupName]: value }
     setSelectedAttrs(next)
@@ -178,6 +186,7 @@ export default function ProductDetail() {
         quantity: safeQty,
         ...(selectedVariant ? { variantId: selectedVariant.id } : {}),
       })
+      notifyCartUpdated()
       if (mode === 'buy') {
         pushScreen(routes.checkout.path)
         return
@@ -195,200 +204,447 @@ export default function ProductDetail() {
     }
   }
 
+  const handleCopyLink = () => {
+    if (typeof window !== 'undefined' && navigator.clipboard) {
+      void navigator.clipboard.writeText(window.location.href).catch(() => {})
+    }
+    dispatch(showSnackBar(trans(Lang.catalog.copied_link)))
+  }
+
+  const shopInfo = product
+    ? (product.shop ?? {
+        sellerId: product.sellerId,
+        name: trans(Lang.catalog.sold_by),
+        productCount: shopProducts.length + 1,
+        joinedAt: product.createdAt,
+      })
+    : null
+
+  const listedDate = product
+    ? new Date(product.createdAt).toLocaleDateString(
+        locale === 'en' ? 'en-US' : 'vi-VN',
+        { year: 'numeric', month: '2-digit', day: '2-digit' },
+      )
+    : ''
+
   return (
-    <PageLayout isLoading={loading} title={product?.name ?? ''}>
+    <PageLayout
+      isLoading={loading}
+      isFull
+      sxLayout={styles.pageLayout}
+      sxContent={styles.pageContent}
+    >
       <Box sx={styles.container}>
-        <Typography
-          component={Link}
-          href="/"
-          variant="c2"
-          sx={styles.back}
-          color="primary"
-        >
-          ← {trans(Lang.catalog.back)}
-        </Typography>
+        <Box sx={styles.topBar}>
+          <Box sx={styles.breadcrumb}>
+            <Typography
+              component={Link}
+              href="/"
+              variant="c3"
+              sx={styles.breadcrumbLink}
+            >
+              {trans(Lang.catalog.home_breadcrumb)}
+            </Typography>
+            {product?.categoryName && (
+              <>
+                <Typography variant="c3">›</Typography>
+                <Typography
+                  component={Link}
+                  href={`/?categoryId=${encodeURIComponent(product.categoryId)}`}
+                  variant="c3"
+                  sx={styles.breadcrumbLink}
+                >
+                  {product.categoryName}
+                </Typography>
+              </>
+            )}
+            {product && (
+              <>
+                <Typography variant="c3">›</Typography>
+                <Typography variant="c3" sx={styles.breadcrumbCurrent}>
+                  {product.name}
+                </Typography>
+              </>
+            )}
+          </Box>
+
+          <Typography component={Link} href="/" variant="c3" sx={styles.back}>
+            ← {trans(Lang.catalog.back)}
+          </Typography>
+        </Box>
 
         {notFound && (
           <Typography variant="t2">{trans(Lang.catalog.not_found)}</Typography>
         )}
 
         {product && (
-          <Box sx={styles.layout} data-testid="product-detail">
-            <Box sx={styles.gallery}>
-              <Box sx={styles.imageBox} data-testid="product-main-image-box">
-                {activeImage ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={activeImage}
-                    alt={product.name}
-                    data-testid="product-main-image"
-                  />
-                ) : (
-                  product.name.charAt(0).toUpperCase()
-                )}
-              </Box>
-              {images.length > 1 && (
-                <Box sx={styles.thumbs} data-testid="product-gallery-thumbs">
-                  {images.map((url, idx) => {
-                    const resolved = resolveMediaUrl(url) ?? url
-                    const isActive = url === activeImageUrl
-                    return (
-                      <Box
-                        key={url}
-                        component="button"
-                        type="button"
-                        sx={[styles.thumb, isActive && styles.thumbActive]}
-                        onClick={() => setManualImageUrl(url)}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={resolved}
-                          alt={`${product.name}-${idx + 1}`}
-                        />
-                      </Box>
-                    )
-                  })}
+          <>
+            {/* Block 1: Main Shopee-style Product Card */}
+            <Box sx={styles.mainCard} data-testid="product-detail">
+              <Box sx={styles.gallery}>
+                <Box sx={styles.imageBox} data-testid="product-main-image-box">
+                  {activeImage ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={activeImage}
+                      alt={product.name}
+                      data-testid="product-main-image"
+                    />
+                  ) : (
+                    product.name.charAt(0).toUpperCase()
+                  )}
                 </Box>
-              )}
-            </Box>
 
-            <Box sx={styles.info}>
-              <Typography variant="h5" sx={styles.name}>
-                {product.name}
-              </Typography>
-              <Typography variant="c3" sx={styles.muted}>
-                {trans(Lang.catalog.category)}: {product.categoryName}
-              </Typography>
-              <Typography
-                variant="h5"
-                sx={styles.price}
-                data-testid="product-price"
-              >
-                {priceDisplay}
-              </Typography>
-              <Chip
-                size="small"
-                sx={styles.chip}
-                color={activeStock > 0 ? 'success' : 'default'}
-                data-testid="product-stock-chip"
-                label={
-                  activeStock > 0
-                    ? trans(Lang.catalog.in_stock, [activeStock])
-                    : trans(Lang.catalog.out_of_stock)
-                }
-              />
+                {images.length > 1 && (
+                  <Box sx={styles.thumbs} data-testid="product-gallery-thumbs">
+                    {images.map((url, idx) => {
+                      const resolved = resolveMediaUrl(url) ?? url
+                      const isActive = url === activeImageUrl
+                      return (
+                        <Box
+                          key={url}
+                          component="button"
+                          type="button"
+                          sx={[styles.thumb, isActive && styles.thumbActive]}
+                          onClick={() => setManualImageUrl(url)}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={resolved}
+                            alt={`${product.name}-${idx + 1}`}
+                          />
+                        </Box>
+                      )
+                    })}
+                  </Box>
+                )}
 
-              {selectedVariant?.sku && (
-                <Typography
-                  variant="c3"
-                  sx={styles.muted}
-                  data-testid="product-sku"
-                >
-                  {trans(Lang.catalog.sku_label)}: {selectedVariant.sku}
-                </Typography>
-              )}
+                <Box sx={styles.galleryFooter}>
+                  <Box
+                    component="button"
+                    type="button"
+                    sx={styles.shareBtn}
+                    onClick={handleCopyLink}
+                  >
+                    {trans(Lang.catalog.share_label)}
+                  </Box>
+                  <Typography variant="c4" sx={styles.muted}>
+                    {trans(Lang.catalog.shop_guarantee_value)}
+                  </Typography>
+                </Box>
+              </Box>
 
-              {hasVariants && (
-                <Box sx={styles.variantsBox}>
-                  {optionGroups.map((group) => (
-                    <Box key={group.name} data-testid="option-group-selector">
-                      <Typography variant="t2" sx={{ mb: 1 }}>
-                        {group.name}
-                      </Typography>
-                      <Box sx={styles.variantList}>
-                        {group.values.map((val) => {
-                          const active = selectedAttrs[group.name] === val
-                          const oos = isValueOutOfStock(group.name, val)
-                          return (
-                            <Box
-                              key={val}
-                              component="button"
-                              type="button"
-                              data-testid={`option-${group.name}`}
-                              aria-pressed={active}
-                              sx={[
-                                styles.variantBtn,
-                                active && styles.variantBtnActive,
-                                oos && styles.variantBtnOutOfStock,
-                              ]}
-                              onClick={() => handleSelectAttr(group.name, val)}
-                            >
-                              <Typography variant="c2">{val}</Typography>
-                            </Box>
-                          )
-                        })}
-                      </Box>
-                    </Box>
-                  ))}
-                  {variantError && (
+              <Box sx={styles.info}>
+                <Box sx={styles.titleRow}>
+                  <Box component="span" sx={styles.preferredTag}>
+                    {trans(Lang.catalog.shop_badge)}
+                  </Box>
+                  <Typography variant="h5" sx={styles.name}>
+                    {product.name}
+                  </Typography>
+                </Box>
+
+                <Box sx={styles.metaRow}>
+                  <Box
+                    component="span"
+                    sx={
+                      activeStock > 0
+                        ? styles.stockStatusBadge
+                        : styles.outOfStockBadge
+                    }
+                    data-testid="product-stock-chip"
+                  >
+                    {activeStock > 0
+                      ? trans(Lang.catalog.in_stock, [activeStock])
+                      : trans(Lang.catalog.out_of_stock)}
+                  </Box>
+                  {product.categoryName && (
+                    <Typography variant="c3" sx={styles.muted}>
+                      {trans(Lang.catalog.category)}: {product.categoryName}
+                    </Typography>
+                  )}
+                  {selectedVariant?.sku && (
                     <Typography
                       variant="c3"
-                      sx={styles.variantError}
-                      data-testid="variant-required-error"
+                      sx={styles.muted}
+                      data-testid="product-sku"
                     >
-                      {trans(Lang.catalog.select_variant_prompt)}
+                      {trans(Lang.catalog.sku_label)}: {selectedVariant.sku}
                     </Typography>
                   )}
                 </Box>
-              )}
 
-              <Box sx={styles.quantityRow}>
-                <Typography variant="c2">
-                  {trans(Lang.catalog.quantity)}
-                </Typography>
-                <Box sx={styles.stepper}>
-                  <Box
-                    component="button"
-                    type="button"
-                    sx={styles.stepBtn}
-                    disabled={isOutOfStock || safeQty <= 1}
-                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                <Box sx={styles.priceBox}>
+                  <Typography
+                    variant="h4"
+                    sx={styles.price}
+                    data-testid="product-price"
                   >
-                    −
-                  </Box>
-                  <Typography variant="c2" sx={styles.stepValue}>
-                    {safeQty}
+                    {priceDisplay}
                   </Typography>
+                </Box>
+
+                <Box sx={styles.formRow}>
+                  <Typography variant="c2" sx={styles.formLabel}>
+                    {trans(Lang.catalog.shipping_label)}
+                  </Typography>
+                  <Typography variant="c2" sx={styles.shippingText}>
+                    {trans(Lang.catalog.shipping_note)}
+                  </Typography>
+                </Box>
+
+                {hasVariants && (
+                  <Box sx={styles.variantsBox}>
+                    {optionGroups.map((group) => (
+                      <Box
+                        key={group.name}
+                        sx={styles.formRow}
+                        data-testid="option-group-selector"
+                      >
+                        <Typography variant="c2" sx={styles.formLabel}>
+                          {group.name}
+                        </Typography>
+                        <Box sx={styles.variantList}>
+                          {group.values.map((val) => {
+                            const active = selectedAttrs[group.name] === val
+                            const oos = isValueOutOfStock(group.name, val)
+                            const thumb = getOptionThumb(group.name, val)
+                            return (
+                              <Box
+                                key={val}
+                                component="button"
+                                type="button"
+                                data-testid={`option-${group.name}`}
+                                aria-pressed={active}
+                                sx={[
+                                  styles.variantBtn,
+                                  active && styles.variantBtnActive,
+                                  oos && styles.variantBtnOutOfStock,
+                                ]}
+                                onClick={() =>
+                                  handleSelectAttr(group.name, val)
+                                }
+                              >
+                                {thumb && (
+                                  <Box
+                                    component="img"
+                                    src={thumb}
+                                    alt={val}
+                                    sx={styles.variantThumb}
+                                  />
+                                )}
+                                <Typography variant="c2">{val}</Typography>
+                              </Box>
+                            )
+                          })}
+                        </Box>
+                      </Box>
+                    ))}
+                    {variantError && (
+                      <Typography
+                        variant="c3"
+                        sx={styles.variantError}
+                        data-testid="variant-required-error"
+                      >
+                        {trans(Lang.catalog.select_variant_prompt)}
+                      </Typography>
+                    )}
+                  </Box>
+                )}
+
+                <Box sx={styles.formRow}>
+                  <Typography variant="c2" sx={styles.formLabel}>
+                    {trans(Lang.catalog.quantity)}
+                  </Typography>
+                  <Box sx={styles.quantityControl}>
+                    <Box sx={styles.stepper}>
+                      <Box
+                        component="button"
+                        type="button"
+                        sx={styles.stepBtn}
+                        disabled={isOutOfStock || safeQty <= 1}
+                        onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                      >
+                        −
+                      </Box>
+                      <Typography variant="c2" sx={styles.stepValue}>
+                        {safeQty}
+                      </Typography>
+                      <Box
+                        component="button"
+                        type="button"
+                        sx={styles.stepBtn}
+                        disabled={isOutOfStock || safeQty >= activeStock}
+                        onClick={() =>
+                          setQuantity((q) => Math.min(activeStock, q + 1))
+                        }
+                      >
+                        +
+                      </Box>
+                    </Box>
+                    <Typography variant="c3" sx={styles.muted}>
+                      {activeStock > 0
+                        ? trans(Lang.catalog.available_pieces, [activeStock])
+                        : trans(Lang.catalog.out_of_stock)}
+                    </Typography>
+                  </Box>
+                </Box>
+
+                <Box sx={styles.purchaseActions}>
                   <Box
                     component="button"
                     type="button"
-                    sx={styles.stepBtn}
-                    disabled={isOutOfStock || safeQty >= activeStock}
-                    onClick={() =>
-                      setQuantity((q) => Math.min(activeStock, q + 1))
-                    }
+                    disabled={isOutOfStock}
+                    sx={styles.addToCartBtn}
+                    onClick={() => void handlePurchase('cart')}
                   >
-                    +
+                    {trans(Lang.catalog.add_to_cart)}
+                  </Box>
+                  <Box
+                    component="button"
+                    type="button"
+                    disabled={isOutOfStock}
+                    sx={styles.buyNowBtn}
+                    onClick={() => void handlePurchase('buy')}
+                  >
+                    {trans(Lang.catalog.buy_now)}
                   </Box>
                 </Box>
               </Box>
+            </Box>
 
-              <Box sx={styles.purchaseActions}>
-                <Button
-                  type="secondary"
-                  disabled={isOutOfStock}
-                  sx={isOutOfStock ? styles.purchaseBtnDisabled : undefined}
-                  onClick={() => handlePurchase('cart')}
-                >
-                  {trans(Lang.catalog.add_to_cart)}
-                </Button>
-                <Button
-                  disabled={isOutOfStock}
-                  sx={isOutOfStock ? styles.purchaseBtnDisabled : undefined}
-                  onClick={() => handlePurchase('buy')}
-                >
-                  {trans(Lang.catalog.buy_now)}
-                </Button>
+            {/* Block 2: Shopee-style Shop Info Card */}
+            {shopInfo && (
+              <ShopCard shop={shopInfo} categoryName={product.categoryName} />
+            )}
+
+            {/* Block 3: Specifications & Description + Top Picks From Shop */}
+            <Box
+              sx={
+                shopProducts.length > 0
+                  ? styles.bottomLayout
+                  : { display: 'block' }
+              }
+            >
+              <Box sx={styles.detailCard} data-testid="product-specifications">
+                <Typography variant="t2" sx={styles.sectionHeading}>
+                  {trans(Lang.catalog.specifications_title)}
+                </Typography>
+
+                <Box sx={styles.specsList}>
+                  <Box sx={styles.specRow}>
+                    <Typography variant="c2" sx={styles.muted}>
+                      {trans(Lang.catalog.category)}
+                    </Typography>
+                    <Box sx={styles.breadcrumb}>
+                      <Typography
+                        component={Link}
+                        href="/"
+                        variant="c2"
+                        sx={styles.breadcrumbLink}
+                      >
+                        {trans(Lang.catalog.home_breadcrumb)}
+                      </Typography>
+                      {product.categoryName && (
+                        <>
+                          <Typography variant="c2">›</Typography>
+                          <Typography
+                            component={Link}
+                            href={`/?categoryId=${encodeURIComponent(product.categoryId)}`}
+                            variant="c2"
+                            sx={styles.breadcrumbLink}
+                          >
+                            {product.categoryName}
+                          </Typography>
+                        </>
+                      )}
+                    </Box>
+                  </Box>
+
+                  <Box sx={styles.specRow}>
+                    <Typography variant="c2" sx={styles.muted}>
+                      {trans(Lang.catalog.spec_stock)}
+                    </Typography>
+                    <Typography variant="c2">{activeStock}</Typography>
+                  </Box>
+
+                  <Box sx={styles.specRow}>
+                    <Typography variant="c2" sx={styles.muted}>
+                      {trans(Lang.catalog.spec_variants)}
+                    </Typography>
+                    <Typography variant="c2">
+                      {hasVariants
+                        ? `${optionGroups.map((g) => g.name).join(', ')} (${trans(Lang.catalog.variant_count, [variants.length])})`
+                        : trans(Lang.catalog.spec_single_item)}
+                    </Typography>
+                  </Box>
+
+                  {selectedVariant?.sku && (
+                    <Box sx={styles.specRow}>
+                      <Typography variant="c2" sx={styles.muted}>
+                        {trans(Lang.catalog.sku_label)}
+                      </Typography>
+                      <Typography variant="c2">
+                        {selectedVariant.sku}
+                      </Typography>
+                    </Box>
+                  )}
+
+                  <Box sx={styles.specRow}>
+                    <Typography variant="c2" sx={styles.muted}>
+                      {trans(Lang.catalog.spec_created_at)}
+                    </Typography>
+                    <Typography variant="c2">{listedDate}</Typography>
+                  </Box>
+                </Box>
+
+                <Typography variant="t2" sx={styles.sectionHeading}>
+                  {trans(Lang.catalog.description_title)}
+                </Typography>
+                <Typography variant="c2" sx={styles.description}>
+                  {product.description || trans(Lang.catalog.no_description)}
+                </Typography>
               </Box>
 
-              <Typography variant="t2">
-                {trans(Lang.catalog.description)}
-              </Typography>
-              <Typography variant="c2" sx={styles.description}>
-                {product.description || trans(Lang.catalog.no_description)}
-              </Typography>
+              {shopProducts.length > 0 && (
+                <Box sx={styles.sidebarCard} data-testid="shop-top-picks">
+                  <Typography variant="t2" sx={styles.sidebarTitle}>
+                    {trans(Lang.catalog.top_picks_from_shop)}
+                  </Typography>
+                  <Box sx={styles.sidebarList}>
+                    {shopProducts.map((sp) => {
+                      const img = resolveMediaUrl(
+                        sp.imageUrl ?? sp.imageUrls?.[0],
+                      )
+                      return (
+                        <Box
+                          key={sp.id}
+                          component={Link}
+                          href={`/products/${sp.id}`}
+                          sx={styles.sidebarItem}
+                        >
+                          <Box sx={styles.sidebarImgBox}>
+                            {img ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={img} alt={sp.name} />
+                            ) : (
+                              sp.name.charAt(0).toUpperCase()
+                            )}
+                          </Box>
+                          <Typography variant="c2" sx={styles.sidebarName}>
+                            {sp.name}
+                          </Typography>
+                          <Typography variant="t2" sx={styles.sidebarPrice}>
+                            {formatMoney(sp.price)}
+                          </Typography>
+                        </Box>
+                      )
+                    })}
+                  </Box>
+                </Box>
+              )}
             </Box>
-          </Box>
+          </>
         )}
       </Box>
     </PageLayout>

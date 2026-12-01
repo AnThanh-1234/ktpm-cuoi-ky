@@ -9,24 +9,25 @@ import { colors } from '@/theme/colors'
 import { Theme } from '@mui/material'
 
 export const styles = {
-  wrapper: (_: Theme) => ({
+  wrapper: () => ({
     width: '100%',
     overflowX: 'auto',
-    pb: pxToRem(15),
+    backgroundColor: '#ffffff',
+    border: `1px solid ${colors.border.light}`,
+    borderRadius: pxToRem(3),
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
 
-    /* ===== Scrollbar ===== */
     '&::-webkit-scrollbar': {
-      height: pxToRem(10),
+      height: pxToRem(8),
     },
     '&::-webkit-scrollbar-track': {
-      backgroundColor: '#535353',
-      borderRadius: 100,
+      backgroundColor: '#f5f5f5',
     },
     '&::-webkit-scrollbar-thumb': {
-      backgroundColor: '#1E1E1E',
-      borderRadius: 100,
+      backgroundColor: '#cccccc',
+      borderRadius: 4,
     },
-    scrollbarColor: '#535353 #1E1E1E',
+    scrollbarColor: '#cccccc #f5f5f5',
   }),
   c: {
     whiteSpace: 'nowrap',
@@ -34,33 +35,40 @@ export const styles = {
     textOverflow: 'ellipsis',
     overflow: 'hidden',
   },
-  tableContainer: (_: Theme) => ({}),
+  tableContainer: () => ({}),
   table: (_: Theme, minWidth?: string | number) => ({
     minWidth: minWidth || 0,
     tableLayout: 'fixed',
   }),
   tableCell: (_: Theme, width?: string | number) => ({
     bgcolor: 'transparent',
-    borderBottom: 'none',
-
+    borderBottom: '1px solid #f0f0f0',
+    color: colors.text.primary,
     width: width,
   }),
-  tableHead: (_: Theme) => ({ p: 0, pb: pxToRem(15), px: pxToRem(16) }),
-  tableRow: (_: Theme) => ({ py: pxToRem(12), color: colors.text.white }),
-  tableRowOdd: (_: Theme) => ({ bgcolor: '#0A0A0A' }),
-  clickableRow: (_: Theme) => ({
+  tableHead: () => ({
+    py: pxToRem(12),
+    px: pxToRem(16),
+    backgroundColor: '#fafafa',
+    color: '#666666',
+    borderBottom: '1px solid #e8e8e8',
+    fontWeight: 600,
+  }),
+  tableRow: () => ({ py: pxToRem(12), color: colors.text.primary }),
+  tableRowOdd: () => ({ bgcolor: '#fcfcfc' }),
+  clickableRow: () => ({
     cursor: 'pointer',
     '& td': {
-      transition: 'background-color 0.2s ease',
+      transition: 'background-color 0.15s ease',
     },
     '&:hover td': {
-      bgcolor: 'rgba(255, 255, 255, 0.08)',
+      bgcolor: '#fff8f6',
     },
   }),
   iconCell: (_: Theme) => ({ pr: 0 }),
   icon: (_: Theme, isExpanded: boolean) => ({
     transform: isExpanded ? 'rotate(90deg)' : 'rotate(-90deg)',
-    transition: 'transform 0.3s ease',
+    transition: 'transform 0.2s ease',
     display: 'inline-block',
   }),
   subRowCell: (_: Theme, isExpanded: boolean) => ({
@@ -68,6 +76,6 @@ export const styles = {
     border: 0,
     overflow: 'hidden',
     maxHeight: isExpanded ? 9999 : 0,
-    transition: 'max-height 0.3s ease',
+    transition: 'max-height 0.25s ease',
   }),
 } as const satisfies Record<string, StyleValue>

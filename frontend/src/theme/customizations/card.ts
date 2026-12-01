@@ -10,10 +10,11 @@ export const cardCustomizations: Components<Theme> = {
   MuiCard: {
     styleOverrides: {
       root: {
-        backgroundColor: '#222222',
+        backgroundColor: '#ffffff',
+        color: colors.text.primary,
         borderRadius: effects.borderRadius.md,
-        boxShadow: 'none',
-        border: `1px solid ${colors.border.default}`,
+        boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
+        border: `1px solid ${colors.border.light}`,
       },
     },
   },

@@ -32,8 +32,10 @@ const langSelect = (page) => page.locator('.MuiSelect-select, [role="combobox"]'
 {
   const s = await newSession(browser)
   await loginViaUi(s.page, emailOf('k1'))
+  await s.page.locator('[data-testid="header-avatar-btn"]').hover()
+  await s.page.waitForTimeout(300)
   let t = await textOf(s.page)
-  ok('Customer: header KHÔNG có liên kết "Người dùng"', t.includes('Đăng xuất') && !t.includes('Người dùng'), t.slice(0, 200))
+  ok('Customer: header KHÔNG có liên kết "Người dùng"', t.includes('Đăng xuất') && !t.includes('Người dùng'), t.slice(0, 240))
   await s.page.goto(FE + '/admin/users', { waitUntil: 'networkidle' })
   await s.page.waitForTimeout(1200)
   t = await textOf(s.page)

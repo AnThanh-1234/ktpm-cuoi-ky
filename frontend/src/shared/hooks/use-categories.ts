@@ -4,12 +4,28 @@
  */
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
+import useSWR, { mutate } from 'swr'
 import apiClient from '@/shared/api-client'
 import { PathApi } from '@/shared/constants'
 import { IBaseResponse } from '@/shared/interfaces/api.interface'
 import { ICategory } from '@/shared/interfaces/product.interface'
 import { IOptionValue } from '@/shared/interfaces/share.interface'
+
+const EMPTY_CATEGORIES: ICategory[] = []
+
+const fetchCategories = async (): Promise<ICategory[]> => {
+  const res = await apiClient.get<ICategory[], IBaseResponse<ICategory[]>>(
+    PathApi.categories,
+    { skipCancel: true },
+  )
+  return res?.data ?? []
+}
+
+/** Revalidate the shared category tree cache (e.g. after seller/admin changes). */
+export function refreshCategories() {
+  return mutate(PathApi.categories)
+}
 
 /** Flatten the category tree depth-first; the label is indented by depth. */
 export function flattenCategories(
@@ -27,22 +43,18 @@ export function flattenCategories(
   ])
 }
 
-/** Loads `GET /categories` once and exposes it as a tree and as Select options. */
+/**
+ * Loads `GET /categories` via SWR shared cache so Header, Home, and management
+ * pages reuse one deduplicated response without aborting each other.
+ */
 export function useCategories(withCount = true) {
-  const [tree, setTree] = useState<ICategory[]>([])
+  const { data } = useSWR<ICategory[]>(PathApi.categories, fetchCategories, {
+    dedupingInterval: 60_000,
+    revalidateOnFocus: false,
+    shouldRetryOnError: false,
+  })
 
-  useEffect(() => {
-    let active = true
-    apiClient
-      .get<ICategory[], IBaseResponse<ICategory[]>>(PathApi.categories)
-      .then((res) => active && setTree(res?.data ?? []))
-      .catch(() => {
-        // apiClient presents the shared API error dialog.
-      })
-    return () => {
-      active = false
-    }
-  }, [])
+  const tree = data ?? EMPTY_CATEGORIES
 
   const options = useMemo(
     () => flattenCategories(tree, 0, withCount),

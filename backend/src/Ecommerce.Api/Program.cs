@@ -36,7 +36,8 @@ builder.Services.AddScoped<ILanguage, LanguageService>();
 // FE (Next.js) gọi thẳng API với cookie => cần CORS có credentials.
 var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:4000"];
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
-    .WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
+    .WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()
+    .SetPreflightMaxAge(TimeSpan.FromMinutes(10))));   // trình duyệt nhớ preflight, bớt 1 request OPTIONS mỗi lần gọi
 
 builder.Services.AddEventBus();
 builder.Services.AddEventHandlersFromAssembly(typeof(Program).Assembly);
