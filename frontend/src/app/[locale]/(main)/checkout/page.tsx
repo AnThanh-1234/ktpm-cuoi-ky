@@ -1,16 +1,11 @@
 'use client'
 
-import { FormEvent, useState } from 'react'
-import {
-  Alert,
-  Box,
-  Card,
-  MenuItem,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material'
+import { useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { Alert, Box, Card, Stack, Typography } from '@mui/material'
 import { Button } from '@/components/buttons'
+import { Input } from '@/components/input'
+import { Select } from '@/components/select'
 import { PageLayout } from '@/components/page-layout'
 import { Lang } from '@/i18n/lang'
 import { useRequireRole } from '@/shared/hooks/use-require-role'
@@ -18,43 +13,93 @@ import { Role, PaymentMethod } from '@/shared/shared.enum'
 import apiClient from '@/shared/api-client'
 import { PathApi } from '@/shared/constants'
 import { IBaseResponse } from '@/shared/interfaces/api.interface'
-import { ICheckoutResult } from '@/shared/interfaces/order.interface'
-import { trans } from '@/shared/utils'
+import {
+  ICheckoutResult,
+  IPromotionPreview,
+} from '@/shared/interfaces/order.interface'
+import { formatMoney, trans } from '@/shared/utils'
 import { useAppDispatch } from '@/stores/hooks'
 import { hideLoading, showLoading, showSnackBar } from '@/shared/shared.slice'
-import { Link } from '@/app/routes'
+import { useRouter } from '@/app/routes'
+
+const promotionPreviewEnabled =
+  process.env.NEXT_PUBLIC_PROMOTION_PREVIEW_ENABLED === 'true'
 
 export default function CheckoutPage() {
   const guard = useRequireRole([Role.CUSTOMER])
   const dispatch = useAppDispatch()
+  const router = useRouter()
+  const idempotencyKey = useRef<string | null>(null)
+  const submitting = useRef(false)
+  const previewRequestVersion = useRef(0)
   const [address, setAddress] = useState('')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
     PaymentMethod.COD,
   )
   const [voucherCode, setVoucherCode] = useState('')
-  const [result, setResult] = useState<ICheckoutResult | null>(null)
+  const [preview, setPreview] = useState<IPromotionPreview | null>(null)
+  const [applyingVoucher, setApplyingVoucher] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const applyVoucher = async () => {
+    if (address.trim().length < 5 || !voucherCode.trim() || applyingVoucher) {
+      return
+    }
+
+    const requestVersion = ++previewRequestVersion.current
+    const previewAddress = address.trim()
+    const previewCode = voucherCode.trim()
+    setApplyingVoucher(true)
+    try {
+      const response = await apiClient.post<
+        IPromotionPreview,
+        IBaseResponse<IPromotionPreview>
+      >(PathApi.promotionApply, {
+        voucherCode: previewCode,
+        address: previewAddress,
+      })
+      if (previewRequestVersion.current === requestVersion) {
+        setPreview(response?.data ?? null)
+      }
+    } catch {
+      // apiClient presents the shared API error dialog.
+    } finally {
+      setApplyingVoucher(false)
+    }
+  }
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (submitting.current) return
+
+    submitting.current = true
+    setIsSubmitting(true)
+    const requestKey = (idempotencyKey.current ??= crypto.randomUUID())
     dispatch(showLoading())
     try {
       const response = await apiClient.post<
         ICheckoutResult,
         IBaseResponse<ICheckoutResult>
-      >(PathApi.orderCheckout, {
-        address,
-        paymentMethod,
-        voucherCode: voucherCode.trim() || null,
-      })
+      >(
+        PathApi.orderCheckout,
+        {
+          address,
+          paymentMethod,
+          voucherCode: voucherCode.trim() || null,
+        },
+        { headers: { 'Idempotency-Key': requestKey } },
+      )
       if (response?.data) {
-        setResult(response.data)
         if (typeof response.message === 'string') {
           dispatch(showSnackBar(response.message))
         }
+        await router.push(`/checkout/result/${response.data.order.id}`)
       }
     } catch {
       // apiClient presents the shared API error dialog.
     } finally {
+      submitting.current = false
+      setIsSubmitting(false)
       dispatch(hideLoading())
     }
   }
@@ -69,73 +114,112 @@ export default function CheckoutPage() {
       <Card sx={{ maxWidth: 720, mx: 'auto', p: 3 }}>
         <Box component="form" onSubmit={submit}>
           <Stack spacing={2}>
-            <TextField
-              required
+            <Input
+              isRequired
               fullWidth
               multiline
               minRows={2}
               label={trans(Lang.checkout.address)}
               value={address}
-              onChange={(event) => setAddress(event.target.value)}
-              inputProps={{ maxLength: 500, minLength: 5 }}
+              onChange={(value) => {
+                setAddress(value)
+                setPreview(null)
+                previewRequestVersion.current++
+                idempotencyKey.current = null
+              }}
+              maxLength={500}
             />
-            <TextField
-              select
-              fullWidth
+            <Select
               label={trans(Lang.checkout.payment_method)}
-              value={paymentMethod}
-              onChange={(event) =>
-                setPaymentMethod(event.target.value as PaymentMethod)
-              }
-            >
-              <MenuItem value={PaymentMethod.COD}>
-                {trans(Lang.checkout.cod)}
-              </MenuItem>
-              <MenuItem value={PaymentMethod.MOMO}>
-                {trans(Lang.checkout.momo)}
-              </MenuItem>
-            </TextField>
-            <TextField
-              fullWidth
-              label={trans(Lang.checkout.voucher)}
-              value={voucherCode}
-              onChange={(event) => setVoucherCode(event.target.value)}
-              inputProps={{ maxLength: 50 }}
+              data={[
+                {
+                  value: PaymentMethod.COD,
+                  label: trans(Lang.checkout.cod),
+                  isNotTrans: true,
+                },
+                {
+                  value: PaymentMethod.MOMO,
+                  label: trans(Lang.checkout.momo),
+                  isNotTrans: true,
+                },
+              ]}
+              value={{
+                value: paymentMethod,
+                label:
+                  paymentMethod === PaymentMethod.COD
+                    ? trans(Lang.checkout.cod)
+                    : trans(Lang.checkout.momo),
+                isNotTrans: true,
+              }}
+              onChange={(option) => {
+                if (
+                  option.value === PaymentMethod.COD ||
+                  option.value === PaymentMethod.MOMO
+                ) {
+                  setPaymentMethod(option.value)
+                }
+                idempotencyKey.current = null
+              }}
             />
+            {promotionPreviewEnabled && (
+              <>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                  <Input
+                    fullWidth
+                    isRequired={false}
+                    label={trans(Lang.checkout.voucher)}
+                    value={voucherCode}
+                    onChange={(value) => {
+                      setVoucherCode(value)
+                      setPreview(null)
+                      previewRequestVersion.current++
+                      idempotencyKey.current = null
+                    }}
+                    maxLength={50}
+                  />
+                  <Button
+                    type="secondary"
+                    size="small"
+                    htmlType="button"
+                    disabled={
+                      applyingVoucher ||
+                      !voucherCode.trim() ||
+                      address.trim().length < 5
+                    }
+                    onClick={applyVoucher}
+                  >
+                    {trans(Lang.checkout.apply_voucher)}
+                  </Button>
+                </Stack>
+                {preview && (
+                  <Alert severity="info">
+                    <Stack spacing={0.5}>
+                      <Typography>
+                        {trans(Lang.checkout.item_discount)}:{' '}
+                        {formatMoney(preview.promotion.itemsDiscount)}
+                      </Typography>
+                      <Typography>
+                        {trans(Lang.checkout.shipping_discount)}:{' '}
+                        {formatMoney(preview.promotion.shippingDiscount)}
+                      </Typography>
+                      <Typography variant="subtitle1">
+                        {trans(Lang.checkout.promotion_preview)}:{' '}
+                        {formatMoney(preview.promotion.finalPrice)}
+                      </Typography>
+                    </Stack>
+                  </Alert>
+                )}
+              </>
+            )}
             <Button
-              type="primary"
+              htmlType="submit"
               size="large"
-              disabled={address.trim().length < 5}
+              disabled={address.trim().length < 5 || isSubmitting}
             >
               {trans(Lang.checkout.submit)}
             </Button>
           </Stack>
         </Box>
-
-        {result && (
-          <Stack spacing={1} sx={{ mt: 3 }} role="status">
-            <Alert severity="success">{trans(Lang.checkout.result)}</Alert>
-            <Typography>
-              {trans(Lang.orders.status)}: {result.order.status}
-            </Typography>
-            <Typography>
-              {trans(Lang.orders.total)}: {result.order.total.toLocaleString()}
-            </Typography>
-            {result.paymentUrl && (
-              <>
-                <Alert severity="info">
-                  {trans(Lang.checkout.mock_payment)}
-                </Alert>
-                <Typography component="code" sx={{ overflowWrap: 'anywhere' }}>
-                  {result.paymentUrl}
-                </Typography>
-              </>
-            )}
-            <Link href={PathApi.order(result.order.id)}>
-              {trans(Lang.orders.detail)}
-            </Link>
-          </Stack>
-        )}
       </Card>
     </PageLayout>
   )
