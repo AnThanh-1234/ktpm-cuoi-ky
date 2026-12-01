@@ -13,7 +13,7 @@
 | Catalog + Inventory (B) | ✅ ~95% | Biến thể SKU nối đến giỏ, đơn, kho; upload ảnh; trang seller và đơn của seller; giao diện cửa hàng mới (PR #13) |
 | Cart + Promotion (C) | ✅ ~90% | Giỏ theo biến thể, voucher lưu DB, admin CRUD `/admin/vouchers`, xem trước `/promotions/apply`, seed DEMO10/DEMOSHIP. Thiếu UI quản trị voucher |
 | Ordering + Payment (D) | ✅ ~95% | Idempotency-Key, `OrderPlaced` sau thanh toán, `tracking_id`, trang kết quả thanh toán |
-| Shipping + Notification + Integration (E) | ✅ ~85% | Thông báo InApp + chuông, vận đơn mock khi xác nhận đơn, admin FE. Còn mỏng: Bridge (1 loại tin), Shipping Strategy (1 loại phí) |
+| Shipping + Notification + Integration (E) | ✅ 100% | Thông báo InApp + chuông, vận đơn mock khi xác nhận đơn, admin FE; Bridge có hai loại tin, Shipping Strategy có Fixed và Express; tài liệu kiến trúc và slide đã bổ sung |
 | Frontend | ✅ ~90% | Auth, catalog, seller, giỏ, checkout, đơn, admin (người dùng, sản phẩm, đơn), hồ sơ, avatar menu |
 | **Cả dự án (luồng demo)** | **~90%** | Luồng mua hàng chạy đến cuối; phần còn lại chủ yếu là tài liệu và báo cáo |
 
@@ -53,13 +53,13 @@
 | Observer (EventBus) | A | ✅ nhiều handler thật: Inventory, Notification, Shipping |
 | State | D | ✅ |
 | Facade | D | ✅ `CheckoutFacade` |
-| Strategy | C, D, E | ✅ voucher, chọn COD/Momo; 🟡 phí ship mới có 1 strategy cố định |
+| Strategy | C, D, E | ✅ voucher, chọn COD/Momo, phí ship Fixed/Express |
 | Adapter | D, E | ✅ `MomoProvider`, `MockCarrierProvider` |
 | Template Method | D | ✅ `PaymentProviderBase` |
 | Abstract Factory | E | ✅ `IIntegrationKit` + Mock |
 | Composite | B | ✅ `CategoryNode`/`ProductLeaf` + test |
 | Decorator | C | ✅ `PriceDecorators` |
-| Bridge | E | 🟡 có kênh (InApp, Mock) nhưng mới 1 loại tin (`OrderPlaced`) |
+| Bridge | E | ✅ hai loại tin (`OrderPlaced`, `OrderConfirmed`) có thể gửi qua các channel |
 
 ## 4. Việc còn lại
 
@@ -71,15 +71,14 @@
 | B | hướng dẫn + 3 sơ đồ | slide |
 | C | `docs/cart-promotion/API.md`, `REVIEW.md` | sơ đồ Decorator/Strategy, mục đối chiếu pattern, slide |
 | D | hướng dẫn, Process view, viva | slide |
-| E | — | Deployment view, Use case, sơ đồ Bridge/Abstract Factory/Adapter, mục đối chiếu pattern, slide |
+| E | `docs/part-e-architecture.md`, `docs/part-e-slides.html` | ✅ Deployment view, use case, sơ đồ Bridge/Abstract Factory/Adapter, mục đối chiếu pattern, slide HTML |
 
 **Code**
-1. E: thêm loại tin thứ hai cho Bridge (`OrderConfirmed`/giao hàng) và một strategy phí ship thứ hai.
-2. C: trang quản trị voucher ở FE (API đã có).
-3. D: rà E2E callback thanh toán trùng và hủy đơn hoàn kho.
-4. Thêm các E2E trình duyệt giỏ/checkout và admin vào `frontend/e2e`.
-5. Banner đầu trang đang ghi cứng mã DEMO10/DEMOSHIP trong i18n; không nên hiện ở môi trường khác Development.
-6. Chuẩn bị kịch bản demo và phương án dự phòng (dữ liệu mẫu cố định, tài khoản mẫu).
+1. C: trang quản trị voucher ở FE (API đã có).
+2. D: rà E2E callback thanh toán trùng và hủy đơn hoàn kho.
+3. Thêm các E2E trình duyệt giỏ/checkout và admin vào `frontend/e2e`.
+4. Banner đầu trang đang ghi cứng mã DEMO10/DEMOSHIP trong i18n; không nên hiện ở môi trường khác Development.
+5. Chuẩn bị kịch bản demo và phương án dự phòng (dữ liệu mẫu cố định, tài khoản mẫu).
 
 **Đã làm ở 01/12 (A)**
 - Tối ưu đăng nhập/đăng xuất: hệ số BCrypt cấu hình qua `Auth:BcryptWorkFactor` (Development = 10), cache kiểm tra khóa tài khoản 30 giây (xóa ngay khi khóa/mở khóa), CORS preflight max-age 10 phút, chuỗi kết nối `127.0.0.1`, FE bỏ lần gọi `/user/profile` thừa.
