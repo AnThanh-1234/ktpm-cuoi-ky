@@ -5,7 +5,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Box, Chip, Typography } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import { useLocale } from 'next-intl'
 import { Link, routes } from '@/app/routes'
 import { PageLayout } from '@/components/page-layout'
@@ -226,7 +226,12 @@ export default function ProductDetail() {
     : ''
 
   return (
-    <PageLayout isLoading={loading} sxLayout={{ marginTop: '0 !important' }}>
+    <PageLayout
+      isLoading={loading}
+      isFull
+      sxLayout={styles.pageLayout}
+      sxContent={styles.pageContent}
+    >
       <Box sx={styles.container}>
         <Box sx={styles.topBar}>
           <Box sx={styles.breadcrumb}>
@@ -338,17 +343,19 @@ export default function ProductDetail() {
                 </Box>
 
                 <Box sx={styles.metaRow}>
-                  <Chip
-                    size="small"
-                    sx={styles.chip}
-                    color={activeStock > 0 ? 'success' : 'default'}
-                    data-testid="product-stock-chip"
-                    label={
+                  <Box
+                    component="span"
+                    sx={
                       activeStock > 0
-                        ? trans(Lang.catalog.in_stock, [activeStock])
-                        : trans(Lang.catalog.out_of_stock)
+                        ? styles.stockStatusBadge
+                        : styles.outOfStockBadge
                     }
-                  />
+                    data-testid="product-stock-chip"
+                  >
+                    {activeStock > 0
+                      ? trans(Lang.catalog.in_stock, [activeStock])
+                      : trans(Lang.catalog.out_of_stock)}
+                  </Box>
                   {product.categoryName && (
                     <Typography variant="c3" sx={styles.muted}>
                       {trans(Lang.catalog.category)}: {product.categoryName}

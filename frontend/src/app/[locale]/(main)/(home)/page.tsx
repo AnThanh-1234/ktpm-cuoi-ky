@@ -4,7 +4,7 @@
  */
 'use client'
 
-import { Box, Card, Chip, Typography } from '@mui/material'
+import { Box, Card, Typography } from '@mui/material'
 import { useLocale } from 'next-intl'
 import { Link } from '@/app/routes'
 import GridView from '@/components/grid-view'
@@ -19,7 +19,7 @@ import { formatMoney, trans } from '@/shared/utils'
 import { useAppDispatch } from '@/stores/hooks'
 import { styles, useCatalog } from '.'
 
-/** Home = modern storefront catalog: hero banner (or shop banner when viewing a shop), search, category filter & Shopee-inspired cards. */
+/** Home = clean Shopee-style light storefront: shop banner (when viewing a shop), search, category tabs & product grid. */
 export default function Home() {
   const catalog = useCatalog()
   const dispatch = useAppDispatch()
@@ -37,10 +37,14 @@ export default function Home() {
     catalog.activeShop?.productCount ?? catalog.data?.totalItem ?? 0
 
   return (
-    <PageLayout sxLayout={{ marginTop: '0 !important' }}>
+    <PageLayout
+      isFull
+      sxLayout={styles.pageLayout}
+      sxContent={styles.pageContent}
+    >
       <Box sx={styles.container}>
-        {/* Top Banner: Shop Profile Banner when viewing a shop, otherwise Storefront Hero */}
-        {catalog.sellerId ? (
+        {/* Shop Profile Banner (only shown when viewing a specific shop) */}
+        {catalog.sellerId && (
           <Box sx={styles.shopHero} data-testid="home-shop-banner">
             <Box sx={styles.shopHeroLeft}>
               <Box sx={styles.shopAvatarWrap}>
@@ -50,7 +54,7 @@ export default function Home() {
                 </Box>
               </Box>
               <Box sx={styles.shopIdentity}>
-                <Typography variant="h5" sx={styles.shopName}>
+                <Typography variant="h6" sx={styles.shopName}>
                   {shopName}
                 </Typography>
                 <Box sx={styles.shopStatusRow}>
@@ -89,7 +93,7 @@ export default function Home() {
                 <Typography variant="c3" sx={styles.muted}>
                   {trans(Lang.catalog.shop_products)}
                 </Typography>
-                <Typography variant="t2" sx={styles.shopMetricValue}>
+                <Typography variant="c2" sx={styles.shopMetricValue}>
                   {shopProductCount}
                 </Typography>
               </Box>
@@ -97,7 +101,7 @@ export default function Home() {
                 <Typography variant="c3" sx={styles.muted}>
                   {trans(Lang.catalog.shop_response_rate)}
                 </Typography>
-                <Typography variant="t2" sx={styles.shopMetricValue}>
+                <Typography variant="c2" sx={styles.shopMetricValue}>
                   100%
                 </Typography>
               </Box>
@@ -105,7 +109,7 @@ export default function Home() {
                 <Typography variant="c3" sx={styles.muted}>
                   {trans(Lang.catalog.shop_joined)}
                 </Typography>
-                <Typography variant="t2" sx={styles.shopMetricValue}>
+                <Typography variant="c2" sx={styles.shopMetricValue}>
                   {shopJoinedText}
                 </Typography>
               </Box>
@@ -113,7 +117,7 @@ export default function Home() {
                 <Typography variant="c3" sx={styles.muted}>
                   {trans(Lang.catalog.shop_guarantee)}
                 </Typography>
-                <Typography variant="t2" sx={styles.shopMetricValue}>
+                <Typography variant="c2" sx={styles.shopMetricValue}>
                   {trans(Lang.catalog.shop_guarantee_value)}
                 </Typography>
               </Box>
@@ -121,32 +125,21 @@ export default function Home() {
                 <Typography variant="c3" sx={styles.muted}>
                   {trans(Lang.catalog.shop_response_time)}
                 </Typography>
-                <Typography variant="t2" sx={styles.shopMetricValue}>
+                <Typography variant="c2" sx={styles.shopMetricValue}>
                   {trans(Lang.catalog.shop_response_fast)}
                 </Typography>
               </Box>
             </Box>
           </Box>
-        ) : (
-          <Box sx={styles.hero} data-testid="home-hero-banner">
-            <Box component="span" sx={styles.heroBadge}>
-              {trans(Lang.catalog.hero_badge)}
-            </Box>
-            <Typography variant="h4" sx={styles.heroHeading}>
-              {trans(Lang.catalog.hero_heading)}
-            </Typography>
-            <Typography variant="c2" sx={styles.heroDesc}>
-              {trans(Lang.catalog.hero_desc)}
-            </Typography>
-          </Box>
         )}
 
-        {/* Search & Category Filter Toolbar */}
+        {/* Search & Category Tabs Bar */}
         <Box sx={styles.toolbar}>
           <Box sx={styles.filters}>
             <Input
               sx={styles.search}
               name="keyword"
+              isRequired={false}
               label={trans(Lang.catalog.search)}
               maxLength={100}
               value={catalog.keyword}
@@ -172,8 +165,8 @@ export default function Home() {
                 component="button"
                 type="button"
                 sx={[
-                  styles.catPill,
-                  catalog.category.value === '' && styles.catPillActive,
+                  styles.catTab,
+                  catalog.category.value === '' && styles.catTabActive,
                 ]}
                 onClick={() => catalog.setCategory(catalog.categoryOptions[0])}
               >
@@ -186,7 +179,7 @@ export default function Home() {
                     key={root.id}
                     component="button"
                     type="button"
-                    sx={[styles.catPill, isActive && styles.catPillActive]}
+                    sx={[styles.catTab, isActive && styles.catTabActive]}
                     onClick={() =>
                       catalog.setCategory({
                         value: root.id,
@@ -206,7 +199,9 @@ export default function Home() {
         <GridView<IProduct>
           data={catalog.data}
           getKey={(p) => p.id}
-          columns={{ xs: 1, sm: 2, md: 3, lg: 4 }}
+          columns={{ xs: 2, sm: 3, md: 4, lg: 5 }}
+          gap={12}
+          containerSx={styles.gridWrapper}
           onPageChange={catalog.setPage}
           renderItem={(p) => {
             const img = resolveMediaUrl(p.imageUrl ?? p.imageUrls?.[0])
@@ -229,37 +224,32 @@ export default function Home() {
                   ) : (
                     p.name.charAt(0).toUpperCase()
                   )}
-                  {p.categoryName && (
-                    <Box component="span" sx={styles.categoryTag}>
-                      {p.categoryName}
-                    </Box>
-                  )}
-                  {p.variants && p.variants.length > 0 && (
-                    <Box component="span" sx={styles.variantTag}>
-                      {trans(Lang.catalog.variant_count, [p.variants.length])}
-                    </Box>
-                  )}
                 </Box>
                 <Box sx={styles.cardBody}>
-                  <Typography variant="t2" sx={styles.name}>
+                  <Typography variant="c2" sx={styles.name}>
                     {p.name}
                   </Typography>
+                  {p.categoryName && (
+                    <Typography variant="c4" sx={styles.categorySub}>
+                      {p.categoryName}
+                    </Typography>
+                  )}
                   <Box sx={styles.cardFooter}>
-                    <Typography variant="h6" sx={styles.price}>
+                    <Typography variant="t2" sx={styles.price}>
                       {hasPriceRange
                         ? trans(Lang.catalog.price_from, [formatMoney(p.price)])
                         : formatMoney(p.price)}
                     </Typography>
-                    <Chip
-                      size="small"
-                      sx={styles.chip}
-                      color={p.stock > 0 ? 'success' : 'default'}
-                      label={
-                        p.stock > 0
-                          ? trans(Lang.catalog.in_stock, [p.stock])
-                          : trans(Lang.catalog.out_of_stock)
+                    <Typography
+                      variant="c4"
+                      sx={
+                        p.stock > 0 ? styles.stockText : styles.outOfStockText
                       }
-                    />
+                    >
+                      {p.stock > 0
+                        ? trans(Lang.catalog.in_stock, [p.stock])
+                        : trans(Lang.catalog.out_of_stock)}
+                    </Typography>
                   </Box>
                 </Box>
               </Card>
