@@ -41,6 +41,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 src/i18n/lang.ts
+src/shared/types/openapi.d.ts
 
 # Project
 .stylelintcache

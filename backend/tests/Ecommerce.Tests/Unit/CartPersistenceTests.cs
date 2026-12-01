@@ -51,6 +51,22 @@ public sealed class CartPersistenceTests
     private static CartService Service(AppDbContext db)
     {
         var stock = new StockService(db);
-        return new CartService(db, new CatalogService(db, stock), stock);
+        var imageValidator = new ProductImageValidator();
+        var variantValidator = new ProductVariantValidator(imageValidator);
+        return new CartService(db, new CatalogService(db, stock, variantValidator, imageValidator, new NoopImageStorage()), stock);
+    }
+
+    private sealed class NoopImageStorage : IProductImageStorage
+    {
+        public Task<IReadOnlyList<string>> SaveAsync(IReadOnlyList<Microsoft.AspNetCore.Http.IFormFile> files, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<string>>([]);
+        public Task DeleteLocalImagesAsync(IEnumerable<string> urls, CancellationToken ct = default)
+            => Task.CompletedTask;
+        public bool TryOpenRead(string fileName, out Stream? stream, out string contentType)
+        {
+            stream = null;
+            contentType = "application/octet-stream";
+            return false;
+        }
     }
 }

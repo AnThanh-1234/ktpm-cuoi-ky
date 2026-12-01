@@ -106,7 +106,7 @@ public class CatalogTests : IDisposable
         var r = await seller.PostAsJsonAsync("/seller/products", new { name = "", price = 0, stock = -1 });
         Assert.Equal(HttpStatusCode.UnprocessableEntity, r.StatusCode);
         var m = (await Json(r)).GetProperty("message");
-        foreach (var field in new[] { "name", "price", "categoryId", "stock" })
+        foreach (var field in new[] { "name", "description", "price", "categoryId", "stock" })
             Assert.True(m.TryGetProperty(field, out _), $"thiếu lỗi cho {field}: {m}");
     }
 
@@ -297,6 +297,406 @@ public class CatalogTests : IDisposable
 
         using var customer = await Customer();
         Assert.Equal(HttpStatusCode.Forbidden, (await customer.PutAsJsonAsync($"/products/{id}/stock", new { quantity = 5 })).StatusCode);
+    }
+
+    // ---------- biến thể / tùy chọn sản phẩm ----------
+    [Fact]
+    public async Task Seller_creates_and_updates_product_with_variants_without_overwriting_real_stock()
+    {
+        var cat = await NewCategory("Biến thể");
+        var (seller, _) = await Seller();
+
+        // 2 nhóm tùy chọn (Size: M, L x Màu: Đen, Đỏ) -> 4 SKU; biến thể bỏ trống price sẽ kế thừa giá sản phẩm (199000).
+        var createRes = await seller.PostAsJsonAsync("/seller/products", new
+        {
+            name = "Áo khoác biến thể",
+            description = "Mô tả áo khoác có 2 nhóm tùy chọn",
+            price = 199000m,
+            categoryId = cat,
+            stock = 0,
+            variants = new object[]
+            {
+                new { sku = "AO-M-DEN", price = (decimal?)null, stock = 3, attributes = new Dictionary<string, string> { ["Size"] = "M", ["Màu"] = "Đen" } },
+                new { sku = "AO-M-DO", price = (decimal?)210000m, stock = 2, attributes = new Dictionary<string, string> { ["Size"] = "M", ["Màu"] = "Đỏ" } },
+                new { sku = "AO-L-DEN", price = (decimal?)220000m, stock = 0, attributes = new Dictionary<string, string> { ["Size"] = "L", ["Màu"] = "Đen" } },
+                new { sku = "AO-L-DO", price = (decimal?)null, stock = 5, attributes = new Dictionary<string, string> { ["Size"] = "L", ["Màu"] = "Đỏ" } },
+            },
+        });
+        Assert.Equal(HttpStatusCode.OK, createRes.StatusCode);
+        var created = Data(await Json(createRes));
+        var id = Guid.Parse(created.GetProperty("id").GetString()!);
+        var v1Id = Guid.Parse(created.GetProperty("variants")[0].GetProperty("id").GetString()!);
+        var v2Id = Guid.Parse(created.GetProperty("variants")[1].GetProperty("id").GetString()!);
+
+        Assert.Equal(199000m, created.GetProperty("price").GetDecimal());
+        Assert.Equal(10, created.GetProperty("stock").GetInt32());
+        Assert.Equal(4, created.GetProperty("variants").GetArrayLength());
+        Assert.Equal("AO-M-DEN", created.GetProperty("variants")[0].GetProperty("sku").GetString());
+        Assert.Equal(199000m, created.GetProperty("variants")[0].GetProperty("price").GetDecimal()); // kế thừa giá gốc
+
+        // Giả lập khách đã mua 2 chiếc biến thể v1 -> tồn kho thật của v1 giảm từ 3 xuống 1.
+        await using (var saleScope = _factory.Services.CreateAsyncScope())
+        {
+            var invService = saleScope.ServiceProvider.GetRequiredService<IInventoryService>();
+            Assert.True(await invService.TryReserveAsync([new StockLine(id, 2, v1Id)]));
+        }
+
+        // Seller sửa thông tin sản phẩm/SKU và gửi nhầm stock cũ (99) cho v1 -> Inventory KHÔNG bị ghi đè, v1 vẫn là 1!
+        // Biến thể mới (AO-S-XANH) được tạo dòng tồn kho 4; các biến thể bị xóa (v2, v3, v4) được dọn dòng tồn kho.
+        var updRes = await seller.PutAsJsonAsync($"/seller/products/{id}", new
+        {
+            name = "Áo khoác biến thể",
+            description = "Mô tả đã cập nhật",
+            price = 180000m,
+            categoryId = cat,
+            stock = 0,
+            variants = new object[]
+            {
+                new { id = v1Id, sku = "AO-M-DEN-V2", price = 210000m, stock = 99, attributes = new Dictionary<string, string> { ["Size"] = "M", ["Màu"] = "Đen" } },
+                new { sku = "AO-S-XANH", price = (decimal?)null, stock = 4, attributes = new Dictionary<string, string> { ["Size"] = "S", ["Màu"] = "Xanh" } },
+            },
+        });
+        Assert.Equal(HttpStatusCode.OK, updRes.StatusCode);
+        var updated = Data(await Json(updRes));
+        var newVariantId = Guid.Parse(updated.GetProperty("variants")[1].GetProperty("id").GetString()!);
+        Assert.Equal(5, updated.GetProperty("stock").GetInt32()); // 1 (v1 thật) + 4 (mới)
+        Assert.Equal(1, updated.GetProperty("variants")[0].GetProperty("stock").GetInt32());
+        Assert.Equal(4, updated.GetProperty("variants")[1].GetProperty("stock").GetInt32());
+        Assert.Equal("AO-M-DEN-V2", updated.GetProperty("variants")[0].GetProperty("sku").GetString());
+        Assert.Equal(180000m, updated.GetProperty("variants")[1].GetProperty("price").GetDecimal());
+
+        await using (var checkScope = _factory.Services.CreateAsyncScope())
+        {
+            var reader = checkScope.ServiceProvider.GetRequiredService<IStockReader>();
+            var variantStocks = await reader.GetVariantStockAsync([v1Id, v2Id, newVariantId]);
+            Assert.Equal(1, variantStocks[v1Id]);
+            Assert.Equal(4, variantStocks[newVariantId]);
+            Assert.False(variantStocks.ContainsKey(v2Id)); // biến thể bị gỡ đã dọn tồn kho
+        }
+
+        // Chỉnh tồn kho biến thể tường minh qua PUT /products/{id}/stock kèm variantId
+        var adjustRes = await seller.PutAsJsonAsync($"/products/{id}/stock", new { quantity = 7, variantId = v1Id });
+        Assert.Equal(HttpStatusCode.OK, adjustRes.StatusCode);
+        var afterAdjust = Data(await Json(await seller.GetAsync($"/seller/products/{id}")));
+        Assert.Equal(11, afterAdjust.GetProperty("stock").GetInt32()); // 7 + 4
+        Assert.Equal(7, afterAdjust.GetProperty("variants")[0].GetProperty("stock").GetInt32());
+
+        // Chỉnh tồn kho hàng loạt nhiều biến thể trong 1 request PUT /products/{id}/stock/batch
+        var batchRes = await seller.PutAsJsonAsync($"/products/{id}/stock/batch", new
+        {
+            items = new object[]
+            {
+                new { variantId = v1Id, quantity = 12 },
+                new { variantId = newVariantId, quantity = 8 },
+            },
+        });
+        Assert.Equal(HttpStatusCode.OK, batchRes.StatusCode);
+        var afterBatch = Data(await Json(await seller.GetAsync($"/seller/products/{id}")));
+        Assert.Equal(20, afterBatch.GetProperty("stock").GetInt32()); // 12 + 8
+        Assert.Equal(12, afterBatch.GetProperty("variants")[0].GetProperty("stock").GetInt32());
+        Assert.Equal(8, afterBatch.GetProperty("variants")[1].GetProperty("stock").GetInt32());
+
+        // Batch với variantId không tồn tại -> 404; danh sách rỗng -> 422; seller khác -> 404
+        Assert.Equal(HttpStatusCode.NotFound, (await seller.PutAsJsonAsync($"/products/{id}/stock/batch", new
+        {
+            items = new[] { new { variantId = Guid.NewGuid(), quantity = 5 } },
+        })).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await seller.PutAsJsonAsync($"/products/{id}/stock/batch", new
+        {
+            items = Array.Empty<object>(),
+        })).StatusCode);
+        var (otherSeller, _) = await Seller();
+        Assert.Equal(HttpStatusCode.NotFound, (await otherSeller.PutAsJsonAsync($"/products/{id}/stock/batch", new
+        {
+            items = new[] { new { variantId = v1Id, quantity = 1 } },
+        })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Variants_null_keeps_existing_while_empty_array_clears_variants_and_their_stock()
+    {
+        var cat = await NewCategory("Ngữ nghĩa null vs rỗng");
+        var (seller, _) = await Seller();
+
+        var createRes = await seller.PostAsJsonAsync("/seller/products", new
+        {
+            name = "Giày biến thể",
+            description = "Mô tả",
+            price = 500000m,
+            categoryId = cat,
+            variants = new[]
+            {
+                new { sku = "G-40", price = 500000m, stock = 3, attributes = new Dictionary<string, string> { ["Size"] = "40" } },
+                new { sku = "G-41", price = 500000m, stock = 4, attributes = new Dictionary<string, string> { ["Size"] = "41" } },
+            },
+        });
+        var created = Data(await Json(createRes));
+        var id = Guid.Parse(created.GetProperty("id").GetString()!);
+        var v1 = Guid.Parse(created.GetProperty("variants")[0].GetProperty("id").GetString()!);
+        var v2 = Guid.Parse(created.GetProperty("variants")[1].GetProperty("id").GetString()!);
+
+        // variants: null -> giữ nguyên biến thể và tồn kho
+        var keepRes = await seller.PutAsJsonAsync($"/seller/products/{id}", new
+        {
+            name = "Giày biến thể đổi tên",
+            description = "Mô tả mới",
+            price = 500000m,
+            categoryId = cat,
+            variants = (object?)null,
+        });
+        Assert.Equal(HttpStatusCode.OK, keepRes.StatusCode);
+        var kept = Data(await Json(keepRes));
+        Assert.Equal(2, kept.GetProperty("variants").GetArrayLength());
+        Assert.Equal(7, kept.GetProperty("stock").GetInt32());
+
+        // variants: [] -> xóa hết biến thể và dọn dòng tồn kho biến thể (không còn tồn cũ)
+        var clearRes = await seller.PutAsJsonAsync($"/seller/products/{id}", new
+        {
+            name = "Giày đơn giản",
+            description = "Mô tả mới",
+            price = 500000m,
+            categoryId = cat,
+            variants = Array.Empty<object>(),
+        });
+        Assert.Equal(HttpStatusCode.OK, clearRes.StatusCode);
+        var cleared = Data(await Json(clearRes));
+        Assert.Equal(0, cleared.GetProperty("variants").GetArrayLength());
+        Assert.Equal(0, cleared.GetProperty("stock").GetInt32());
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        Assert.Empty(await scope.ServiceProvider.GetRequiredService<IStockReader>().GetVariantStockAsync([v1, v2]));
+    }
+
+    [Fact]
+    public async Task Upload_images_validates_magic_bytes_size_count_and_cleans_up_orphans()
+    {
+        var tempUploads = Path.Combine(Path.GetTempPath(), $"uploads-test-{Guid.NewGuid():N}");
+        using var uploadFactory = TestHost.Create(s =>
+        {
+            s.RemoveAll<IInventoryService>();
+            s.AddScoped<StockService>();
+            s.AddScoped<IInventoryService>(sp => sp.GetRequiredService<StockService>());
+        }).WithWebHostBuilder(b => b.UseSetting("Uploads:Root", tempUploads));
+
+        try
+        {
+            var seller = uploadFactory.CreateClient();
+            var sellerEmail = $"up{Guid.NewGuid():N}@test.com";
+            Assert.Equal(HttpStatusCode.OK, (await seller.PostAsJsonAsync("/auth/register",
+                new { name = "Seller Upload", email = sellerEmail, password = Password, confirmPassword = Password, role = "Seller" })).StatusCode);
+
+            var admin = uploadFactory.CreateClient();
+            Assert.Equal(HttpStatusCode.OK, (await admin.PostAsJsonAsync("/auth/login",
+                new { email = "admin@shop.local", password = "Admin@123456" })).StatusCode);
+            var catId = Guid.Parse(Data(await Json(await admin.PostAsJsonAsync("/admin/categories",
+                new { name = "Upload Cat" }))).GetProperty("id").GetString()!);
+
+            var pngBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D };
+            var jpgBytes = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46 };
+
+            static MultipartFormDataContent MakeUpload(params (string Name, string ContentType, byte[] Data)[] files)
+            {
+                var form = new MultipartFormDataContent();
+                foreach (var (name, ct, data) in files)
+                {
+                    var content = new ByteArrayContent(data);
+                    content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(ct);
+                    form.Add(content, "files", name);
+                }
+                return form;
+            }
+
+            // 1) Hợp lệ (PNG + JPEG thật) -> 200 & tải lại được qua GET /uploads/products/{file}
+            using var validForm = MakeUpload(("a.png", "image/png", pngBytes), ("b.jpg", "image/jpeg", jpgBytes));
+            var okRes = await seller.PostAsync("/seller/products/images", validForm);
+            Assert.Equal(HttpStatusCode.OK, okRes.StatusCode);
+            var urls = Data(await Json(okRes)).GetProperty("urls").EnumerateArray().Select(x => x.GetString()!).ToArray();
+            Assert.Equal(2, urls.Length);
+            Assert.All(urls, u => Assert.StartsWith("/uploads/products/", u));
+
+            var getImg = await seller.GetAsync(urls[0]);
+            Assert.Equal(HttpStatusCode.OK, getImg.StatusCode);
+            Assert.Equal("image/png", getImg.Content.Headers.ContentType?.MediaType);
+
+            // 2) Giả mạo đuôi .jpg + Content-Type image/jpeg nhưng nội dung text -> 400 (chặn bởi magic bytes)
+            using var spoofForm = MakeUpload(("fake.jpg", "image/jpeg", System.Text.Encoding.UTF8.GetBytes("not-a-jpeg-file")));
+            Assert.Equal(HttpStatusCode.BadRequest, (await seller.PostAsync("/seller/products/images", spoofForm)).StatusCode);
+
+            // 3) Quá 5MB -> 400
+            var oversized = new byte[(5 * 1024 * 1024) + 16];
+            Array.Copy(pngBytes, oversized, pngBytes.Length);
+            using var bigForm = MakeUpload(("big.png", "image/png", oversized));
+            Assert.Equal(HttpStatusCode.BadRequest, (await seller.PostAsync("/seller/products/images", bigForm)).StatusCode);
+
+            // 4) Quá 10 file -> 400
+            var eleven = Enumerable.Range(1, 11).Select(i => ($"p{i}.png", "image/png", pngBytes)).ToArray();
+            using var manyForm = MakeUpload(eleven);
+            Assert.Equal(HttpStatusCode.BadRequest, (await seller.PostAsync("/seller/products/images", manyForm)).StatusCode);
+
+            // 5) Customer bị 403
+            var customer = uploadFactory.CreateClient();
+            Assert.Equal(HttpStatusCode.OK, (await customer.PostAsJsonAsync("/auth/register",
+                new { name = "Khách", email = $"cu{Guid.NewGuid():N}@test.com", password = Password, confirmPassword = Password })).StatusCode);
+            using var custForm = MakeUpload(("c.png", "image/png", pngBytes));
+            Assert.Equal(HttpStatusCode.Forbidden, (await customer.PostAsync("/seller/products/images", custForm)).StatusCode);
+
+            // 6) Dọn ảnh mồ côi khi cập nhật bỏ ảnh & khi xóa sản phẩm
+            var prodRes = await seller.PostAsJsonAsync("/seller/products", new
+            {
+                name = "SP có ảnh",
+                description = "Mô tả",
+                price = 100000m,
+                categoryId = catId,
+                stock = 2,
+                imageUrl = urls[0],
+                imageUrls = urls,
+            });
+            Assert.Equal(HttpStatusCode.OK, prodRes.StatusCode);
+            var prodId = Guid.Parse(Data(await Json(prodRes)).GetProperty("id").GetString()!);
+
+            var file0 = Path.Combine(tempUploads, "products", Path.GetFileName(urls[0]));
+            var file1 = Path.Combine(tempUploads, "products", Path.GetFileName(urls[1]));
+            Assert.True(File.Exists(file0));
+            Assert.True(File.Exists(file1));
+
+            // Cập nhật chỉ giữ urls[0] -> file1 bị xóa khỏi đĩa
+            Assert.Equal(HttpStatusCode.OK, (await seller.PutAsJsonAsync($"/seller/products/{prodId}", new
+            {
+                name = "SP có ảnh",
+                description = "Mô tả",
+                price = 100000m,
+                categoryId = catId,
+                imageUrl = urls[0],
+                imageUrls = new[] { urls[0] },
+            })).StatusCode);
+            Assert.True(File.Exists(file0));
+            Assert.False(File.Exists(file1));
+
+            // Xóa sản phẩm -> file0 cũng bị xóa khỏi đĩa
+            Assert.Equal(HttpStatusCode.OK, (await seller.DeleteAsync($"/seller/products/{prodId}")).StatusCode);
+            Assert.False(File.Exists(file0));
+        }
+        finally
+        {
+            if (Directory.Exists(tempUploads)) Directory.Delete(tempUploads, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Product_rejects_untrusted_image_urls_and_accepts_https()
+    {
+        var cat = await NewCategory("Validate ảnh");
+        var (seller, _) = await Seller();
+
+        foreach (var badUrl in new[] { "javascript:alert(1)", "http://insecure.example/a.png", "/uploads/products/../secret.png", "ftp://files.local/a.jpg" })
+        {
+            var badRes = await seller.PostAsJsonAsync("/seller/products", new
+            {
+                name = "Ảnh lỗi",
+                description = "Mô tả",
+                price = 10000m,
+                categoryId = cat,
+                stock = 1,
+                imageUrls = new[] { badUrl },
+            });
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, badRes.StatusCode);
+            Assert.True((await Json(badRes)).GetProperty("message").TryGetProperty("imageUrls", out _));
+        }
+
+        var okRes = await seller.PostAsJsonAsync("/seller/products", new
+        {
+            name = "Ảnh HTTPS hợp lệ",
+            description = "Mô tả",
+            price = 10000m,
+            categoryId = cat,
+            stock = 1,
+            imageUrls = new[] { "https://cdn.example.com/product.png" },
+            variants = new[]
+            {
+                new
+                {
+                    sku = "SKU-IMG-1",
+                    price = 12000m,
+                    stock = 3,
+                    imageUrl = "https://cdn.example.com/variant-red.png",
+                    attributes = new Dictionary<string, string> { ["Màu"] = "Đỏ" },
+                },
+            },
+        });
+        Assert.Equal(HttpStatusCode.OK, okRes.StatusCode);
+        var okData = Data(await Json(okRes));
+        Assert.Equal("https://cdn.example.com/variant-red.png", okData.GetProperty("variants")[0].GetProperty("imageUrl").GetString());
+
+        // Biến thể có imageUrl độc hại -> 422
+        var badVariantImg = await seller.PostAsJsonAsync("/seller/products", new
+        {
+            name = "Ảnh biến thể lỗi",
+            description = "Mô tả",
+            price = 10000m,
+            categoryId = cat,
+            variants = new[]
+            {
+                new
+                {
+                    price = 10000m,
+                    stock = 1,
+                    imageUrl = "javascript:alert(1)",
+                    attributes = new Dictionary<string, string> { ["Màu"] = "Đen" },
+                },
+            },
+        });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, badVariantImg.StatusCode);
+    }
+
+    [Fact]
+    public async Task Product_variants_enforce_max_2_option_groups_10_values_and_no_duplicates()
+    {
+        var cat = await NewCategory("Validate biến thể");
+        var (seller, _) = await Seller();
+
+        // Quá 10 giá trị trong 1 nhóm tùy chọn -> 422
+        var eleven = Enumerable.Range(1, 11)
+            .Select(i => new { price = 10000m * i, stock = i, attributes = new Dictionary<string, string> { ["Size"] = $"S{i}" } })
+            .ToArray();
+        var tooManyValues = await seller.PostAsJsonAsync("/seller/products", new
+        {
+            name = "Quá 10 giá trị",
+            description = "Mô tả",
+            price = 10000,
+            categoryId = cat,
+            variants = eleven,
+        });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, tooManyValues.StatusCode);
+
+        // Quá 2 nhóm tùy chọn (Size + Màu + Chất liệu) -> 422
+        var threeGroups = await seller.PostAsJsonAsync("/seller/products", new
+        {
+            name = "Quá 2 nhóm",
+            description = "Mô tả",
+            price = 10000,
+            categoryId = cat,
+            variants = new[]
+            {
+                new { price = 10000m, stock = 2, attributes = new Dictionary<string, string> { ["Size"] = "M", ["Màu"] = "Đỏ", ["Chất liệu"] = "Cotton" } },
+            },
+        });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, threeGroups.StatusCode);
+
+        // Trùng thuộc tính -> 422
+        var dup = await seller.PostAsJsonAsync("/seller/products", new
+        {
+            name = "Trùng tùy chọn",
+            description = "Mô tả",
+            price = 10000,
+            categoryId = cat,
+            variants = new[]
+            {
+                new { price = 10000m, stock = 2, attributes = new Dictionary<string, string> { ["Màu"] = "Đỏ" } },
+                new { price = 20000m, stock = 3, attributes = new Dictionary<string, string> { ["màu"] = "đỏ" } },
+            },
+        });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, dup.StatusCode);
+        Assert.True((await Json(dup)).GetProperty("message").TryGetProperty("variants", out _));
     }
 
     // ---------- Composite thuần ----------

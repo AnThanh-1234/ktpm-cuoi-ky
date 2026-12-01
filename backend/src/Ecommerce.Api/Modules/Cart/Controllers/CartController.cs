@@ -21,10 +21,17 @@ public sealed class CartController(ICartService cart, ICartItemService items, IC
         => Created(await items.AddItemAsync(user.Id, request, ct));
 
     [HttpPut("items/{productId:guid}")]
-    public async Task<IActionResult> Update(Guid productId, UpdateCartItemRequest request, CancellationToken ct)
-        => Updated(await items.UpdateItemAsync(user.Id, productId, request, ct));
+    public async Task<IActionResult> Update(
+        Guid productId,
+        [FromQuery] Guid? variantId,
+        UpdateCartItemRequest request,
+        CancellationToken ct)
+        => Updated(await items.UpdateItemAsync(user.Id, productId, request, variantId, ct));
 
     [HttpDelete("items/{productId:guid}")]
-    public async Task<IActionResult> Remove(Guid productId, CancellationToken ct)
-        => Deleted(await items.RemoveItemAsync(user.Id, productId, ct));
+    public async Task<IActionResult> Remove(
+        Guid productId,
+        [FromQuery] Guid? variantId,
+        CancellationToken ct)
+        => Deleted(await items.RemoveItemAsync(user.Id, productId, variantId, ct));
 }

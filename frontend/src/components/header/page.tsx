@@ -51,13 +51,22 @@ export default function Header() {
                 </Button>
               )}
               {header.isSeller && (
-                <Button
-                  type="ghost"
-                  size="small"
-                  onClick={() => pushScreen(routes.sellerProducts.path)}
-                >
-                  {trans(Lang.header.seller_products)}
-                </Button>
+                <>
+                  <Button
+                    type="ghost"
+                    size="small"
+                    onClick={() => pushScreen(routes.sellerProducts.path)}
+                  >
+                    {trans(Lang.header.seller_products)}
+                  </Button>
+                  <Button
+                    type="ghost"
+                    size="small"
+                    onClick={() => pushScreen(routes.sellerOrders.path)}
+                  >
+                    {trans(Lang.header.seller_orders)}
+                  </Button>
+                </>
               )}
               {header.isCustomer && (
                 <Button

@@ -7,3 +7,4 @@ dist/
 .env
 .env.local
 .claude/
+backend/src/Ecommerce.Api/wwwroot/uploads/

@@ -39,7 +39,17 @@ import {
   ISellerProductForm,
   ProductFormErrors,
   ProductFormField,
-} from '.'
+  ProductFormTextField,
+} from './_interface'
+import { useProductImages } from './_use-product-images'
+import { useProductVariants } from './_use-product-variants'
+import {
+  reconstructFromProduct,
+  validateProductForm,
+  variantComboKey,
+} from './_variant-matrix'
+
+export { variantComboKey }
 
 const PAGE_SIZE = 10
 
@@ -56,7 +66,9 @@ const EMPTY_FORM: IProductFormState = {
   price: '',
   categoryId: '',
   stock: '0',
-  imageUrl: '',
+  imageUrls: [],
+  optionGroups: [],
+  skuMap: {},
 }
 
 export function useSellerProducts() {
@@ -94,7 +106,10 @@ export function useSellerProducts() {
   const [form, setForm] = useState<IProductFormState>(EMPTY_FORM)
   const [errors, setErrors] = useState<ProductFormErrors>({})
 
-  const setField = (field: ProductFormField, value: string) => {
+  const images = useProductImages(form.imageUrls, setForm, setErrors)
+  const variants = useProductVariants(form, setForm, setErrors)
+
+  const setField = (field: ProductFormTextField, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }))
     setErrors((prev) => ({ ...prev, [field]: '' }))
   }
@@ -102,20 +117,31 @@ export function useSellerProducts() {
   const openCreate = () => {
     setEditing(null)
     setForm(EMPTY_FORM)
+    variants.resetBulk()
     setErrors({})
     setOpen(true)
   }
 
   const openEdit = (p: IProduct) => {
     setEditing(p)
+    const imageUrls =
+      p.imageUrls && p.imageUrls.length > 0
+        ? p.imageUrls
+        : p.imageUrl
+          ? [p.imageUrl]
+          : []
+    const { optionGroups, skuMap } = reconstructFromProduct(p)
     setForm({
       name: p.name,
       description: p.description ?? '',
       price: String(p.price),
       categoryId: p.categoryId,
       stock: String(p.stock),
-      imageUrl: p.imageUrl ?? '',
+      imageUrls,
+      optionGroups,
+      skuMap,
     })
+    variants.resetBulk()
     setErrors({})
     setOpen(true)
   }
@@ -128,55 +154,110 @@ export function useSellerProducts() {
   const setCategory = (o: IOptionValue) =>
     setField('categoryId', String(o.value))
 
-  const required = (label: string) => trans(Lang.message.MSE00001, [label])
-
-  /** Cheap client checks; the BE validates everything again (422 per field). */
-  const validate = () => {
-    const next: ProductFormErrors = {}
-    if (!form.name.trim())
-      next.name = required(trans(Lang.seller_products.f_name))
-    if (!(Number(form.price) > 0))
-      next.price = required(trans(Lang.seller_products.f_price))
-    if (!form.categoryId)
-      next.categoryId = required(trans(Lang.seller_products.f_category))
-    setErrors(next)
-    return Object.keys(next).length === 0
-  }
-
   const submit = async () => {
-    if (!validate()) return
+    const validationErrors = validateProductForm(form, variants.skuRows)
+    setErrors(validationErrors)
+    if (Object.keys(validationErrors).length > 0) return
+
+    const variantPayloads = variants.skuRows.map((row) => {
+      const priceStr = row.cell.price.trim()
+      return {
+        ...(row.cell.id ? { id: row.cell.id } : {}),
+        sku: row.cell.sku.trim() || null,
+        price: priceStr === '' ? null : Number(priceStr),
+        stock: Number(row.cell.stock || 0),
+        imageUrl: row.cell.imageUrl.trim() || null,
+        attributes: row.attributes,
+      }
+    })
+
+    const hasVariants = variantPayloads.length > 0
+    const computedStock = hasVariants
+      ? variantPayloads.reduce((sum, v) => sum + v.stock, 0)
+      : Number(form.stock || 0)
 
     const body = {
       name: form.name.trim(),
-      description: form.description.trim() || null,
+      description: form.description.trim(),
       price: Number(form.price),
       categoryId: form.categoryId,
-      imageUrl: form.imageUrl.trim() || null,
-      stock: Number(form.stock || 0),
+      imageUrl: form.imageUrls[0] ?? null,
+      imageUrls: form.imageUrls,
+      variants: variantPayloads,
+      stock: computedStock,
     }
 
     dispatch(showLoading())
     try {
       const res = editing
-        ? await apiClient.put<unknown, IBaseResponse>(
+        ? await apiClient.put<IProduct, IBaseResponse<IProduct>>(
             PathApi.sellerProduct(editing.id),
             body,
           )
-        : await apiClient.post<unknown, IBaseResponse>(
+        : await apiClient.post<IProduct, IBaseResponse<IProduct>>(
             PathApi.sellerProducts,
             body,
           )
 
-      // Editing: stock has its own endpoint (absolute value).
-      if (editing && body.stock !== editing.stock) {
-        await apiClient.put(PathApi.productStock(editing.id), {
-          quantity: body.stock,
-        })
+      let updatedProduct = res?.data ?? null
+
+      // Tồn kho thực tế do Inventory quản lý; chỉ gọi endpoint tồn kho cho sản phẩm/biến thể cũ
+      // có số lượng thay đổi tường minh (dùng 1 batch request duy nhất cho nhiều biến thể).
+      if (editing) {
+        if (!hasVariants && body.stock !== editing.stock) {
+          await apiClient.put(PathApi.productStock(editing.id), {
+            quantity: body.stock,
+          })
+          if (updatedProduct) {
+            updatedProduct = { ...updatedProduct, stock: body.stock }
+          }
+        } else if (hasVariants) {
+          const prevStockByVariantId = new Map(
+            (editing.variants ?? []).map((v) => [v.id, v.stock]),
+          )
+          const changedExisting = variantPayloads.filter(
+            (v): v is typeof v & { id: string } =>
+              Boolean(v.id) && prevStockByVariantId.get(v.id!) !== v.stock,
+          )
+          if (changedExisting.length > 0) {
+            await apiClient.put(PathApi.productStockBatch(editing.id), {
+              items: changedExisting.map((v) => ({
+                variantId: v.id,
+                quantity: v.stock,
+              })),
+            })
+            if (updatedProduct) {
+              const adjustedMap = new Map(
+                changedExisting.map((v) => [v.id, v.stock]),
+              )
+              const nextVariants = (updatedProduct.variants ?? []).map((v) =>
+                adjustedMap.has(v.id)
+                  ? { ...v, stock: adjustedMap.get(v.id)! }
+                  : v,
+              )
+              updatedProduct = {
+                ...updatedProduct,
+                variants: nextVariants,
+                stock: nextVariants.reduce((sum, v) => sum + v.stock, 0),
+              }
+            }
+          }
+        }
       }
 
       if (typeof res?.message === 'string') dispatch(showSnackBar(res.message))
       setOpen(false)
-      list.reload()
+
+      // Khi sửa sản phẩm: cập nhật trực tiếp hàng trong state từ response (bỏ hẳn GET /seller/products thừa).
+      if (editing && updatedProduct) {
+        const saved = updatedProduct
+        list.updateItem(
+          (item) => item.id === editing.id,
+          () => saved,
+        )
+      } else {
+        list.reload()
+      }
     } catch (e) {
       if (axios.isAxiosError(e)) {
         const set = (field: ProductFormField) => (message: string) =>
@@ -202,9 +283,13 @@ export function useSellerProducts() {
             setter: set('stock'),
             labels: [trans(Lang.seller_products.f_stock)],
           },
-          imageUrl: {
-            setter: set('imageUrl'),
-            labels: [trans(Lang.seller_products.f_image)],
+          imageUrls: {
+            setter: set('imageUrls'),
+            labels: [trans(Lang.seller_products.f_images)],
+          },
+          variants: {
+            setter: set('variants'),
+            labels: [trans(Lang.seller_products.f_variants)],
           },
         }
         await handleUnprocessableErrors(e, fieldMap, dispatch)
@@ -270,5 +355,8 @@ export function useSellerProducts() {
     close,
     submit,
     confirmRemove,
+    // images & variants sub-hooks
+    ...images,
+    ...variants,
   }
 }

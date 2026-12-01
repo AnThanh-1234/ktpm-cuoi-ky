@@ -21,7 +21,12 @@ import DataTable, { IColumn } from '@/components/table'
 import { Lang } from '@/i18n/lang'
 import { IProduct } from '@/shared/interfaces/product.interface'
 import { formatMoney, trans } from '@/shared/utils'
-import { styles, useSellerProducts } from '.'
+import {
+  ProductImagesField,
+  ProductVariantsField,
+  styles,
+  useSellerProducts,
+} from '.'
 
 export default function SellerProducts() {
   const sp = useSellerProducts()
@@ -65,17 +70,12 @@ export default function SellerProducts() {
         <Box sx={styles.actions}>
           <Button
             size="small"
-            type="secondary"
-            sx={styles.actionButton}
-            onClick={() => sp.openEdit(p)}
-          >
-            {trans(Lang.seller_products.edit)}
-          </Button>
-          <Button
-            size="small"
             type="danger"
             sx={styles.actionButton}
-            onClick={() => sp.confirmRemove(p)}
+            onClick={(e) => {
+              e.stopPropagation()
+              sp.confirmRemove(p)
+            }}
           >
             {trans(Lang.seller_products.delete)}
           </Button>
@@ -113,10 +113,11 @@ export default function SellerProducts() {
           columns={columns}
           data={sp.data}
           onPageChange={sp.setPage}
+          onRowClick={sp.openEdit}
         />
       </Box>
 
-      <Dialog open={sp.open} onClose={sp.close} fullWidth maxWidth="sm">
+      <Dialog open={sp.open} onClose={sp.close} fullWidth maxWidth="md">
         <DialogTitle>
           {trans(
             sp.editing
@@ -138,12 +139,21 @@ export default function SellerProducts() {
             <Input
               name="description"
               label={trans(Lang.seller_products.f_description)}
+              isRequired
               multiline
               rows={3}
               maxLength={2000}
               value={sp.form.description}
               onChange={(v) => sp.setField('description', v)}
               msgError={sp.errors.description}
+            />
+            <Select
+              label={trans(Lang.seller_products.f_category)}
+              isRequired
+              data={sp.categoryOptions}
+              value={sp.category}
+              onChange={sp.setCategory}
+              msgError={sp.errors.categoryId}
             />
             <Input
               name="price"
@@ -155,30 +165,50 @@ export default function SellerProducts() {
               onChange={(v) => sp.setField('price', v)}
               msgError={sp.errors.price}
             />
-            <Select
-              label={trans(Lang.seller_products.f_category)}
-              isRequired
-              data={sp.categoryOptions}
-              value={sp.category}
-              onChange={sp.setCategory}
-              msgError={sp.errors.categoryId}
+            {sp.form.optionGroups.length === 0 ? (
+              <Input
+                name="stock"
+                label={trans(Lang.seller_products.f_stock)}
+                type="integer"
+                maxLength={6}
+                value={sp.form.stock}
+                onChange={(v) => sp.setField('stock', v)}
+                msgError={sp.errors.stock}
+              />
+            ) : (
+              <Typography variant="c4" sx={styles.uploadHint}>
+                {trans(Lang.seller_products.variants_auto_hint)}
+              </Typography>
+            )}
+
+            <ProductVariantsField
+              basePrice={sp.form.price}
+              optionGroups={sp.form.optionGroups}
+              skuRows={sp.skuRows}
+              bulk={sp.bulk}
+              uploadingVariantKey={sp.uploadingVariantKey}
+              error={sp.errors.variants}
+              onAddGroup={sp.addOptionGroup}
+              onRemoveGroup={sp.removeOptionGroup}
+              onGroupNameChange={sp.setOptionGroupName}
+              onPendingValueChange={sp.setOptionPendingValue}
+              onAddOptionValues={sp.addOptionValues}
+              onRemoveOptionValue={sp.removeOptionValue}
+              onBulkFieldChange={sp.setBulkField}
+              onApplyBulkToAll={sp.applyBulkToAll}
+              onSkuCellChange={sp.setSkuCell}
+              onUploadVariantImage={sp.uploadVariantImage}
+              onRemoveVariantImage={sp.removeVariantImage}
             />
-            <Input
-              name="stock"
-              label={trans(Lang.seller_products.f_stock)}
-              type="integer"
-              maxLength={6}
-              value={sp.form.stock}
-              onChange={(v) => sp.setField('stock', v)}
-              msgError={sp.errors.stock}
-            />
-            <Input
-              name="imageUrl"
-              label={trans(Lang.seller_products.f_image)}
-              maxLength={500}
-              value={sp.form.imageUrl}
-              onChange={(v) => sp.setField('imageUrl', v)}
-              msgError={sp.errors.imageUrl}
+
+            <ProductImagesField
+              productName={sp.form.name}
+              imageUrls={sp.form.imageUrls}
+              uploading={sp.uploading}
+              error={sp.errors.imageUrls}
+              onUpload={sp.uploadImages}
+              onRemove={sp.removeImage}
+              onSetPrimary={sp.setPrimaryImage}
             />
           </Box>
         </DialogContent>
@@ -186,7 +216,10 @@ export default function SellerProducts() {
           <Button type="secondary" onClick={sp.close}>
             {trans(Lang.common.cancel)}
           </Button>
-          <Button onClick={sp.submit}>
+          <Button
+            disabled={sp.uploading || Boolean(sp.uploadingVariantKey)}
+            onClick={sp.submit}
+          >
             {trans(Lang.seller_products.save)}
           </Button>
         </DialogActions>

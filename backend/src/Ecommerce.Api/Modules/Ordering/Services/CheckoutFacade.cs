@@ -27,8 +27,29 @@ public sealed class CheckoutFacade(
     public async Task<CheckoutResponse> CheckoutAsync(
         Guid customerId,
         CheckoutRequest request,
+        string? idempotencyKey = null,
         CancellationToken ct = default)
     {
+        Guid? parsedIdempotencyKey = null;
+        if (!string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            if (!Guid.TryParse(idempotencyKey, out var key))
+                throw ApiException.FieldError("idempotencyKey", MessageCodes.EnterCorrect, "idempotencyKey");
+
+            parsedIdempotencyKey = key;
+            var existingOrder = await FindByIdempotencyKeyAsync(customerId, key, ct);
+            if (existingOrder is not null)
+            {
+                if (existingOrder.Status == OrderStatus.Cancelled)
+                    throw ApiException.Conflict();
+
+                return new CheckoutResponse(
+                    OrderMapper.ToResponse(existingOrder),
+                    existingOrder.PaymentUrl,
+                    existingOrder.PaymentReference);
+            }
+        }
+
         var method = request.PaymentMethod.Trim().ToLowerInvariant();
         if (method is not (PaymentMethods.CashOnDelivery or PaymentMethods.Momo))
             throw ApiException.FieldError("paymentMethod", MessageCodes.EnterCorrect, "paymentMethod");
@@ -39,14 +60,7 @@ public sealed class CheckoutFacade(
 
         var products = await catalogService.GetProductsAsync(cart.Items.Select(i => i.ProductId), ct);
         var productById = products.ToDictionary(p => p.Id);
-        var lines = cart.Items.Select(item =>
-        {
-            if (!productById.TryGetValue(item.ProductId, out var product) || product.IsHidden)
-                throw ApiException.NotFound("product");
-            if (item.Quantity < 1)
-                throw ApiException.BadRequest(MessageCodes.BadBody);
-            return OrderLine.Create(product.Id, product.SellerId, product.Name, product.Price, item.Quantity);
-        }).ToArray();
+        var lines = cart.Items.Select(item => ResolveOrderLine(item, productById)).ToArray();
 
         var subtotal = lines.Sum(line => line.UnitPrice * line.Quantity);
         var orderId = Guid.NewGuid();
@@ -71,11 +85,12 @@ public sealed class CheckoutFacade(
             quote.Fee,
             promotion.ItemsDiscount,
             promotion.ShippingDiscount,
-            lines);
+            lines,
+            parsedIdempotencyKey);
 
-        var stockLines = cart.Items
-            .GroupBy(i => i.ProductId)
-            .Select(group => new StockLine(group.Key, group.Sum(i => i.Quantity)))
+        var stockLines = lines
+            .GroupBy(i => (i.ProductId, i.VariantId))
+            .Select(group => new StockLine(group.Key.ProductId, group.Sum(i => i.Quantity), group.Key.VariantId))
             .ToArray();
         if (!await inventoryService.TryReserveAsync(stockLines, ct))
             throw ApiException.BadRequest(MessageCodes.OutOfStock, "product");
@@ -88,6 +103,21 @@ public sealed class CheckoutFacade(
         catch (Exception saveError)
         {
             await ReleaseReservationOrThrow(stockLines, saveError, CancellationToken.None);
+            if (parsedIdempotencyKey is Guid key)
+            {
+                var existingOrder = await FindByIdempotencyKeyAsync(customerId, key, CancellationToken.None);
+                if (existingOrder is not null)
+                {
+                    if (existingOrder.Status == OrderStatus.Cancelled)
+                        throw ApiException.Conflict();
+
+                    return new CheckoutResponse(
+                        OrderMapper.ToResponse(existingOrder),
+                        existingOrder.PaymentUrl,
+                        existingOrder.PaymentReference);
+                }
+            }
+
             throw;
         }
 
@@ -133,6 +163,24 @@ public sealed class CheckoutFacade(
             throw;
         }
 
+        order.MarkPlaced();
+        await db.SaveChangesAsync(ct);
+
+        await ClearCartBestEffortAsync(customerId, order.Id);
+
+        return new CheckoutResponse(OrderMapper.ToResponse(order), payment.PayUrl, payment.Reference);
+    }
+
+    private Task<Order?> FindByIdempotencyKeyAsync(Guid customerId, Guid key, CancellationToken ct)
+        => db.Set<Order>()
+            .AsNoTracking()
+            .Include(order => order.Items)
+            .FirstOrDefaultAsync(
+                order => order.CustomerId == customerId && order.IdempotencyKey == key,
+                ct);
+
+    private async Task ClearCartBestEffortAsync(Guid customerId, Guid orderId)
+    {
         try
         {
             await cartService.ClearAsync(customerId, CancellationToken.None);
@@ -141,12 +189,42 @@ public sealed class CheckoutFacade(
         {
             logger.LogError(
                 clearError,
-                "Order {OrderId} was created, but the cart could not be cleared for customer {CustomerId}.",
-                order.Id,
+                "Order {OrderId} exists, but the cart could not be cleared for customer {CustomerId}.",
+                orderId,
                 customerId);
         }
+    }
 
-        return new CheckoutResponse(OrderMapper.ToResponse(order), payment.PayUrl, payment.Reference);
+    private static OrderLine ResolveOrderLine(CartItemDto item, Dictionary<Guid, ProductDto> productById)
+    {
+        if (!productById.TryGetValue(item.ProductId, out var product) || product.IsHidden)
+            throw ApiException.NotFound("product");
+        if (item.Quantity < 1)
+            throw ApiException.BadRequest(MessageCodes.BadBody);
+
+        var variants = product.Variants ?? [];
+        if (variants.Count > 0)
+        {
+            if (item.VariantId is not { } requestedVariantId || requestedVariantId == Guid.Empty)
+                throw ApiException.FieldError("variantId", MessageCodes.Required, "variant");
+
+            var variant = variants.FirstOrDefault(v => v.Id == requestedVariantId)
+                ?? throw ApiException.NotFound("variant");
+
+            return OrderLine.Create(
+                product.Id,
+                product.SellerId,
+                product.Name,
+                variant.Price,
+                item.Quantity,
+                variant.Id,
+                variant.FormatLabel());
+        }
+
+        if (item.VariantId is { } unexpectedVariantId && unexpectedVariantId != Guid.Empty)
+            throw ApiException.NotFound("variant");
+
+        return OrderLine.Create(product.Id, product.SellerId, product.Name, product.Price, item.Quantity);
     }
 
     private async Task ReleaseReservationOrThrow(

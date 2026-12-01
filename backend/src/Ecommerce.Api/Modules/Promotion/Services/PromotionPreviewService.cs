@@ -6,8 +6,10 @@ using Ecommerce.Api.Modules.Shipping.Contracts;
 
 namespace Ecommerce.Api.Modules.Promotion.Services;
 
-public sealed class PromotionPreviewService(ICartService cartService, IPromotionService promotionService,
-    IShippingProvider provider, IEnumerable<IShippingService> shippingServices)
+public sealed class PromotionPreviewService(
+    ICartService cartService,
+    IPromotionService promotionService,
+    IShippingService shippingService)
 {
     public async Task<PromotionPreview> ApplyAsync(Guid customerId, ApplyPromotionRequest request, CancellationToken ct)
     {
@@ -21,8 +23,7 @@ public sealed class PromotionPreviewService(ICartService cartService, IPromotion
 
         // Use the same quote inputs as CheckoutFacade. The preview does not create an order or a shipment.
         var shipment = new ShipmentRequest(Guid.NewGuid(), address, cart.TotalQuantity);
-        var shipping = shippingServices.LastOrDefault();
-        var quote = shipping is null ? await provider.QuoteAsync(shipment, ct) : await shipping.QuoteAsync(shipment, ct);
+        var quote = await shippingService.QuoteAsync(shipment, ct);
         var promotion = await promotionService.ApplyAsync(code, cart.Subtotal, quote.Fee, ct);
         return new PromotionPreview(cart.Subtotal, quote.Fee, promotion);
     }

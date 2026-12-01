@@ -13,21 +13,46 @@ namespace Ecommerce.Api.Modules.Catalog.Services;
 /// <summary>Ai đang xem danh sách: quyết định sản phẩm nào nhìn thấy được.</summary>
 public enum ProductScope { Public, Seller, Admin }
 
-public sealed class CatalogService(AppDbContext db, IStockReader stock) : ICatalogService
+public sealed class CatalogService(
+    AppDbContext db,
+    IStockReader stock,
+    IProductVariantValidator variantValidator,
+    IProductImageValidator imageValidator,
+    IProductImageStorage imageStorage) : ICatalogService
 {
     // ---- Hợp đồng dùng cho module khác ----
 
     public async Task<ProductDto?> GetProductAsync(Guid productId, CancellationToken ct = default)
-        => await db.Set<Product>().AsNoTracking().Where(p => p.Id == productId)
-            .Select(p => new ProductDto(p.Id, p.SellerId, p.CategoryId, p.Name, p.Price, p.IsHidden))
-            .FirstOrDefaultAsync(ct);
+        => (await GetProductsAsync([productId], ct)).FirstOrDefault();
 
     public async Task<IReadOnlyList<ProductDto>> GetProductsAsync(IEnumerable<Guid> productIds, CancellationToken ct = default)
     {
         var ids = productIds.Distinct().ToArray();
-        return await db.Set<Product>().AsNoTracking().Where(p => ids.Contains(p.Id))
-            .Select(p => new ProductDto(p.Id, p.SellerId, p.CategoryId, p.Name, p.Price, p.IsHidden))
+        if (ids.Length == 0) return [];
+
+        var products = await db.Set<Product>().AsNoTracking()
+            .Where(p => ids.Contains(p.Id))
+            .Select(p => new { p.Id, p.SellerId, p.CategoryId, p.Name, p.Price, p.IsHidden })
             .ToListAsync(ct);
+        if (products.Count == 0) return [];
+
+        var loadedIds = products.Select(p => p.Id).ToArray();
+        var variantsByProduct = (await db.Set<ProductVariant>().AsNoTracking()
+            .Where(v => loadedIds.Contains(v.ProductId))
+            .OrderBy(v => v.SortOrder)
+            .ToListAsync(ct))
+            .GroupBy(v => v.ProductId)
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<ProductVariantDto>)g
+                    .Select(v => new ProductVariantDto(v.Id, v.ProductId, v.Sku, v.Price, v.Attributes, v.ImageUrl))
+                    .ToList());
+
+        return products
+            .Select(p => new ProductDto(
+                p.Id, p.SellerId, p.CategoryId, p.Name, p.Price, p.IsHidden,
+                variantsByProduct.GetValueOrDefault(p.Id) ?? []))
+            .ToList();
     }
 
     // ---- Truy vấn cho API ----
@@ -73,19 +98,151 @@ public sealed class CatalogService(AppDbContext db, IStockReader stock) : ICatal
 
     public async Task<ProductResponse> CreateAsync(Guid sellerId, ProductRequest r, CancellationToken ct = default)
     {
-        var categoryId = await RequireCategoryAsync(r.CategoryId, ct);
-        var product = Product.Create(sellerId, categoryId, r.Name!, r.Description, r.Price, r.ImageUrl, r.Stock);
+        imageValidator.ValidateImageUrls(r.ImageUrl, r.ImageUrls);
+        var (categoryId, categoryName) = await RequireCategoryAsync(r.CategoryId, ct);
+        var normalizedVariants = variantValidator.Validate(r.Variants, r.Price);
+
+        var productId = Guid.NewGuid();
+        var variantEntities = new List<ProductVariant>(normalizedVariants.Count);
+        var variantStocks = new List<InitialVariantStock>(normalizedVariants.Count);
+        for (var i = 0; i < normalizedVariants.Count; i++)
+        {
+            var v = normalizedVariants[i];
+            var entity = ProductVariant.Create(productId, v.Sku, v.Price, v.Attributes, i, v.ImageUrl);
+            variantEntities.Add(entity);
+            variantStocks.Add(new InitialVariantStock(entity.Id, v.InitialStock));
+        }
+
+        var product = Product.Create(
+            sellerId,
+            categoryId,
+            r.Name!,
+            r.Description,
+            r.Price,
+            r.ImageUrl,
+            variantEntities.Count > 0 ? 0 : r.Stock,
+            r.ImageUrls,
+            id: productId,
+            variantStocks: variantStocks.Count > 0 ? variantStocks : null);
+
         db.Set<Product>().Add(product);
+        if (variantEntities.Count > 0) db.Set<ProductVariant>().AddRange(variantEntities);
+
         await db.SaveChangesAsync(ct);
-        return (await ToResponsesAsync([product], ct))[0];
+
+        // Dựng trực tiếp ProductResponse từ dữ liệu vừa lưu trong bộ nhớ (bỏ 4 query DB thừa).
+        var variantResponses = new List<ProductVariantResponse>(variantEntities.Count);
+        for (var i = 0; i < variantEntities.Count; i++)
+        {
+            var ve = variantEntities[i];
+            variantResponses.Add(new ProductVariantResponse(
+                ve.Id, ve.Sku, ve.Price, variantStocks[i].InitialStock, ve.Attributes, ve.ImageUrl));
+        }
+
+        var totalStock = variantResponses.Count > 0
+            ? variantResponses.Sum(v => v.Stock)
+            : r.Stock;
+
+        return new ProductResponse(
+            product.Id, product.SellerId, product.CategoryId, categoryName, product.Name, product.Description,
+            product.Price, product.ImageUrl, product.ImageUrls, variantResponses, product.IsHidden, totalStock, product.CreatedAt);
     }
 
     public async Task<ProductResponse> UpdateAsync(Guid sellerId, Guid id, ProductRequest r, CancellationToken ct = default)
     {
+        imageValidator.ValidateImageUrls(r.ImageUrl, r.ImageUrls);
         var product = await FindOwnedAsync(sellerId, id, ct);
-        product.Update(await RequireCategoryAsync(r.CategoryId, ct), r.Name!, r.Description, r.Price, r.ImageUrl);
+        var (categoryId, categoryName) = await RequireCategoryAsync(r.CategoryId, ct);
+        var incoming = variantValidator.Validate(r.Variants, r.Price);
+
+        var existingVariants = await db.Set<ProductVariant>()
+            .Where(v => v.ProductId == product.Id)
+            .OrderBy(v => v.SortOrder)
+            .ToListAsync(ct);
+        var previousImages = product.ImageUrls
+            .Concat(existingVariants.Select(v => v.ImageUrl).OfType<string>().Where(u => !string.IsNullOrWhiteSpace(u)))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        product.Update(categoryId, r.Name!, r.Description, r.Price, r.ImageUrl, r.ImageUrls);
+
+        List<ProductVariant> activeVariants;
+        // Ngữ nghĩa rõ ràng:
+        // - r.Variants == null: giữ nguyên danh sách biến thể hiện tại.
+        // - r.Variants == [] : gỡ bỏ toàn bộ biến thể và dọn dòng tồn kho biến thể tương ứng.
+        // - Biến thể đã có: chỉ cập nhật metadata/giá/ảnh, KHÔNG BAO GIỜ ghi đè tồn kho thật trong Inventory.
+        //   Seller muốn chỉnh tồn kho biến thể cũ phải đi qua PUT /products/{id}/stock (hoặc /stock/batch).
+        if (r.Variants is not null)
+        {
+            var existingById = existingVariants.ToDictionary(v => v.Id);
+            var keptIds = new HashSet<Guid>();
+            var addedVariants = new List<InitialVariantStock>();
+            activeVariants = new List<ProductVariant>(incoming.Count);
+
+            for (var i = 0; i < incoming.Count; i++)
+            {
+                var v = incoming[i];
+                if (v.Id is { } vid && existingById.TryGetValue(vid, out var match))
+                {
+                    match.Update(v.Sku, v.Price, v.Attributes, i, v.ImageUrl);
+                    keptIds.Add(vid);
+                    activeVariants.Add(match);
+                }
+                else
+                {
+                    var created = ProductVariant.Create(product.Id, v.Sku, v.Price, v.Attributes, i, v.ImageUrl);
+                    db.Set<ProductVariant>().Add(created);
+                    addedVariants.Add(new InitialVariantStock(created.Id, v.InitialStock));
+                    activeVariants.Add(created);
+                }
+            }
+
+            var removedVariantIds = new List<Guid>();
+            foreach (var old in existingVariants.Where(v => !keptIds.Contains(v.Id)))
+            {
+                db.Set<ProductVariant>().Remove(old);
+                removedVariantIds.Add(old.Id);
+            }
+
+            // Gom toàn bộ biến thể thêm/xóa vào 1 bulk event duy nhất.
+            product.NotifyVariantsSynced(addedVariants, removedVariantIds);
+        }
+        else
+        {
+            activeVariants = existingVariants;
+        }
+
         await db.SaveChangesAsync(ct);
-        return (await ToResponsesAsync([product], ct))[0];
+
+        var activeVariantImages = activeVariants
+            .Select(v => v.ImageUrl)
+            .OfType<string>()
+            .Where(u => !string.IsNullOrWhiteSpace(u));
+        var currentImages = new HashSet<string>(
+            product.ImageUrls.Concat(activeVariantImages), StringComparer.OrdinalIgnoreCase);
+        var removedImages = previousImages.Where(u => !currentImages.Contains(u)).ToArray();
+        if (removedImages.Length > 0)
+            await imageStorage.DeleteLocalImagesAsync(removedImages, ct);
+
+        // Đã có sẵn categoryName và activeVariants trong bộ nhớ -> chỉ đọc đúng 1 query tồn kho tương ứng.
+        if (activeVariants.Count > 0)
+        {
+            var variantStocks = await stock.GetVariantStockAsync(activeVariants.Select(v => v.Id), ct);
+            var variantResponses = activeVariants
+                .Select(v => new ProductVariantResponse(
+                    v.Id, v.Sku, v.Price, variantStocks.GetValueOrDefault(v.Id), v.Attributes, v.ImageUrl))
+                .ToList();
+            return new ProductResponse(
+                product.Id, product.SellerId, product.CategoryId, categoryName, product.Name, product.Description,
+                product.Price, product.ImageUrl, product.ImageUrls, variantResponses, product.IsHidden,
+                variantResponses.Sum(v => v.Stock), product.CreatedAt);
+        }
+
+        var baseStocks = await stock.GetStockAsync([product.Id], ct);
+        return new ProductResponse(
+            product.Id, product.SellerId, product.CategoryId, categoryName, product.Name, product.Description,
+            product.Price, product.ImageUrl, product.ImageUrls, [], product.IsHidden,
+            baseStocks.GetValueOrDefault(product.Id), product.CreatedAt);
     }
 
     public async Task DeleteOwnedAsync(Guid sellerId, Guid id, CancellationToken ct = default)
@@ -141,13 +298,19 @@ public sealed class CatalogService(AppDbContext db, IStockReader stock) : ICatal
         return CategoryNode.BuildForest(categories, products.Select(p => (p.Id, p.CategoryId)));
     }
 
-    private async Task<Guid> RequireCategoryAsync(Guid? categoryId, CancellationToken ct)
+    private async Task<(Guid Id, string Name)> RequireCategoryAsync(Guid? categoryId, CancellationToken ct)
     {
         if (categoryId is not { } id || id == Guid.Empty)
             throw ApiException.FieldError("categoryId", MessageCodes.Required, "category");
-        if (!await db.Set<Category>().AnyAsync(c => c.Id == id, ct))
+
+        var category = await db.Set<Category>().AsNoTracking()
+            .Where(c => c.Id == id)
+            .Select(c => new { c.Id, c.Name })
+            .FirstOrDefaultAsync(ct);
+        if (category is null)
             throw ApiException.FieldError("categoryId", MessageCodes.EnterCorrect, "category");
-        return id;
+
+        return (category.Id, category.Name);
     }
 
     private async Task<Product> FindOwnedAsync(Guid sellerId, Guid id, CancellationToken ct)
@@ -161,9 +324,19 @@ public sealed class CatalogService(AppDbContext db, IStockReader stock) : ICatal
 
     private async Task DeleteAsync(Product product, CancellationToken ct)
     {
+        var variants = await db.Set<ProductVariant>().Where(v => v.ProductId == product.Id).ToListAsync(ct);
+        var imagesToDelete = product.ImageUrls
+            .Concat(variants.Select(v => v.ImageUrl).OfType<string>().Where(u => !string.IsNullOrWhiteSpace(u)))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
         product.MarkDeleted();
+        if (variants.Count > 0) db.Set<ProductVariant>().RemoveRange(variants);
         db.Set<Product>().Remove(product);
         await db.SaveChangesAsync(ct);
+
+        if (imagesToDelete.Count > 0)
+            await imageStorage.DeleteLocalImagesAsync(imagesToDelete, ct);
     }
 
     private async Task<PageDto<ProductResponse>> ToResponsesAsync(PageDto<Product> page, CancellationToken ct)
@@ -175,12 +348,45 @@ public sealed class CatalogService(AppDbContext db, IStockReader stock) : ICatal
     private async Task<IReadOnlyList<ProductResponse>> ToResponsesAsync(IReadOnlyList<Product> products, CancellationToken ct)
     {
         if (products.Count == 0) return [];
-        var stocks = await stock.GetStockAsync(products.Select(p => p.Id), ct);
+
+        var productIds = products.Select(p => p.Id).ToArray();
+        var rawVariants = await db.Set<ProductVariant>().AsNoTracking()
+            .Where(v => productIds.Contains(v.ProductId))
+            .OrderBy(v => v.SortOrder)
+            .ToListAsync(ct);
+
+        var productsWithVariants = rawVariants.Select(v => v.ProductId).ToHashSet();
+        var simpleProductIds = productIds.Where(id => !productsWithVariants.Contains(id)).ToArray();
+
+        // Chỉ query tồn kho cấp sản phẩm cho sản phẩm KHÔNG có biến thể, và tồn kho biến thể khi thực sự có biến thể.
+        var productStocks = simpleProductIds.Length > 0
+            ? await stock.GetStockAsync(simpleProductIds, ct)
+            : new Dictionary<Guid, int>();
+
+        var variantStocks = rawVariants.Count > 0
+            ? await stock.GetVariantStockAsync(rawVariants.Select(v => v.Id), ct)
+            : new Dictionary<Guid, int>();
+
+        var variantsByProduct = rawVariants
+            .GroupBy(v => v.ProductId)
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<ProductVariantResponse>)g
+                    .Select(v => new ProductVariantResponse(
+                        v.Id, v.Sku, v.Price, variantStocks.GetValueOrDefault(v.Id), v.Attributes, v.ImageUrl))
+                    .ToList());
+
         var categoryIds = products.Select(p => p.CategoryId).Distinct().ToArray();
         var names = await db.Set<Category>().AsNoTracking().Where(c => categoryIds.Contains(c.Id))
             .ToDictionaryAsync(c => c.Id, c => c.Name, ct);
-        return products.Select(p => new ProductResponse(
-            p.Id, p.SellerId, p.CategoryId, names.GetValueOrDefault(p.CategoryId), p.Name, p.Description,
-            p.Price, p.ImageUrl, p.IsHidden, stocks.GetValueOrDefault(p.Id), p.CreatedAt)).ToList();
+
+        return products.Select(p =>
+        {
+            var variants = variantsByProduct.GetValueOrDefault(p.Id) ?? [];
+            var totalStock = variants.Count > 0 ? variants.Sum(v => v.Stock) : productStocks.GetValueOrDefault(p.Id);
+            return new ProductResponse(
+                p.Id, p.SellerId, p.CategoryId, names.GetValueOrDefault(p.CategoryId), p.Name, p.Description,
+                p.Price, p.ImageUrl, p.ImageUrls, variants, p.IsHidden, totalStock, p.CreatedAt);
+        }).ToList();
     }
 }

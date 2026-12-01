@@ -1,16 +1,13 @@
+/*
+ *  Copyright (c) 2025 SSR
+ *  All rights reserved.
+ */
 'use client'
 
 import { Button, Paper, Stack, Typography } from '@mui/material'
-import { useTranslations } from 'next-intl'
-import type { CartItem } from './cart-api'
-
-interface Props {
-  item: CartItem
-  busy: boolean
-  money: (amount: number) => string
-  onQuantity: (quantity: number) => void
-  onRemove: () => void
-}
+import { Lang } from '@/i18n/lang'
+import { trans } from '@/shared/utils'
+import { ICartItemRowProps, styles } from '.'
 
 export function CartItemRow({
   item,
@@ -18,10 +15,9 @@ export function CartItemRow({
   money,
   onQuantity,
   onRemove,
-}: Props) {
-  const t = useTranslations('cart')
+}: ICartItemRowProps) {
   return (
-    <Paper variant="outlined" sx={{ p: 2 }}>
+    <Paper variant="outlined" sx={styles.card}>
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         gap={2}
@@ -29,16 +25,23 @@ export function CartItemRow({
       >
         <Stack flex={1}>
           <Typography variant="subtitle1">{item.name}</Typography>
+          {item.variantLabel && (
+            <Typography variant="body2" color="text.secondary">
+              {item.variantLabel}
+            </Typography>
+          )}
           <Typography color="text.secondary">
             {money(item.unitPrice)}
           </Typography>
           {!item.isAvailable && (
-            <Typography color="error">{t('unavailable')}</Typography>
+            <Typography color="error">
+              {trans(Lang.cart.unavailable)}
+            </Typography>
           )}
         </Stack>
         <Stack direction="row" alignItems="center" gap={1}>
           <Button
-            aria-label={t('decrease')}
+            aria-label={trans(Lang.cart.decrease)}
             disabled={busy || item.quantity <= 1}
             onClick={() => onQuantity(item.quantity - 1)}
           >
@@ -46,7 +49,7 @@ export function CartItemRow({
           </Button>
           <Typography>{item.quantity}</Typography>
           <Button
-            aria-label={t('increase')}
+            aria-label={trans(Lang.cart.increase)}
             disabled={busy || !item.isAvailable || item.quantity >= 99}
             onClick={() => onQuantity(item.quantity + 1)}
           >
@@ -55,7 +58,7 @@ export function CartItemRow({
         </Stack>
         <Typography>{money(item.quantity * item.unitPrice)}</Typography>
         <Button color="error" disabled={busy} onClick={onRemove}>
-          {t('remove')}
+          {trans(Lang.cart.remove)}
         </Button>
       </Stack>
     </Paper>

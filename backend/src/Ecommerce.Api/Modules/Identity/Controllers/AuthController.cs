@@ -48,9 +48,23 @@ public sealed class AuthController(AuthService auth, TokenService tokens, ILangu
     [HttpGet("refresh-token"), HttpPost("refresh-token"), AllowAnonymous]
     public async Task<IActionResult> Refresh(CancellationToken ct)
     {
-        var result = await auth.RefreshAsync(Request.Cookies[AuthCookies.Refresh], ct);
-        AuthCookies.Append(Response, result, tokens);
-        return Success(result);
+        try
+        {
+            var result = await auth.RefreshAsync(Request.Cookies[AuthCookies.Refresh], ct);
+            AuthCookies.Append(Response, result, tokens);
+            return Success(result);
+        }
+        catch (ApiException ex)
+        {
+            // Xóa cookie phiên đã hỏng/hết hạn và trả trực tiếp Responsive lỗi
+            // (không re-throw vì ExceptionHandlerMiddleware sẽ gọi Response.Clear() làm mất header Set-Cookie).
+            AuthCookies.Clear(Response);
+            return StatusCode(ex.StatusCode, new Responsive
+            {
+                StatusCode = ex.StatusCode,
+                Message = ApiExceptionHandler.Render(ex.Messages, lang),
+            });
+        }
     }
 
     [HttpPost("logout"), AllowAnonymous]

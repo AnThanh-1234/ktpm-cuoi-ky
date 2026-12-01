@@ -8,17 +8,19 @@ public sealed class Cart(Guid customerId)
     public int Version { get; private set; }
     public IReadOnlyList<CartItem> Items => _items;
 
-    internal void Put(Guid productId, int quantity)
+    internal void Put(Guid productId, int quantity, Guid? variantId = null)
     {
-        var item = _items.SingleOrDefault(i => i.ProductId == productId);
-        if (item is null) _items.Add(new CartItem(CustomerId, productId, quantity));
+        var variantKey = CartItem.NormalizeVariantKey(variantId);
+        var item = _items.SingleOrDefault(i => i.ProductId == productId && i.VariantId == variantKey);
+        if (item is null) _items.Add(new CartItem(CustomerId, productId, variantKey, quantity));
         else item.SetQuantity(quantity);
         Version++;
     }
 
-    internal bool Remove(Guid productId)
+    internal bool Remove(Guid productId, Guid? variantId = null)
     {
-        var item = _items.SingleOrDefault(i => i.ProductId == productId);
+        var variantKey = CartItem.NormalizeVariantKey(variantId);
+        var item = _items.SingleOrDefault(i => i.ProductId == productId && i.VariantId == variantKey);
         if (item is null) return false;
         _items.Remove(item);
         Version++;

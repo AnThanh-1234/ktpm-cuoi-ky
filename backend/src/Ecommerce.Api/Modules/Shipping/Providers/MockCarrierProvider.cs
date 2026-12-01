@@ -13,7 +13,7 @@ public sealed class MockCarrierProvider(IShippingFeeStrategy feeStrategy) : IShi
     public Task<ShipmentInfo> CreateShipmentAsync(ShipmentRequest r, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        return Task.FromResult(new ShipmentInfo($"MOCK-{Guid.NewGuid():N}", "MockCarrier"));
+        return Task.FromResult(new ShipmentInfo($"MOCK-{r.OrderId:N}", "MockCarrier"));
     }
 
     public Task<TrackingInfo> TrackAsync(string trackingCode, CancellationToken ct)

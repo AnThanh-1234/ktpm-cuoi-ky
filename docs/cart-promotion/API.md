@@ -7,11 +7,11 @@ Các route yêu cầu role `Customer`. `CustomerId` lấy từ `ICurrentUser.Id`
 | Method và route | Request | Hành vi |
 | --- | --- | --- |
 | `GET /cart` | Không có | Đọc giỏ hiện tại. Giỏ chưa có dòng trả danh sách rỗng và tổng bằng 0. |
-| `POST /cart/items` | `{ "productId": "<uuid>", "quantity": 2 }` | Thêm hoặc cộng dồn vào dòng hiện có. `quantity` và số lượng sau khi cộng phải trong khoảng 1–99. |
-| `PUT /cart/items/{productId}` | `{ "quantity": 3 }` | Đặt số lượng mới cho một dòng đã có. Kiểm tra lại khả dụng và tồn. |
-| `DELETE /cart/items/{productId}` | Không có body | Xóa dòng của khách hiện tại. Xóa lại một dòng đã vắng mặt trả giỏ hiện tại. |
+| `POST /cart/items` | `{ "productId": "<uuid>", "quantity": 2, "variantId": "<uuid?>"}` | Thêm hoặc cộng dồn vào dòng `(productId, variantId)` hiện có. Bắt buộc truyền `variantId` nếu sản phẩm có biến thể. `quantity` và số lượng sau khi cộng phải trong khoảng 1–99. |
+| `PUT /cart/items/{productId}?variantId=<uuid>` | `{ "quantity": 3 }` | Đặt số lượng mới cho dòng `(productId, variantId)` đã có (`variantId` tùy chọn cho sản phẩm đơn). Kiểm tra lại khả dụng và tồn theo sản phẩm/biến thể. |
+| `DELETE /cart/items/{productId}?variantId=<uuid>` | Không có body | Xóa dòng `(productId, variantId)` của khách hiện tại. Xóa lại một dòng đã vắng mặt trả giỏ hiện tại. |
 
-`data` chứa `customerId`, `items`, `totalQuantity` và `subtotal`. Một dòng chứa `productId`, `name`, `unitPrice`, `quantity` và `isAvailable`. Tên và giá lấy từ Catalog hiện tại. Nếu sản phẩm đã mất, dòng vẫn có thể xóa và được hiển thị bằng mã sản phẩm, giá 0 và `isAvailable: false`. Giỏ kiểm tra tồn bằng `IStockReader`; checkout chịu trách nhiệm reserve tồn và định giá đơn.
+`data` chứa `customerId`, `items`, `totalQuantity` và `subtotal`. Một dòng chứa `productId`, `variantId`, `variantLabel`, `name`, `unitPrice`, `quantity` và `isAvailable`. Tên, nhãn biến thể và giá lấy từ Catalog hiện tại (ưu tiên giá biến thể nếu có `variantId`). Nếu sản phẩm hoặc biến thể đã mất, dòng vẫn có thể xóa và được hiển thị với giá 0 và `isAvailable: false`. Giỏ kiểm tra tồn bằng `IStockReader` (`GetStockAsync` / `GetVariantStockAsync`); checkout chịu trách nhiệm reserve tồn và định giá đơn.
 
 | HTTP | Trường hợp |
 | --- | --- |
@@ -55,7 +55,7 @@ Ví dụ tạo một mã FreeShip bằng `POST /admin/vouchers`:
 
 Endpoint này dùng để cập nhật số tiền dự kiến trên màn checkout. Lượt xem trước không tạo đơn, giữ hàng hay tiêu thụ mã. Khi xác nhận, FE gửi lại `voucherCode` trong `POST /orders/checkout`. D đã có lời gọi `IPromotionService.ApplyAsync` trong `CheckoutFacade` để tính lại với giá và phí ship của đơn. Mã thuần FreeShip, mã giảm hàng và mã kết hợp đều đi qua cùng flow. Contract checkout hiện nhận một `voucherCode`.
 
-Quote dùng `IShippingService` khi đã đăng ký, hoặc `IShippingProvider` đang được đăng ký bởi `MockIntegrationKit` để xem trước trong chế độ Mock. Checkout thực tế của D vẫn cần `IShippingService`.
+Quote dùng trực tiếp `IShippingService` (đã đăng ký từ module Shipping) để tính phí vận chuyển đồng nhất với `CheckoutFacade`.
 
 ## Promotion nội bộ
 
@@ -63,7 +63,13 @@ Quote dùng `IShippingService` khi đã đăng ký, hoặc `IShippingProvider` �
 
 Mã rỗng hoặc chỉ có khoảng trắng nghĩa là không dùng voucher. Mã được trim và tra trong database theo dạng viết hoa. Mã không tồn tại, bị tắt, hết hạn hoặc không đạt điều kiện trả lỗi `422` ở trường `voucherCode` (`MSE10002`). Tiền hàng và phí ship đầu vào phải không âm.
 
-Mã được lưu trong bảng `promotion_vouchers` sau migration `AddPromotionVouchers`. Admin tạo và sửa mã qua Admin API. Development có thể seed mã mẫu bằng cờ bên dưới. Bản hiện tại xử lý một mã mỗi lần. Chưa có ngày bắt đầu hiệu lực, tổng lượt sử dụng, giới hạn mỗi khách hoặc bước ghi nhận tiêu thụ voucher trong transaction checkout.
+Mã được lưu trong bảng `promotion_vouchers` sau migration `AddCartAndPromotionVouchers`. Admin tạo và sửa mã qua Admin API. `Seed:PromotionVouchers` mặc định bật `true` trong `appsettings.Development.json` để có sẵn `DEMO10` và `DEMOSHIP` khi demo.
+
+### Giới hạn phạm vi hiện tại (Voucher)
+- Chỉ áp dụng tối đa **1 mã voucher** cho mỗi đơn hàng.
+- **Chưa hỗ trợ giới hạn tổng lượt sử dụng (usage limit / quota)** trên toàn hệ thống.
+- **Chưa hỗ trợ giới hạn số lần dùng theo từng khách hàng** (mỗi khách 1 lần) và chưa ghi nhận lịch sử tiêu thụ voucher trong transaction checkout.
+- **Chưa hỗ trợ ngày bắt đầu hiệu lực** (`StartsAt`), hiện chỉ kiểm tra hạn sử dụng (`ExpiresAt`) và trạng thái bật/tắt (`IsActive`).
 
 ### Mã demo Development
 

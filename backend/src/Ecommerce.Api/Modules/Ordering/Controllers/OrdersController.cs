@@ -13,8 +13,11 @@ public sealed class OrdersController(ICheckoutService checkout, IOrderService or
 {
     [HttpPost("checkout")]
     [ProducesResponseType(typeof(Responsive), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Checkout(CheckoutRequest request, CancellationToken ct)
-        => Created(await checkout.CheckoutAsync(user.Id, request, ct));
+    public async Task<IActionResult> Checkout(
+        CheckoutRequest request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
+        CancellationToken ct)
+        => Created(await checkout.CheckoutAsync(user.Id, request, idempotencyKey, ct));
 
     [HttpGet]
     [ProducesResponseType(typeof(Responsive), StatusCodes.Status200OK)]

@@ -30,7 +30,9 @@ public sealed record OrderLineResponse(
     string ProductName,
     decimal UnitPrice,
     int Quantity,
-    decimal LineTotal);
+    decimal LineTotal,
+    Guid? VariantId = null,
+    string? VariantLabel = null);
 
 public sealed record OrderResponse(
     Guid Id,
@@ -45,7 +47,9 @@ public sealed record OrderResponse(
     decimal ShippingDiscount,
     decimal Total,
     DateTimeOffset CreatedAt,
-    IReadOnlyList<OrderLineResponse> Items);
+    IReadOnlyList<OrderLineResponse> Items,
+    string? TrackingId = null,
+    string? PaymentReference = null);
 
 public sealed record SellerOrderResponse(
     Guid Id,
@@ -54,7 +58,8 @@ public sealed record SellerOrderResponse(
     string PaymentMethod,
     decimal SellerSubtotal,
     DateTimeOffset CreatedAt,
-    IReadOnlyList<OrderLineResponse> Items);
+    IReadOnlyList<OrderLineResponse> Items,
+    string? TrackingId = null);
 
 public sealed record CheckoutResponse(OrderResponse Order, string? PaymentUrl, string? PaymentReference);
 
@@ -65,7 +70,11 @@ public sealed class OrderListQuery : PageOptions { }
 /// <summary>Orchestrates checkout across Cart, Catalog, Promotion, Inventory, Shipping, Payment, and Ordering.</summary>
 public interface ICheckoutService
 {
-    Task<CheckoutResponse> CheckoutAsync(Guid customerId, CheckoutRequest request, CancellationToken ct = default);
+    Task<CheckoutResponse> CheckoutAsync(
+        Guid customerId,
+        CheckoutRequest request,
+        string? idempotencyKey = null,
+        CancellationToken ct = default);
 }
 
 /// <summary>Application service for order queries, cancellation, and seller/admin state transitions.</summary>
@@ -73,6 +82,8 @@ public interface IOrderService
 {
     Task<PageDto<OrderResponse>> ListForCustomerAsync(Guid customerId, OrderListQuery query, CancellationToken ct = default);
     Task<OrderResponse> GetForCustomerAsync(Guid customerId, Guid orderId, CancellationToken ct = default);
+    Task<OrderResponse> GetByIdAsync(Guid orderId, CancellationToken ct = default);
+    Task SetTrackingIdAsync(Guid orderId, string trackingId, CancellationToken ct = default);
     Task CancelForCustomerAsync(Guid customerId, Guid orderId, CancellationToken ct = default);
     Task<PageDto<SellerOrderResponse>> ListForSellerAsync(Guid sellerId, OrderListQuery query, CancellationToken ct = default);
     Task TransitionForSellerAsync(Guid sellerId, Guid orderId, OrderStatus target, CancellationToken ct = default);

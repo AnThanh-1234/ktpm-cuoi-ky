@@ -104,6 +104,7 @@
 5. **D:** kiểm tra FE (PaymentResult, CancelDialog, seller xem đơn); nối checkout với Catalog/Inventory thật sau khi PR Catalog merge.
 6. **Voucher:** chưa có dữ liệu mẫu cho demo.
 7. **Chưa ai làm tài liệu/biểu đồ 4+1/slide**; nên bắt đầu từ ngày 5 theo kế hoạch.
+8. **Chỉnh lại Header cho Customer (A, C):** Hiện Header đang để rời nút `Đơn hàng`, `Đặt hàng`, tên user và `Đăng xuất`. Cần sửa lại thành **Giỏ hàng** (C gắn khi xong `CartPage`, bỏ nút `Đặt hàng` rời) + **Avatar dropdown** (A gom `Lịch sử đơn hàng`, `Profile` nếu bổ sung, và `Đăng xuất` vào menu Avatar). Chi tiết xem `docs/ui-header-request.md`.
 
 ## 5. Đã có sẵn cho cả nhóm (A bàn giao)
 

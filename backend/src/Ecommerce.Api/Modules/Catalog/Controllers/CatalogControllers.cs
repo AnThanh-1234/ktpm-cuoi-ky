@@ -1,4 +1,5 @@
 using Ecommerce.Api.Common.Errors;
+using Ecommerce.Api.Common.Languages;
 using Ecommerce.Api.Modules.Catalog.Contracts;
 using Ecommerce.Api.Modules.Catalog.Services;
 using Ecommerce.Api.Modules.Identity.Contracts;
@@ -33,7 +34,10 @@ public sealed class CategoriesController(CatalogService catalog) : ApiController
 /// <summary>Seller chỉ thao tác trên sản phẩm của chính mình (SellerId lấy từ phiên đăng nhập).</summary>
 [Route("seller/products")]
 [Authorize(Roles = Roles.Seller)]
-public sealed class SellerProductsController(CatalogService catalog, ICurrentUser me) : ApiControllerBase
+public sealed class SellerProductsController(
+    CatalogService catalog,
+    ICurrentUser me,
+    IProductImageStorage imageStorage) : ApiControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] ProductListQuery query, CancellationToken ct)
@@ -56,6 +60,32 @@ public sealed class SellerProductsController(CatalogService catalog, ICurrentUse
     {
         await catalog.DeleteOwnedAsync(me.Id, id, ct);
         return Deleted();
+    }
+
+    /// <summary>Upload một hoặc nhiều ảnh sản phẩm (multipart/form-data, trường files).</summary>
+    [HttpPost("images")]
+    [RequestSizeLimit(55_000_000)]
+    public async Task<IActionResult> UploadImages([FromForm] List<IFormFile> files, CancellationToken ct)
+    {
+        var urls = await imageStorage.SaveAsync(files, ct);
+        return Success(new { urls });
+    }
+}
+
+/// <summary>Phục vụ file ảnh đã upload (hỗ trợ cả Uploads:Root tùy biến và tạo thư mục lười khi container read-only).</summary>
+[Route("uploads/products")]
+[AllowAnonymous]
+[ApiExplorerSettings(IgnoreApi = true)]
+public sealed class ProductUploadsController(IProductImageStorage imageStorage) : ControllerBase
+{
+    [HttpGet("{fileName}")]
+    public IActionResult GetImage(string fileName)
+    {
+        if (!imageStorage.TryOpenRead(fileName, out var stream, out var contentType) || stream is null)
+            return NotFound();
+
+        Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        return File(stream, contentType);
     }
 }
 

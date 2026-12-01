@@ -23,6 +23,7 @@ public sealed class CartItemConfiguration : IEntityTypeConfiguration<CartItem>
     public void Configure(EntityTypeBuilder<CartItem> builder)
     {
         builder.ToTable("cart_items");
-        builder.HasKey(i => new { i.CustomerId, i.ProductId });
+        builder.HasKey(i => new { i.CustomerId, i.ProductId, i.VariantId });
+        builder.Property(i => i.VariantId).ValueGeneratedNever();
     }
 }

@@ -11,6 +11,7 @@ import { Input } from '@/components/input'
 import { PageLayout } from '@/components/page-layout'
 import { Select } from '@/components/select'
 import { Lang } from '@/i18n/lang'
+import { resolveMediaUrl } from '@/shared/environment'
 import { IProduct } from '@/shared/interfaces/product.interface'
 import { formatMoney, trans } from '@/shared/utils'
 import { styles, useCatalog } from '.'
@@ -61,9 +62,12 @@ export default function Home() {
               data-testid="product-card"
             >
               <Box sx={styles.imageBox}>
-                {p.imageUrl ? (
+                {resolveMediaUrl(p.imageUrl ?? p.imageUrls?.[0]) ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.imageUrl} alt={p.name} />
+                  <img
+                    src={resolveMediaUrl(p.imageUrl ?? p.imageUrls?.[0])!}
+                    alt={p.name}
+                  />
                 ) : (
                   p.name.charAt(0).toUpperCase()
                 )}
@@ -76,7 +80,12 @@ export default function Home() {
                   {p.categoryName}
                 </Typography>
                 <Typography variant="h5" sx={styles.price}>
-                  {formatMoney(p.price)}
+                  {p.variants &&
+                  p.variants.length > 1 &&
+                  Math.min(...p.variants.map((v) => v.price)) !==
+                    Math.max(...p.variants.map((v) => v.price))
+                    ? trans(Lang.catalog.price_from, [formatMoney(p.price)])
+                    : formatMoney(p.price)}
                 </Typography>
                 <Chip
                   size="small"

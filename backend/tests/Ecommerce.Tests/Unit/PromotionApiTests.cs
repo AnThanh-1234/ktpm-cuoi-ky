@@ -58,13 +58,14 @@ public sealed class PromotionApiTests
         var rule = new { code = "free20", kind = "None", freeShipping = true };
         Assert.Equal("FREE20", (await Data(await admin.PostAsJsonAsync(vouchers, rule))).GetProperty("code").GetString());
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync(vouchers, rule)).StatusCode);
-        Assert.Single((await Data(await admin.GetAsync(vouchers))).EnumerateArray());
+        Assert.Contains((await Data(await admin.GetAsync(vouchers))).EnumerateArray(),
+            v => v.GetProperty("code").GetString() == "FREE20");
         Assert.True((await Data(await admin.GetAsync(vouchers + "/free20"))).GetProperty("freeShipping").GetBoolean());
 
         var category = await Data(await admin.PostAsJsonAsync("/admin/categories", new { name = "Promotion test" }));
         var product = await Data(await seller.PostAsJsonAsync("/seller/products", new
         {
-            categoryId = category.GetProperty("id").GetGuid(), name = "Promotion item", price = 50m, stock = 5
+            categoryId = category.GetProperty("id").GetGuid(), name = "Promotion item", description = "Promotion item description", price = 50m, stock = 5
         }));
         await Data(await customer.PostAsJsonAsync("/cart/items", new { productId = product.GetProperty("id").GetGuid(), quantity = 2 }));
 

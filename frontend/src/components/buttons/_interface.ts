@@ -19,6 +19,7 @@ export type ButtonSize = 'large' | 'medium' | 'small'
 export interface IButtonProps {
   children?: React.ReactNode
   type?: ButtonType
+  htmlType?: 'button' | 'submit' | 'reset'
   size?: ButtonSize
   onClick?: MouseEventHandler<HTMLButtonElement> | undefined
   onMouseDown?: MouseEventHandler<HTMLButtonElement> | undefined
