@@ -4,10 +4,11 @@ using Ecommerce.Api.Modules.Payment.Contracts;
 using Ecommerce.Api.Modules.Shipping.Contracts;
 using Ecommerce.Api.Modules.Shipping.Providers;
 using Ecommerce.Api.Modules.Shipping.Strategies;
+using Ecommerce.Api.Common.Persistence;
 
 namespace Ecommerce.Api.Integration;
 
-public sealed class MockIntegrationKit(ILoggerFactory loggerFactory) : IIntegrationKit
+public sealed class MockIntegrationKit(ILoggerFactory loggerFactory, AppDbContext db) : IIntegrationKit
 {
     public IEnumerable<IPaymentProvider> CreatePaymentProviders() =>
         [new MockPaymentProvider()];
@@ -16,7 +17,7 @@ public sealed class MockIntegrationKit(ILoggerFactory loggerFactory) : IIntegrat
         new MockCarrierProvider(new FixedFeeShippingStrategy(30_000m));
 
     public INotificationChannel CreateNotificationChannel() =>
-        new MockNotificationChannel(loggerFactory.CreateLogger<MockNotificationChannel>());
+        new InAppNotificationChannel(db, loggerFactory.CreateLogger<InAppNotificationChannel>());
 
     private sealed class MockPaymentProvider : IPaymentProvider
     {
