@@ -11,6 +11,7 @@ import { Lang } from '@/i18n/lang'
 import { trans } from '@/shared/utils'
 import { pushScreen } from '@/shared/utils.router'
 import { Button } from '@/components/buttons'
+import NotificationBell from '@/components/notification-bell'
 import { styles, useHeader } from '.'
 
 export default function Header() {
@@ -50,6 +51,24 @@ export default function Header() {
                   {trans(Lang.header.admin_users)}
                 </Button>
               )}
+              {header.isAdmin && (
+                <>
+                  <Button
+                    type="ghost"
+                    size="small"
+                    onClick={() => pushScreen(routes.adminProducts.path)}
+                  >
+                    {trans(Lang.header.admin_products)}
+                  </Button>
+                  <Button
+                    type="ghost"
+                    size="small"
+                    onClick={() => pushScreen(routes.adminOrders.path)}
+                  >
+                    {trans(Lang.header.admin_orders)}
+                  </Button>
+                </>
+              )}
               {header.isSeller && (
                 <>
                   <Button
@@ -77,6 +96,7 @@ export default function Header() {
                   {trans(Lang.header.orders)}
                 </Button>
               )}
+              <NotificationBell />
               {header.isCustomer && (
                 <Button
                   type="ghost"
