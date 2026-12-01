@@ -19,7 +19,7 @@ import { usePaginatedList } from '@/shared/hooks/use-paginated-list'
 import { IProduct, IProductShop } from '@/shared/interfaces/product.interface'
 import { ICatalogForm } from '.'
 
-const PAGE_SIZE = 12
+const PAGE_SIZE = 15
 
 const INITIAL_FORM: ICatalogForm = {
   page: 1,
