@@ -26,12 +26,38 @@ public class IntegrationMockTests
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
-        return new MockIntegrationKit(NullLoggerFactory.Instance, new AppDbContext(options));
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Shipping:FeeStrategy"] = "Fixed",
+            ["Shipping:FixedFee"] = "30000",
+        }).Build();
+        return new MockIntegrationKit(NullLoggerFactory.Instance, new AppDbContext(options), config);
     }
 
     [Fact]
     public void Fixed_fee_strategy_returns_the_fee()
         => Assert.Equal(25_000m, new FixedFeeShippingStrategy(25_000m).Calculate(Req));
+
+    [Fact]
+    public void Express_fee_strategy_adds_a_weight_based_fee()
+        => Assert.Equal(
+            62_500m,
+            new ExpressShippingFeeStrategy(50_000m, 5_000m).Calculate(Req with { Weight = 2.5m }));
+
+    [Fact]
+    public async Task Kit_uses_the_configured_express_fee_strategy()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Shipping:FeeStrategy"] = "Express",
+            ["Shipping:ExpressBaseFee"] = "50000",
+            ["Shipping:ExpressFeePerWeightUnit"] = "5000",
+        }).Build();
+        var quote = await Kit(config).CreateShippingProvider()
+            .QuoteAsync(Req with { Weight = 2m }, default);
+
+        Assert.Equal(60_000m, quote.Fee);
+    }
 
     [Fact]
     public async Task Carrier_quote_uses_the_fee_strategy()
@@ -80,6 +106,27 @@ public class IntegrationMockTests
 
         await Assert.ThrowsAsync<ApiException>(
             () => feedService.MarkReadAsync(Guid.NewGuid(), notification.Id));
+    }
+
+    [Fact]
+    public async Task Order_confirmed_message_persists_as_a_distinct_in_app_notification()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var db = new AppDbContext(options);
+        var config = new ConfigurationBuilder().AddInMemoryCollection().Build();
+        var userId = Guid.NewGuid();
+        var orderId = Guid.NewGuid();
+
+        await new MockIntegrationKit(NullLoggerFactory.Instance, db, config)
+            .CreateNotificationChannel()
+            .SendAsync(userId, new OrderConfirmedNotificationMessage(orderId), default);
+
+        var notification = await db.Set<InAppNotification>().SingleAsync();
+        Assert.Equal("order_confirmed", notification.Type);
+        using var payload = JsonDocument.Parse(notification.Payload);
+        Assert.Equal(orderId.ToString(), payload.RootElement.GetProperty("orderId").GetString());
     }
 
     [Fact]
@@ -133,5 +180,28 @@ public class IntegrationMockTests
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["AppMode"] = "Production" }).Build();
         Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddIntegrationKit(config));
+    }
+
+    [Fact]
+    public void Unsupported_shipping_fee_strategy_is_rejected_during_registration()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["AppMode"] = "Mock",
+            ["Shipping:FeeStrategy"] = "Unknown",
+        }).Build();
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => new ServiceCollection().AddIntegrationKit(config));
+
+        Assert.Contains("Shipping fee strategy 'Unknown' is not supported", exception.Message);
+    }
+
+    private static MockIntegrationKit Kit(IConfiguration config)
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        return new MockIntegrationKit(NullLoggerFactory.Instance, new AppDbContext(options), config);
     }
 }

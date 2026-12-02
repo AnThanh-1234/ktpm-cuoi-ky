@@ -342,7 +342,8 @@
     "title": "Thông báo",
     "empty": "Bạn chưa có thông báo nào.",
     "loading": "Đang tải thông báo...",
-    "order_placed": "Đơn hàng #{0} đã được tạo. Tổng tiền: {1}."
+    "order_placed": "Đơn hàng #{0} đã được tạo. Tổng tiền: {1}.",
+    "order_confirmed": "Đơn hàng #{0} đã được xác nhận để giao."
   },
   "catalog": {
     "name": "Sản phẩm",

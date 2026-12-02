@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Part E — Shipping, Notification, Integration</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+        background: #101827;
+        color: #eef4ff;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; }
+      main { width: min(100vw, 1280px); aspect-ratio: 16 / 9; position: relative; }
+      .slide {
+        display: none;
+        height: 100%;
+        padding: 7% 8%;
+        background:
+          radial-gradient(ellipse at 86% 12%, #205b6680, transparent 34%),
+          linear-gradient(135deg, #16243a, #101827 62%);
+        border: 1px solid #ffffff20;
+      }
+      .slide.active { display: flex; flex-direction: column; justify-content: center; }
+      .eyebrow { color: #65dec4; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+      h1 { font-size: clamp(2.4rem, 6vw, 5rem); line-height: 1.05; margin: .25em 0; }
+      h2 { font-size: clamp(1.8rem, 4vw, 3.2rem); margin: 0 0 .7em; }
+      p, li { color: #c6d3e6; font-size: clamp(1rem, 2vw, 1.5rem); line-height: 1.5; }
+      ul { padding-left: 1.2em; }
+      .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+      .card {
+        background: #ffffff0b;
+        border: 1px solid #ffffff1b;
+        border-radius: 16px;
+        padding: 1.2rem 1.4rem;
+      }
+      .card h3 { color: #65dec4; margin: 0 0 .4em; font-size: clamp(1.1rem, 2.2vw, 1.7rem); }
+      .flow { display: flex; align-items: center; justify-content: center; gap: .8rem; flex-wrap: wrap; }
+      .node { border: 1px solid #65dec4; border-radius: 12px; padding: .8rem 1rem; text-align: center; background: #132d39; }
+      .arrow { color: #65dec4; font-size: 1.8rem; }
+      .note { border-left: 4px solid #ffbd69; padding-left: 1rem; }
+      footer {
+        position: absolute; inset: auto 8% 5%;
+        display: flex; justify-content: space-between; align-items: center;
+        color: #91a2ba; font-size: .9rem;
+      }
+      button {
+        border: 1px solid #ffffff35; border-radius: 8px; padding: .5rem .85rem;
+        color: #eef4ff; background: #ffffff12; cursor: pointer;
+      }
+      button:hover { background: #ffffff24; }
+      @media (max-width: 700px) {
+        .slide { padding: 6%; }
+        .grid { gap: .5rem; }
+        .card { padding: .7rem; }
+        footer { inset-inline: 6%; }
+      }
+    </style>
+  </head>
+  <body>
+    <main aria-label="Bài trình bày phần E">
+      <section class="slide active">
+        <div class="eyebrow">Ecommerce · Modular Monolith · .NET 10</div>
+        <h1>Shipping<br />Notification<br />Integration</h1>
+        <p>Domain Events kết nối nghiệp vụ đơn hàng với thông báo InApp và vận chuyển Mock.</p>
+        <p class="eyebrow">Bản demo — không kết nối hãng vận chuyển / thanh toán thật</p>
+      </section>
+
+      <section class="slide">
+        <div class="eyebrow">01 · Deployment view</div>
+        <h2>Các tiến trình triển khai</h2>
+        <div class="flow">
+          <div class="node">Browser<br />Customer / Admin</div><span class="arrow">→</span>
+          <div class="node">Next.js 16<br />Frontend</div><span class="arrow">→</span>
+          <div class="node">ASP.NET Core<br />.NET 10 API</div><span class="arrow">→</span>
+          <div class="node">PostgreSQL</div>
+        </div>
+        <div class="card" style="margin-top: 1.4rem">
+          <h3>Bên trong API process</h3>
+          <p>Modules · EventBus · MockIntegrationKit · MockCarrierProvider · InAppNotificationChannel</p>
+        </div>
+        <p class="note">Các module cùng tiến trình; đây là modular monolith, không phải microservices.</p>
+      </section>
+
+      <section class="slide">
+        <div class="eyebrow">02 · Observer & scenarios</div>
+        <h2>Sự kiện sau khi commit</h2>
+        <div class="grid">
+          <div class="card">
+            <h3>OrderPlaced</h3>
+            <p>Ordering commit → EventBus → Notification handler → lưu thông báo InApp cho Customer.</p>
+          </div>
+          <div class="card">
+            <h3>OrderConfirmed</h3>
+            <p>EventBus gọi Notification handler và Shipping handler; vận đơn Mock được lưu vào đơn.</p>
+          </div>
+        </div>
+        <p class="note">Ordering chỉ phát event; không phụ thuộc trực tiếp vào Notification hay Shipping.</p>
+      </section>
+
+      <section class="slide">
+        <div class="eyebrow">03 · Patterns</div>
+        <h2>Thay đổi độc lập</h2>
+        <div class="grid">
+          <div class="card"><h3>Bridge</h3><p>NotificationMessage (loại tin) × INotificationChannel (kênh).</p></div>
+          <div class="card"><h3>Abstract Factory</h3><p>IIntegrationKit tạo nhóm provider/channel của chế độ Mock.</p></div>
+          <div class="card"><h3>Adapter</h3><p>MockCarrierProvider triển khai IShippingProvider thống nhất.</p></div>
+          <div class="card"><h3>Strategy</h3><p>Shipping:FeeStrategy chọn Fixed hoặc Express toàn hệ thống khi khởi động; khách chưa tự chọn theo đơn.</p></div>
+        </div>
+      </section>
+
+      <section class="slide">
+        <div class="eyebrow">04 · Giới hạn & kiểm thử</div>
+        <h2>Phạm vi demo</h2>
+        <ul>
+          <li>Hai message: order_placed và order_confirmed; payload được frontend hiển thị theo vi/en.</li>
+          <li>Express = base fee + weight × fee/unit; weight hiện là số lượng item ước tính.</li>
+          <li>Không có carrier/payment thật; không có outbox hoặc retry bền vững cho event handler.</li>
+          <li>Test unit bao phủ handler, payload, phí Fixed/Express và chọn strategy theo cấu hình.</li>
+        </ul>
+        <p>Chi tiết sơ đồ và đối chiếu pattern: <strong>docs/part-e-architecture.md</strong></p>
+      </section>
+
+      <footer>
+        <span id="counter">1 / 5</span>
+        <div><button id="prev" type="button" aria-label="Slide trước">←</button>
+          <button id="next" type="button" aria-label="Slide tiếp">→</button></div>
+      </footer>
+    </main>
+    <script>
+      const slides = [...document.querySelectorAll('.slide')]
+      const counter = document.querySelector('#counter')
+      let active = 0
+      function show(index) {
+        active = (index + slides.length) % slides.length
+        slides.forEach((slide, i) => slide.classList.toggle('active', i === active))
+        counter.textContent = `${active + 1} / ${slides.length}`
+      }
+      document.querySelector('#prev').addEventListener('click', () => show(active - 1))
+      document.querySelector('#next').addEventListener('click', () => show(active + 1))
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowRight' || event.key === ' ') show(active + 1)
+        if (event.key === 'ArrowLeft') show(active - 1)
+      })
+    </script>
+  </body>
+</html>

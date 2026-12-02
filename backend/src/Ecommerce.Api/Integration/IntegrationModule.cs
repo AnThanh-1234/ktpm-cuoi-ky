@@ -13,6 +13,14 @@ public static class IntegrationModule
             throw new InvalidOperationException(
                 $"AppMode '{mode}' chưa được hỗ trợ; hiện chỉ có Mock (MockIntegrationKit).");
 
+        var feeStrategy = (config["Shipping:FeeStrategy"] ?? "Fixed").Trim();
+        if (!feeStrategy.Equals("Fixed", StringComparison.OrdinalIgnoreCase)
+            && !feeStrategy.Equals("Express", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"Shipping fee strategy '{feeStrategy}' is not supported. Use 'Fixed' or 'Express'.");
+        }
+
         services.AddScoped<IIntegrationKit, MockIntegrationKit>();
         services.AddScoped(sp => sp.GetRequiredService<IIntegrationKit>().CreateShippingProvider());
         services.AddScoped(sp => sp.GetRequiredService<IIntegrationKit>().CreateNotificationChannel());
