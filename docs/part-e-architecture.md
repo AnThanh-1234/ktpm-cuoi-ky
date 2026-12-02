@@ -182,8 +182,12 @@ classDiagram
   nhưng chưa được dùng để đăng ký DI.
 - **Adapter:** `MockCarrierProvider` hiện thực `IShippingProvider` và cung cấp quote, tạo shipment, tracking
   theo contract nội bộ. Đây là adapter mô phỏng; chưa bọc API hãng vận chuyển thật.
-- **Strategy:** `MockIntegrationKit` chọn `Fixed` hoặc `Express` theo `Shipping:FeeStrategy`. `Express`
-  tính `ExpressBaseFee + Weight × ExpressFeePerWeightUnit`; weight hiện được gửi từ số lượng dòng hàng, không
+- **Strategy:** `MockIntegrationKit` chọn `Fixed` hoặc `Express` theo cấu hình toàn hệ thống
+  `Shipping:FeeStrategy` khi ứng dụng khởi động; lựa chọn này áp dụng cho mọi khách hàng và khách hàng
+  không tự chọn strategy trong request. Có thể đổi strategy bằng cấu hình lúc triển khai/chạy ứng dụng,
+  nhưng hiện chưa hỗ trợ chọn riêng theo từng đơn/khách như kế hoạch nêu. Giá trị không hỗ trợ bị từ chối
+  ngay khi đăng ký dịch vụ lúc khởi động. `Express` tính
+  `ExpressBaseFee + Weight × ExpressFeePerWeightUnit`; weight hiện được gửi từ số lượng dòng hàng, không
   phải số kg đo thực tế.
 
 ## 6. So sánh các pattern phần E

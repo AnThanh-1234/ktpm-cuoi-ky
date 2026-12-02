@@ -13,7 +13,7 @@
 | Catalog + Inventory (B) | ✅ ~95% | Biến thể SKU nối đến giỏ, đơn, kho; upload ảnh; trang seller và đơn của seller; giao diện cửa hàng mới (PR #13) |
 | Cart + Promotion (C) | ✅ ~90% | Giỏ theo biến thể, voucher lưu DB, admin CRUD `/admin/vouchers`, xem trước `/promotions/apply`, seed DEMO10/DEMOSHIP. Thiếu UI quản trị voucher |
 | Ordering + Payment (D) | ✅ ~95% | Idempotency-Key, `OrderPlaced` sau thanh toán, `tracking_id`, trang kết quả thanh toán |
-| Shipping + Notification + Integration (E) | ✅ 100% | Thông báo InApp + chuông, vận đơn mock khi xác nhận đơn, admin FE; Bridge có hai loại tin, Shipping Strategy có Fixed và Express; tài liệu kiến trúc và slide đã bổ sung |
+| Shipping + Notification + Integration (E) | 🟡 ~95% | Chức năng và tài liệu kiến trúc hoàn tất; đã có slide HTML, chưa hoàn thiện/đối chiếu định dạng slide cuối cùng theo yêu cầu báo cáo |
 | Frontend | ✅ ~90% | Auth, catalog, seller, giỏ, checkout, đơn, admin (người dùng, sản phẩm, đơn), hồ sơ, avatar menu |
 | **Cả dự án (luồng demo)** | **~90%** | Luồng mua hàng chạy đến cuối; phần còn lại chủ yếu là tài liệu và báo cáo |
 
@@ -71,7 +71,7 @@
 | B | hướng dẫn + 3 sơ đồ | slide |
 | C | `docs/cart-promotion/API.md`, `REVIEW.md` | sơ đồ Decorator/Strategy, mục đối chiếu pattern, slide |
 | D | hướng dẫn, Process view, viva | slide |
-| E | `docs/part-e-architecture.md`, `docs/part-e-slides.html` | ✅ Deployment view, use case, sơ đồ Bridge/Abstract Factory/Adapter, mục đối chiếu pattern, slide HTML |
+| E | `docs/part-e-architecture.md`, `docs/part-e-slides.html` | 🟡 Deployment view, use case, sơ đồ Bridge/Abstract Factory/Adapter và đối chiếu pattern đã có; slide hiện là HTML, cần xác nhận/hoàn thiện đúng định dạng nộp |
 
 **Code**
 1. C: trang quản trị voucher ở FE (API đã có).

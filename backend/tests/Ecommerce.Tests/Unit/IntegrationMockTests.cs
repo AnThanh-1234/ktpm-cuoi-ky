@@ -182,6 +182,21 @@ public class IntegrationMockTests
         Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddIntegrationKit(config));
     }
 
+    [Fact]
+    public void Unsupported_shipping_fee_strategy_is_rejected_during_registration()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["AppMode"] = "Mock",
+            ["Shipping:FeeStrategy"] = "Unknown",
+        }).Build();
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => new ServiceCollection().AddIntegrationKit(config));
+
+        Assert.Contains("Shipping fee strategy 'Unknown' is not supported", exception.Message);
+    }
+
     private static MockIntegrationKit Kit(IConfiguration config)
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
