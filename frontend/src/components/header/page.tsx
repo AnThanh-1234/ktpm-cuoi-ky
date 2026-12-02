@@ -18,17 +18,18 @@ export default function Header() {
 
   return (
     <Box component="header" sx={styles.header}>
-      <Box sx={[styles.inner, header.isCustomer && styles.customerInner]}>
+      <Box sx={styles.inner}>
         <Link href={routes.home.path} style={{ textDecoration: 'none' }}>
           <Typography variant="h4" sx={styles.brand}>
             {trans(Lang.header.brand)}
           </Typography>
         </Link>
 
-        <Box sx={[styles.actions, header.isCustomer && styles.customerActions]}>
+        <Box sx={styles.actions}>
           <Select
             size="small"
             value={header.locale}
+            inputProps={{ 'aria-label': trans(Lang.items.language) }}
             onChange={(e) => header.changeLocale(e.target.value)}
             sx={styles.locale}
           >

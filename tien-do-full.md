@@ -12,7 +12,7 @@
 | Ordering + Payment (D) | ~90% ✅ | từ ~70%: PR #5 đã sửa 2 lỗi nghiêm trọng và merge | Còn kiểm tra FE (PaymentResult, CancelDialog, seller xem đơn) |
 | Catalog + Inventory (B) | ~85% 🟡 | từ ~5%: backend + FE xong trên nhánh | Còn `seller/SellerOrdersPage`; chờ mở PR và merge |
 | Shipping + Notification + Integration (E) | ~40% | — | Mock + DI xong; thiếu service, handler, FE |
-| Cart + Promotion (C) | 🟡 Đã triển khai Cart, Promotion và kho voucher | Cart theo SKU, chọn dòng, kiểm tra giỏ mới nhất, preview, Admin CRUD và Customer claim/lưu voucher | Cần phối hợp D để kiểm tra quyền sử dụng, ghi tiêu thụ voucher và ràng buộc phiên bản giỏ với Checkout. Xem `docs/cart-promotion-progress.md`. |
+| Cart + Promotion (C) | 🟡 Đã triển khai Cart, preview theo claim và kho voucher | Có contract giữ, tiêu thụ và nhả claim theo Order ID, cùng test browser dùng đăng nhập thật | D cần nối contract với tạo đơn, xác nhận, hủy và thanh toán. Xem `docs/cart-promotion-progress.md`. |
 | Frontend | ~50% | từ ~15% | Auth, Admin users, Checkout/Orders (D, đã merge), Catalog + Seller (nhánh) |
 | **Cả dự án (luồng demo)** | **~55%** | từ ~35% | Luồng mua hàng chưa chạy được do thiếu Cart/Shipping/Promotion |
 

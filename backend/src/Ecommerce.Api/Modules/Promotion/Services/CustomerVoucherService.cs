@@ -9,6 +9,15 @@ namespace Ecommerce.Api.Modules.Promotion.Services;
 
 public sealed class CustomerVoucherService(AppDbContext db, TimeProvider clock)
 {
+    internal async Task EnsureAvailableClaimAsync(Guid customerId, string code, CancellationToken ct)
+    {
+        code = CustomerVoucherCheckout.Normalize(code);
+        if (!await db.Set<CustomerVoucher>().AsNoTracking().AnyAsync(v =>
+            v.CustomerId == customerId && v.VoucherCode == code &&
+            v.UsedAt == null && v.OrderId == null, ct))
+            throw CustomerVoucherCheckout.InvalidVoucher();
+    }
+
     public async Task<IReadOnlyList<CustomerVoucherDto>> ListAsync(Guid customerId, bool saved, CancellationToken ct)
     {
         var now = clock.GetUtcNow();

@@ -47,10 +47,12 @@ public sealed class PromotionApiTests
         using var admin = app.CreateClient();
         using var seller = app.CreateClient();
         using var customer = app.CreateClient();
+        using var other = app.CreateClient();
         using var guest = app.CreateClient();
         await Data(await admin.PostAsJsonAsync("/auth/login", new { email = "admin@shop.local", password = "Admin@123456" }));
         await Register(seller, "Seller");
         await Register(customer, "Customer");
+        await Register(other, "Customer");
         const string vouchers = "/admin/vouchers";
         const string apply = "/promotions/apply";
         var request = new { voucherCode = " fReE20 ", address = "30 Test Street" };
@@ -72,6 +74,11 @@ public sealed class PromotionApiTests
             categoryId = category.GetProperty("id").GetGuid(), name = "Promotion item", description = "Promotion item description", price = 50m, stock = 5
         }));
         await Data(await customer.PostAsJsonAsync("/cart/items", new { productId = product.GetProperty("id").GetGuid(), quantity = 2 }));
+        await Data(await other.PostAsJsonAsync("/cart/items", new { productId = product.GetProperty("id").GetGuid(), quantity = 2 }));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await customer.PostAsJsonAsync(apply, request)).StatusCode);
+        const string savedPath = "/promotions/vouchers/saved";
+        await Data(await customer.PostAsJsonAsync("/promotions/vouchers/claim", new { code = "FREE20" }));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await other.PostAsJsonAsync(apply, request)).StatusCode);
 
         var freeShip = await Data(await customer.PostAsJsonAsync(apply, request));
         Assert.Equal(100m, freeShip.GetProperty("subtotal").GetDecimal());
@@ -79,6 +86,7 @@ public sealed class PromotionApiTests
         Assert.True(fee > 0m);
         Assert.Equal(fee, freeShip.GetProperty("promotion").GetProperty("shippingDiscount").GetDecimal());
         Assert.Equal(100m, freeShip.GetProperty("promotion").GetProperty("finalPrice").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, (await Data(await customer.GetAsync(savedPath)))[0].GetProperty("usedAt").ValueKind);
 
         var updated = await Data(await admin.PutAsJsonAsync(vouchers + "/FREE20", new { kind = "Fixed", value = 20m, freeShipping = true }));
         Assert.Equal(nameof(VoucherDiscountKind.Fixed), updated.GetProperty("kind").GetString());
@@ -86,11 +94,21 @@ public sealed class PromotionApiTests
         Assert.Equal(20m, combined.GetProperty("itemsDiscount").GetDecimal());
         Assert.Equal(80m, combined.GetProperty("finalPrice").GetDecimal());
 
-        Assert.Equal(HttpStatusCode.OK, (await admin.DeleteAsync(vouchers + "/FREE20")).StatusCode);
+        await Data(await admin.PutAsJsonAsync(vouchers + "/FREE20", new { kind = "Fixed", value = 20m, isActive = false }));
         using var invalid = await customer.PostAsJsonAsync(apply, request);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, invalid.StatusCode);
         var error = await invalid.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("MSE10002", error.GetProperty("message").GetProperty("voucherCode").GetProperty("code").GetString());
+        await Data(await admin.PutAsJsonAsync(vouchers + "/FREE20",
+            new { kind = "Fixed", value = 20m, expiresAt = DateTimeOffset.UtcNow.AddDays(-1) }));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await customer.PostAsJsonAsync(apply, request)).StatusCode);
+        await Data(await admin.PutAsJsonAsync(vouchers + "/FREE20", new { kind = "Fixed", value = 20m }));
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var claim = await db.Set<CustomerVoucher>().SingleAsync();
+        db.Entry(claim).Property(v => v.UsedAt).CurrentValue = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync();
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await customer.PostAsJsonAsync(apply, request)).StatusCode);
     }
 
     [Fact]

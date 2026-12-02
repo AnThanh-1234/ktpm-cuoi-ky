@@ -9,7 +9,8 @@ namespace Ecommerce.Api.Modules.Promotion.Services;
 public sealed class PromotionPreviewService(
     ICartService cartService,
     IPromotionService promotionService,
-    IShippingService shippingService)
+    IShippingService shippingService,
+    CustomerVoucherService vouchers)
 {
     public async Task<PromotionPreview> ApplyAsync(Guid customerId, ApplyPromotionRequest request, CancellationToken ct)
     {
@@ -20,6 +21,7 @@ public sealed class PromotionPreviewService(
         var cart = await cartService.GetCartAsync(customerId, ct);
         if (cart.Items.Count == 0) throw ApiException.BadRequest(MessageCodes.EmptyCart);
         if (cart.Items.Any(i => !i.IsAvailable)) throw ApiException.BadRequest(MessageCodes.OutOfStock, "product");
+        await vouchers.EnsureAvailableClaimAsync(customerId, code, ct);
 
         // Use the same quote inputs as CheckoutFacade. The preview does not create an order or a shipment.
         var shipment = new ShipmentRequest(Guid.NewGuid(), address, cart.TotalQuantity);

@@ -83,12 +83,25 @@ try {
     await card.getByRole('button', { name: 'Nhận voucher' }).count(),
     0,
   )
-  assert.equal(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-    true,
-  )
+  for (const width of [320, 360, 390, 430, 768, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    const layout = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      viewport: document.documentElement.clientWidth,
+    }))
+    assert.ok(
+      layout.scroll <= layout.viewport,
+      `Overflow at ${width}: ${JSON.stringify(layout)}`,
+    )
+    assert.equal(await page.getByRole('combobox').first().isVisible(), true)
+    assert.equal(
+      await page.getByRole('tab', { name: /đã lưu/i }).isVisible(),
+      true,
+    )
+    console.log(
+      `PASS: Wallet layout at ${width}px (${layout.scroll}/${layout.viewport}).`,
+    )
+  }
   console.log(
     'PASS: live Customer claim and wallet persistence after reload in Vietnamese at 390px.',
   )

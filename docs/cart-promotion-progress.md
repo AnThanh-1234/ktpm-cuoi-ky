@@ -196,3 +196,10 @@ Backend build và 180/180 test đạt, gồm test hợp đồng Cart, quyền Cu
 Bài smoke test qua HTTP trên PostgreSQL đã xác nhận thêm dồn hai lần, preview `DEMO10`, tạo đơn COD, đọc đơn và dọn giỏ trong luồng tuần tự.
 
 Bộ browser chung đạt Admin 38/38 và Catalog 34/34. Auth đạt 24/25 vì một ca còn yêu cầu chữ “chào mừng” ở trang chủ Catalog. Assertion này nằm ngoài phạm vi C.
+
+## Review PR #15
+
+- Preview kiểm tra claim của Customer hiện tại và không ghi `UsedAt`. Promotion cung cấp contract giữ, tiêu thụ và nhả claim theo Order ID. Các điểm gọi COD/MoMo trong Checkout và Order confirmation vẫn chờ Developer D. Xem [hướng dẫn tích hợp](cart-promotion/API.md#contract-nội-bộ-cho-developer-d).
+- Header xuống dòng theo chiều rộng và giữ bộ chọn ngôn ngữ. Browser Cart/Wallet đăng nhập qua Identity thật, dữ liệu tách theo tài khoản test.
+- Kiểm chứng PR #15 trên PostgreSQL 18.7 với `ecommerce_cart_pr15_test` và `ecommerce_cart_pr15_test_upgrade`. Migration cài mới/nâng cấp giữ claim cũ, snapshot khớp. Contract Promotion chịu được tám lần consume đồng thời cho cùng đơn và trả kết quả idempotent. Suite mặc định đạt 181/181.
+- Production build sạch, TypeScript và ESLint đạt với 0 lỗi, 198 cảnh báo. Browser Cart và Wallet với PostgreSQL thật đạt. Wallet không tràn ngang tại 320, 360, 390, 430, 768 và 1280 px. API regression COD, MoMo Mock và Admin CRUD đạt. COD/MoMo được kiểm tra với đơn không voucher trong lúc chờ tích hợp của D.

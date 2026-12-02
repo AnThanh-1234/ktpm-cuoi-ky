@@ -1,220 +1,153 @@
-import assert from 'node:assert/strict'
-import { FE, launch } from './lib.mjs'
+﻿import assert from 'node:assert/strict'
+import {
+  BE,
+  FE,
+  adminCookie,
+  launch,
+  loginViaUi,
+  post,
+  registerViaApi,
+  requireServers,
+  uniqueTag,
+} from './lib.mjs'
 
-// Browser UI regression with HTTP fixtures. Backend authorization and persistence are tested separately.
+await requireServers()
+const tag = uniqueTag()
+const firstEmail = `cart-${tag}@e2e.test`
+const secondEmail = `cart-other-${tag}@e2e.test`
+const sellerEmail = `cart-seller-${tag}@e2e.test`
+const code = `CART-${tag}`.toUpperCase()
+const itemName = `Cart shirt ${tag}`
+const admin = await adminCookie()
+assert.ok(admin, 'Development Admin login failed')
+const data = async (response) => {
+  const json = await response.json()
+  assert.equal(response.status, 200, JSON.stringify(json))
+  return json.data
+}
+
+for (const [email, role] of [
+  [firstEmail, 'Customer'],
+  [secondEmail, 'Customer'],
+  [sellerEmail, 'Seller'],
+]) {
+  await data(await registerViaApi({ name: 'Cart E2E', email, role }))
+}
+const sellerLogin = await post('/auth/login', {
+  email: sellerEmail,
+  password: 'Abcdef1!',
+})
+assert.equal(sellerLogin.status, 200)
+const seller = sellerLogin.headers
+  .getSetCookie()
+  .map((cookie) => cookie.split(';')[0])
+  .join('; ')
+const category = await data(
+  await post('/admin/categories', { name: `Cart ${tag}` }, admin),
+)
+const product = await data(
+  await post(
+    '/seller/products',
+    {
+      categoryId: category.id,
+      name: itemName,
+      description: 'Cart variants for Playwright regression',
+      price: 100,
+      variants: [
+        { sku: 'RED', price: 100, stock: 8, attributes: { Color: 'Red' } },
+        { sku: 'BLUE', price: 200, stock: 8, attributes: { Color: 'Blue' } },
+      ],
+    },
+    seller,
+  ),
+)
+await data(
+  await post('/admin/vouchers', { code, kind: 'Fixed', value: 10 }, admin),
+)
+
 const browser = await launch()
 try {
-  const context = await browser.newContext({
-    locale: 'en-US',
-    viewport: { width: 390, height: 844 },
-  })
-  const page = await context.newPage()
-  await context.addCookies([
-    { name: 'APP_TOKEN', value: 'browser-fixture', url: FE },
-  ])
-  const customerId = 'db324725-b356-403a-9dcc-5822cb2f4295'
-  const productId = 'a8e025d3-ddca-404c-bd59-9e165f0ea03e'
-  let malformed = true
-  let claimed = false
-  let rejectClaim = true
-  let rejectQuantity = false
-  let previewRequests = 0
-  const rows = [
-    {
-      productId,
-      variantId: 'red',
-      variantLabel: 'Red',
-      name: 'Shirt',
-      quantity: 1,
-      unitPrice: 100,
-      isAvailable: true,
-    },
-    {
-      productId,
-      variantId: 'blue',
-      variantLabel: 'Blue',
-      name: 'Shirt',
-      quantity: 1,
-      unitPrice: 200,
-      isAvailable: true,
-    },
-  ]
-  const voucher = {
-    code: 'SAVE',
-    kind: 'Fixed',
-    value: 10,
-    minimumSubtotal: 0,
-    expiresAt: null,
-    freeShipping: false,
-    isActive: true,
+  const first = await browser.newContext({ locale: 'vi-VN' })
+  const page = await first.newPage()
+  for (const path of ['/cart', '/vouchers']) {
+    await page.goto(FE + path)
+    assert.equal(new URL(page.url()).pathname, '/login')
   }
-  const wallet = () => ({
-    voucher,
-    status: claimed ? 'saved' : 'available',
-    claimedAt: claimed ? '2026-12-01T00:00:00Z' : null,
-    usedAt: null,
-  })
-  const cart = () => ({
-    customerId,
-    items: rows,
-    subtotal: rows.reduce(
-      (sum, item) => sum + item.quantity * item.unitPrice,
-      0,
-    ),
-    totalQuantity: rows.reduce((sum, item) => sum + item.quantity, 0),
-  })
-  await page.route(
-    /\/(user\/profile|cart(?:\/items\/[^?]+)?|promotions\/(?:apply|vouchers(?:\/saved|\/claim)?))(?:\?.*)?$/,
-    async (route) => {
-      const request = route.request()
-      if (
-        request.resourceType() === 'document' ||
-        !['xhr', 'fetch'].includes(request.resourceType())
-      )
-        return route.continue()
-      const url = new URL(request.url())
-      if (url.origin === new URL(FE).origin) return route.continue()
-      const data = (value) =>
-        route.fulfill({ json: { statusCode: 200, message: '', data: value } })
-      switch (url.pathname) {
-        case '/user/profile':
-          return data({
-            id: customerId,
-            name: 'Buyer',
-            role: 'Customer',
-            email: 'buyer@e2e.test',
-            language: 'en',
-          })
-        case '/cart':
-          return data(malformed ? undefined : cart())
-        case '/promotions/vouchers':
-          return data([wallet()])
-        case '/promotions/vouchers/saved':
-          return data(claimed ? [wallet()] : [])
-        case '/promotions/vouchers/claim':
-          if (rejectClaim)
-            return route.fulfill({
-              status: 400,
-              json: { message: { code: 'MSE10002' } },
-            })
-          assert.deepEqual(request.postDataJSON(), { code: 'SAVE' })
-          claimed = true
-          return data(wallet())
-        case '/promotions/apply':
-          previewRequests++
-          assert.deepEqual(Object.keys(request.postDataJSON()).sort(), [
-            'address',
-            'voucherCode',
-          ])
-          return data({
-            subtotal: 400,
-            shippingFee: 50,
-            promotion: {
-              itemsDiscount: 10,
-              shippingDiscount: 0,
-              finalPrice: 440,
-            },
-          })
-        default:
-          if (url.pathname === '/cart/items/' + productId) {
-            const index = rows.findIndex(
-              (row) => row.variantId === url.searchParams.get('variantId'),
-            )
-            assert.ok(index >= 0)
-            if (request.method() === 'DELETE') rows.splice(index, 1)
-            else {
-              if (rejectQuantity)
-                return route.fulfill({
-                  status: 400,
-                  json: { message: { code: 'MSE10001' } },
-                })
-              rows[index].quantity = request.postDataJSON().quantity
-            }
-            return data(cart())
-          }
-          return route.continue()
-      }
-    },
+  await loginViaUi(page, firstEmail)
+  const authCookie = (await first.cookies()).find(
+    ({ name }) => name === 'APP_TOKEN',
   )
-
-  await page.goto(FE + '/en/cart')
+  assert.ok(authCookie?.httpOnly, 'Expected the actual HttpOnly access cookie')
+  const cookie = (await first.cookies())
+    .map(({ name, value }) => `${name}=${value}`)
+    .join('; ')
+  for (const variant of product.variants) {
+    await data(
+      await post(
+        '/cart/items',
+        { productId: product.id, variantId: variant.id, quantity: 1 },
+        cookie,
+      ),
+    )
+  }
+  await page.goto(FE + '/cart')
+  const checkout = page.getByRole('button', { name: 'Đặt hàng', exact: true })
+  const blue = page.getByRole('checkbox', { name: /Color: Blue/ })
+  await blue.uncheck()
+  assert.equal(await checkout.isDisabled(), true)
+  await page.getByRole('checkbox', { name: 'Chọn tất cả sản phẩm' }).check()
+  await page.getByRole('button', { name: 'Tăng số lượng' }).first().click()
+  await page.getByText(/Tổng số lượng: 3/).waitFor()
+  await page.getByRole('textbox', { name: 'Mã voucher' }).fill(code)
   await page
-    .getByRole('alert')
-    .filter({ has: page.getByRole('button', { name: /retry|try again/i }) })
-    .waitFor()
-  malformed = false
-  await page.getByRole('button', { name: /retry|try again/i }).click()
-  const all = page.getByRole('checkbox', { name: 'Select all items' })
-  const blue = page.getByRole('checkbox', { name: 'Shirt Blue' })
-  const checkout = page.getByRole('button', { name: 'Checkout', exact: true })
-  await blue.uncheck()
-  assert.equal(await checkout.isDisabled(), true)
-  assert.match(await page.getByText(/^Subtotal:/).innerText(), /100/)
-  await all.check()
-  await all.uncheck()
-  assert.equal(await checkout.isDisabled(), true)
-  await all.check()
-  rows[0].quantity = 2
-  await checkout.click()
-  await page.getByRole('button', { name: 'Confirm selection' }).click()
-  assert.match(page.url(), /\/cart$/)
-  await page.getByLabel('Voucher code').fill('SAVE')
-  await page.getByLabel('Delivery address').fill('123 Test Road')
-  await page.getByRole('button', { name: 'Preview discount' }).click()
-  await page.getByText(/Estimated total:.*440/).waitFor()
-  await page.getByLabel('Delivery address').fill('456 Test Road')
-  assert.equal(await page.getByText(/Estimated total:/).count(), 0)
-  assert.equal(previewRequests, 1)
-  await blue.uncheck()
-  assert.equal(await page.getByLabel('Voucher code').count(), 0)
+    .getByRole('textbox', { name: 'Địa chỉ giao hàng' })
+    .fill('123 Test Road')
+  await page.getByRole('button', { name: 'Xem trước giảm giá' }).click()
+  await page.getByRole('alert').first().waitFor()
+  assert.equal(await page.getByText(/Tổng tiền ước tính/).count(), 0)
+
+  await page.goto(FE + '/vouchers')
+  const card = page.getByText(code, { exact: true }).locator('..')
+  await card.getByRole('button', { name: 'Nhận voucher' }).click()
+  await page.getByText('Đã lưu voucher.').waitFor()
   await page.reload()
-  await blue.waitFor()
-  assert.equal(await blue.isChecked(), true)
-  assert.equal(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-    true,
-  )
-  await page.getByRole('button', { name: 'Increase quantity' }).first().click()
-  await page.getByText(/^Subtotal:.*500/).waitFor()
-  assert.deepEqual(
-    rows.map((row) => row.quantity),
-    [3, 1],
-  )
-  rejectQuantity = true
-  await page.getByRole('button', { name: 'Increase quantity' }).first().click()
-  await page.getByText('Error: out of stock').waitFor()
-  assert.deepEqual(
-    rows.map((row) => row.quantity),
-    [3, 1],
-  )
-  await page.getByRole('button', { name: 'Remove', exact: true }).last().click()
-  await blue.waitFor({ state: 'detached' })
-  await page.getByText(/^Subtotal:.*300/).waitFor()
-  await checkout.click()
-  await page.waitForURL('**/checkout')
+  await page.getByRole('tab', { name: 'Voucher đã lưu' }).click()
+  await page.getByText(code, { exact: true }).waitFor()
 
-  await page.getByRole('button', { name: 'Vouchers', exact: true }).click()
-  const claim = page.getByRole('button', { name: 'Claim voucher' })
-  await claim.click()
+  const second = await browser.newContext({ locale: 'vi-VN' })
+  const other = await second.newPage()
+  await loginViaUi(other, secondEmail)
+  await other.goto(FE + '/vouchers')
+  await other.getByRole('tab', { name: 'Voucher đã lưu' }).click()
+  await other.getByText('Nhóm này chưa có voucher.').waitFor()
+  assert.equal(await other.getByText(code, { exact: true }).count(), 0)
+  await second.close()
+
+  await page.goto(FE + '/cart')
+  await page.getByRole('textbox', { name: 'Mã voucher' }).fill(code)
   await page
-    .getByText('Could not load or save vouchers. Please try again.')
+    .getByRole('textbox', { name: 'Địa chỉ giao hàng' })
+    .fill('123 Test Road')
+  await page.getByRole('button', { name: 'Xem trước giảm giá' }).click()
+  await page.getByText(/Tổng tiền ước tính/).waitFor()
+  await page
+    .getByRole('textbox', { name: 'Địa chỉ giao hàng' })
+    .fill('456 Test Road')
+  assert.equal(await page.getByText(/Tổng tiền ước tính/).count(), 0)
+  await page.getByRole('button', { name: 'Xóa', exact: true }).first().click()
+  await page
+    .getByRole('checkbox', { name: new RegExp(itemName) })
+    .first()
     .waitFor()
-  rejectClaim = false
-  await claim.click()
-  await page.getByText('Voucher saved.').waitFor()
-  await page.getByRole('tab', { name: 'Saved vouchers' }).click()
-  await page.getByText('SAVE', { exact: true }).waitFor()
-  assert.equal(await claim.count(), 0)
-  assert.equal(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-    true,
+  await page.getByText(/Tổng số lượng: 1$/).waitFor()
+  const saved = await data(
+    await fetch(BE + '/promotions/vouchers/saved', {
+      headers: { Cookie: cookie },
+    }),
   )
+  assert.equal(saved.find((claim) => claim.voucher.code === code).usedAt, null)
   console.log(
-    'PASS: malformed Cart, selection and reload, stale Cart confirmation, preview invalidation, and Customer Voucher Wallet at 390px.',
+    'PASS: authenticated Cart and Wallet, per-customer claims, SKU updates, preview ownership and invalidation.',
   )
 } finally {
   await browser.close()
