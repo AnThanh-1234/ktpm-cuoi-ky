@@ -4,6 +4,7 @@ using Ecommerce.Api.Common.Persistence;
 using Ecommerce.Api.Modules.Identity.Contracts;
 using Ecommerce.Api.Modules.Identity.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Ecommerce.Api.Modules.Identity.Services;
 
@@ -18,7 +19,7 @@ public sealed class UserListQuery : PageOptions
 }
 
 /// <summary>Quản lý người dùng cho Admin: danh sách, khóa/mở khóa.</summary>
-public sealed class UserAdminService(AppDbContext db)
+public sealed class UserAdminService(AppDbContext db, IMemoryCache cache)
 {
     private DbSet<User> Users => db.Set<User>();
 
@@ -47,5 +48,6 @@ public sealed class UserAdminService(AppDbContext db)
 
         user.SetLocked(locked);
         await db.SaveChangesAsync(ct);
+        cache.Remove(IdentityModule.LockedCacheKey(id));   // khóa/mở có hiệu lực ngay, không chờ hết TTL
     }
 }

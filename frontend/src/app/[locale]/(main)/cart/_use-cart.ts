@@ -5,6 +5,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { notifyCartUpdated } from '@/components/header'
 import { Lang } from '@/i18n/lang'
 import apiClient from '@/shared/api-client'
 import { PathApi } from '@/shared/constants'

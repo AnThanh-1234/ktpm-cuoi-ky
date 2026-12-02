@@ -66,29 +66,44 @@ export default function OrdersPage() {
           <Alert severity="info">{trans(Lang.orders.empty)}</Alert>
         ) : (
           orders.map((order) => (
-            <Card key={order.id} sx={{ p: 2 }}>
+            <Card
+              key={order.id}
+              sx={{ p: 2.5, borderRadius: '3px', border: '1px solid #e8e8e8' }}
+            >
               <Stack
-                direction="row"
+                direction={{ xs: 'column', sm: 'row' }}
                 spacing={2}
                 justifyContent="space-between"
-                alignItems="center"
+                alignItems={{ xs: 'flex-start', sm: 'center' }}
               >
                 <Box>
-                  <Typography variant="h6">
+                  <Typography
+                    variant="h6"
+                    sx={{ fontWeight: 700, fontSize: '1rem' }}
+                  >
                     {trans(Lang.orders.detail)} · {order.id.slice(0, 8)}
                   </Typography>
-                  <Typography variant="body2">
+                  <Typography variant="body2" color="text.secondary">
                     {new Date(order.createdAt).toLocaleString(locale)}
                   </Typography>
-                  <Typography>
-                    {order.total.toLocaleString()} ·{' '}
+                  <Typography
+                    sx={{ color: '#ee4d2d', fontWeight: 700, mt: 0.5 }}
+                  >
+                    {order.total.toLocaleString()} ₫ ·{' '}
                     {order.paymentMethod.toUpperCase()}
                   </Typography>
                 </Box>
-                <Chip label={order.status} />
-                <MuiButton component={Link} href={PathApi.order(order.id)}>
-                  {trans(Lang.orders.view_detail)}
-                </MuiButton>
+                <Stack direction="row" spacing={1.5} alignItems="center">
+                  <Chip label={order.status} size="small" />
+                  <MuiButton
+                    variant="outlined"
+                    size="small"
+                    component={Link}
+                    href={PathApi.order(order.id)}
+                  >
+                    {trans(Lang.orders.view_detail)}
+                  </MuiButton>
+                </Stack>
               </Stack>
             </Card>
           ))

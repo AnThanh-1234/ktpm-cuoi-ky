@@ -139,8 +139,8 @@ export default function OrderDetailPage() {
               {trans(Lang.orders.discount)}:{' '}
               {(order.itemsDiscount + order.shippingDiscount).toLocaleString()}
             </Typography>
-            <Typography variant="h6">
-              {trans(Lang.orders.total)}: {order.total.toLocaleString()}
+            <Typography variant="h6" sx={{ color: '#ee4d2d', fontWeight: 700 }}>
+              {trans(Lang.orders.total)}: {order.total.toLocaleString()} ₫
             </Typography>
             {order.status === OrderStatus.PENDING && (
               <MuiButton

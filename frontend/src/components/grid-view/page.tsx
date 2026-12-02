@@ -24,24 +24,42 @@ export default function GridView<T>({
   gap,
   onPageChange,
   emptyMessage,
+  loading = false,
+  skeletonCount = 10,
+  renderSkeleton,
   containerSx,
 }: IGridViewProps<T>) {
   const paged = isPaginate<T>(data)
   const items = paged ? data.data : data
+  const showInitialSkeleton = loading && !data && Boolean(renderSkeleton)
 
   return (
     <Stack gap={pxToRem(15)} sx={containerSx}>
       {paged && <RecordSummary pageInfo={data} />}
 
-      {items?.length ? (
+      {showInitialSkeleton && renderSkeleton ? (
         <Box sx={(theme) => styles.grid(theme, columns, gap)}>
+          {Array.from({ length: skeletonCount }, (_, i) => (
+            <Fragment key={`skeleton-${i}`}>{renderSkeleton(i)}</Fragment>
+          ))}
+        </Box>
+      ) : items?.length ? (
+        <Box
+          sx={[
+            (theme) => styles.grid(theme, columns, gap),
+            loading && {
+              opacity: 0.6,
+              transition: 'opacity 150ms ease',
+            },
+          ]}
+        >
           {items.map((item, i) => (
             <Fragment key={getKey ? getKey(item, i) : i}>
               {renderItem(item, i)}
             </Fragment>
           ))}
         </Box>
-      ) : (
+      ) : loading ? null : (
         <Empty message={emptyMessage} />
       )}
 

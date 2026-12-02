@@ -128,7 +128,7 @@ export default function DataTable<T>({ data, ...props }: DataTableProps<T>) {
                     ]}
                   >
                     <Box sx={(theme) => styles.icon(theme, isExpanded)}>
-                      <ArrowIcon fillColor="#fff" />
+                      <ArrowIcon fillColor="#555555" />
                     </Box>
                   </TableCell>
                 )}

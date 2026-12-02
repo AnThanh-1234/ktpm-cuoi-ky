@@ -91,14 +91,16 @@ export default function SellerProducts() {
     >
       <Box sx={styles.container}>
         <Box sx={styles.filters}>
-          <Input
-            sx={styles.search}
-            name="keyword"
-            label={trans(Lang.seller_products.search)}
-            maxLength={100}
-            value={sp.keyword}
-            onChange={sp.setKeyword}
-          />
+          <Box sx={styles.search}>
+            <Input
+              name="keyword"
+              isRequired={false}
+              label={trans(Lang.seller_products.search)}
+              maxLength={100}
+              value={sp.keyword}
+              onChange={sp.setKeyword}
+            />
+          </Box>
           {sp.data && (
             <Typography variant="c3" sx={styles.total}>
               {trans(Lang.catalog.total, [sp.data.totalItem])}

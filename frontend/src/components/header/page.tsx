@@ -5,127 +5,134 @@
 'use client'
 
 import { Box, MenuItem, Select, Typography } from '@mui/material'
+import { Suspense } from 'react'
 import { Link, routes } from '@/app/routes'
-import Constants from '@/shared/constants'
+import NotificationBell from '@/components/notification-bell'
 import { Lang } from '@/i18n/lang'
+import Constants from '@/shared/constants'
 import { trans } from '@/shared/utils'
-import { pushScreen } from '@/shared/utils.router'
-import { Button } from '@/components/buttons'
-import { styles, useHeader } from '.'
+import { CustomerHeaderMenu } from './_customer-menu'
+import { StoreBrandIcon } from './_icons'
+import { RoleNavLinks } from './_role-nav'
+import { HeaderSearchBar } from './_search-bar'
+import { styles } from './_styles'
+import { useHeader } from './_use-header'
 
-export default function Header() {
+function HeaderContent() {
   const header = useHeader()
 
   return (
     <Box component="header" sx={styles.header}>
-      <Box sx={styles.inner}>
-        <Link href={routes.home.path} style={{ textDecoration: 'none' }}>
-          <Typography variant="h4" sx={styles.brand}>
+      <Box sx={styles.topBarWrap}>
+        <Box sx={styles.topBarInner}>
+          <Typography component="span" sx={styles.tagline}>
+            {trans(Lang.header.tagline)}
+          </Typography>
+
+          <Box sx={styles.topRight}>
+            <Select
+              size="small"
+              value={header.locale}
+              onChange={(e) => header.changeLocale(e.target.value)}
+              sx={styles.localeSelect}
+              inputProps={{ 'aria-label': trans(Lang.items.language) }}
+            >
+              {Constants.localeOptions.map((option) => (
+                <MenuItem key={option.value} value={option.value}>
+                  {trans(option.label)}
+                </MenuItem>
+              ))}
+            </Select>
+
+            {!header.mounted ? null : !header.isLogged ? (
+              <Box sx={styles.authLinks}>
+                <Box
+                  component="button"
+                  type="button"
+                  onClick={() => header.navigate(routes.register.path)}
+                  sx={styles.topLinkBtn}
+                >
+                  {trans(Lang.register.name)}
+                </Box>
+                <Box sx={styles.topDivider} />
+                <Box
+                  component="button"
+                  type="button"
+                  onClick={() => header.navigate(routes.login.path)}
+                  sx={styles.topLinkBtn}
+                >
+                  {trans(Lang.login.name)}
+                </Box>
+              </Box>
+            ) : !header.isCustomer ? (
+              <Box sx={styles.staffAccountGroup}>
+                <Typography component="span" sx={styles.staffUserName}>
+                  {header.userInfo?.name}
+                </Typography>
+                <Box
+                  component="button"
+                  type="button"
+                  onClick={header.submitLogout}
+                  sx={styles.staffLogoutBtn}
+                >
+                  {trans(Lang.header.logout)}
+                </Box>
+              </Box>
+            ) : null}
+          </Box>
+        </Box>
+      </Box>
+
+      <Box sx={styles.mainInner}>
+        <Box component={Link} href={routes.home.path} sx={styles.brandLink}>
+          <StoreBrandIcon size={28} />
+          <Typography variant="h4" sx={styles.brandText}>
             {trans(Lang.header.brand)}
           </Typography>
-        </Link>
+        </Box>
 
-        <Box sx={styles.actions}>
-          <Select
-            size="small"
-            value={header.locale}
-            inputProps={{ 'aria-label': trans(Lang.items.language) }}
-            onChange={(e) => header.changeLocale(e.target.value)}
-            sx={styles.locale}
-          >
-            {Constants.localeOptions.map((o) => (
-              <MenuItem key={o.value} value={o.value}>
-                {trans(o.label)}
-              </MenuItem>
-            ))}
-          </Select>
+        {header.showSearchBar && (
+          <HeaderSearchBar
+            keyword={header.keyword}
+            categoryValue={header.selectedCategory}
+            categoryOptions={header.categoryOptions}
+            onKeywordChange={header.setKeyword}
+            onCategoryChange={header.handleCategoryChange}
+            onSubmit={header.submitSearch}
+          />
+        )}
 
-          {!header.mounted ? null : header.isLogged ? (
-            <>
-              {header.isAdmin && (
-                <Button
-                  type="ghost"
-                  size="small"
-                  onClick={() => pushScreen(routes.adminUsers.path)}
-                >
-                  {trans(Lang.header.admin_users)}
-                </Button>
-              )}
-              {header.isSeller && (
-                <>
-                  <Button
-                    type="ghost"
-                    size="small"
-                    onClick={() => pushScreen(routes.sellerProducts.path)}
-                  >
-                    {trans(Lang.header.seller_products)}
-                  </Button>
-                  <Button
-                    type="ghost"
-                    size="small"
-                    onClick={() => pushScreen(routes.sellerOrders.path)}
-                  >
-                    {trans(Lang.header.seller_orders)}
-                  </Button>
-                </>
-              )}
-              {header.isCustomer && (
-                <Button
-                  type="ghost"
-                  size="small"
-                  onClick={() => pushScreen(routes.orders.path)}
-                >
-                  {trans(Lang.header.orders)}
-                </Button>
-              )}
-              {header.isCustomer && (
-                <Button
-                  type="ghost"
-                  size="small"
-                  onClick={() => pushScreen(routes.cart.path)}
-                >
-                  {trans(Lang.cart.title)}
-                </Button>
-              )}
-              {header.isCustomer && (
-                <Button
-                  type="ghost"
-                  size="small"
-                  onClick={() => pushScreen(routes.vouchers.path)}
-                >
-                  {trans(Lang.wallet.title)}
-                </Button>
-              )}
-              <Typography variant="t2" sx={styles.userName}>
-                {header.userInfo?.name}
-              </Typography>
-              <Button
-                type="secondary"
-                size="small"
-                onClick={header.submitLogout}
-              >
-                {trans(Lang.header.logout)}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button
-                type="secondary"
-                size="small"
-                onClick={() => pushScreen(routes.login.path)}
-              >
-                {trans(Lang.login.name)}
-              </Button>
-              <Button
-                size="small"
-                onClick={() => pushScreen(routes.register.path)}
-              >
-                {trans(Lang.register.name)}
-              </Button>
-            </>
+        <Box sx={styles.rightZone}>
+          {header.mounted && header.isLogged && <NotificationBell />}
+
+          {header.mounted &&
+            header.isLogged &&
+            header.isCustomer &&
+            header.userInfo && (
+              <CustomerHeaderMenu
+                user={header.userInfo}
+                cartCount={header.cartCount}
+                onNavigate={header.navigate}
+                onLogout={header.submitLogout}
+              />
+            )}
+
+          {header.mounted && header.isLogged && !header.isCustomer && (
+            <RoleNavLinks
+              role={header.userInfo?.role}
+              onNavigate={header.navigate}
+            />
           )}
         </Box>
       </Box>
     </Box>
+  )
+}
+
+export default function Header() {
+  return (
+    <Suspense fallback={<Box component="header" sx={styles.header} />}>
+      <HeaderContent />
+    </Suspense>
   )
 }

@@ -6,6 +6,7 @@ using Ecommerce.Api.Modules.Identity.Entities;
 using Ecommerce.Api.Modules.Identity.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -15,6 +16,9 @@ public static class IdentityModule
 {
     private const string AuthFailure = "auth_failure";
     private const string Locked = "locked";
+    private static readonly TimeSpan LockedCacheTtl = TimeSpan.FromSeconds(30);
+
+    public static string LockedCacheKey(Guid id) => $"user-locked:{id}";
 
     public static IServiceCollection AddIdentityModule(this IServiceCollection services, IConfiguration config)
     {
@@ -24,10 +28,13 @@ public static class IdentityModule
                 "Jwt:Key phải có ít nhất 32 ký tự (đặt bằng user-secrets hoặc biến môi trường Jwt__Key).");
 
         services.Configure<JwtOptions>(config.GetSection("Jwt"));
+        PasswordHasher.Configure(config.GetValue("Auth:BcryptWorkFactor", PasswordHasher.DefaultWorkFactor));
+        services.AddMemoryCache();
         services.AddSingleton<TokenService>();
         services.AddScoped<AuthService>();
         services.AddScoped<UserAdminService>();
         services.AddScoped<ICurrentUser, CurrentUser>();
+        services.AddScoped<ISellerProfileReader, SellerProfileReader>();
 
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -57,10 +64,17 @@ public static class IdentityModule
                         var sub = ctx.Principal?.FindFirst("sub")?.Value;
                         if (!Guid.TryParse(sub, out var id)) { ctx.Fail("invalid sub"); return; }
 
-                        var db = ctx.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
-                        var locked = await db.Set<User>().AsNoTracking()
-                            .Where(u => u.Id == id).Select(u => (bool?)u.IsLocked)
-                            .FirstOrDefaultAsync(ctx.HttpContext.RequestAborted);
+                        // Cache 30s để không truy vấn DB ở MỌI request; SetLockedAsync xóa cache nên khóa có hiệu lực ngay.
+                        var sp = ctx.HttpContext.RequestServices;
+                        var cache = sp.GetRequiredService<IMemoryCache>();
+                        if (!cache.TryGetValue(LockedCacheKey(id), out bool? locked))
+                        {
+                            var db = sp.GetRequiredService<AppDbContext>();
+                            locked = await db.Set<User>().AsNoTracking()
+                                .Where(u => u.Id == id).Select(u => (bool?)u.IsLocked)
+                                .FirstOrDefaultAsync(ctx.HttpContext.RequestAborted);
+                            if (locked is not null) cache.Set(LockedCacheKey(id), locked, LockedCacheTtl);
+                        }
 
                         if (locked is null) ctx.Fail("user not found");
                         else if (locked == true)
@@ -120,7 +134,7 @@ public static class IdentityModule
         if (await db.Set<User>().AnyAsync(u => u.Email == email)) return;
 
         db.Set<User>().Add(User.Create(
-            seed["Name"] ?? "Admin", email, BCrypt.Net.BCrypt.HashPassword(password), Roles.Admin, LanguageService.Default));
+            seed["Name"] ?? "Admin", email, PasswordHasher.Hash(password), Roles.Admin, LanguageService.Default));
         await db.SaveChangesAsync();
     }
 }

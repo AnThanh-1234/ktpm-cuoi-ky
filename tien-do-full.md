@@ -1,118 +1,96 @@
-# Tiến độ đầy đủ so với kế hoạch 7 ngày (cập nhật chiều T2 30/11 — ngày 3)
+# Tiến độ đầy đủ so với kế hoạch 7 ngày (cập nhật 01/12 — ngày 4)
 
-**Nguồn:** `origin/main` tại `cc44df7` (đã gồm PR #3, #4, #5) và nhánh `feature/catalog-inventory` (backend + FE Catalog của B, chưa mở/merge PR).
-**Ký hiệu:** ✅ đã merge vào `main` · 🟡 có trên nhánh/PR chưa merge · ⬜ chưa làm.
-**Test:** `main` 112/112 đạt; nhánh `feature/catalog-inventory` 136/136 đạt. E2E trình duyệt: `auth`, `admin-users`, `catalog` (34/34 trên nhánh Catalog).
+**Nguồn:** `origin/main` tại `7705bd5` (đã gồm PR #3–#13).
+**Ký hiệu:** ✅ đã merge vào `main` · 🟡 làm một phần · ⬜ chưa làm.
+**Test:** `main` 181/181 đạt (xUnit, gồm NetArchTest, E2E Ordering qua WebApplicationFactory). E2E trình duyệt trong repo: `auth`, `admin-users`, `catalog`, `token-refresh`.
+**Đã chạy thật trên PostgreSQL (lúc review PR #11 và #13):** luồng đăng nhập → sản phẩm có biến thể → giỏ → voucher → checkout COD → trừ kho → idempotency → thông báo → vận đơn → hủy đơn hoàn kho (39/39 bước API), giỏ/checkout trên giao diện (12/12), admin (sản phẩm, đơn, chuông).
 
 ## 1. Tổng quan
 
-| Hạng mục | Tiến độ ước tính | Thay đổi so với báo cáo trước | Ghi chú |
-| :-- | :-- | :-- | :-- |
-| Hạ tầng + Identity (A) | ~100% | — | Xong và merge |
-| Ordering + Payment (D) | ~90% ✅ | từ ~70%: PR #5 đã sửa 2 lỗi nghiêm trọng và merge | Còn kiểm tra FE (PaymentResult, CancelDialog, seller xem đơn) |
-| Catalog + Inventory (B) | ~85% 🟡 | từ ~5%: backend + FE xong trên nhánh | Còn `seller/SellerOrdersPage`; chờ mở PR và merge |
-| Shipping + Notification + Integration (E) | ~40% | — | Mock + DI xong; thiếu service, handler, FE |
-| Cart + Promotion (C) | 🟡 Đã triển khai Cart, preview theo claim và kho voucher | Có contract giữ, tiêu thụ và nhả claim theo Order ID, cùng test browser dùng đăng nhập thật | D cần nối contract với tạo đơn, xác nhận, hủy và thanh toán. Xem `docs/cart-promotion-progress.md`. |
-| Frontend | ~50% | từ ~15% | Auth, Admin users, Checkout/Orders (D, đã merge), Catalog + Seller (nhánh) |
-| **Cả dự án (luồng demo)** | **~55%** | từ ~35% | Luồng mua hàng chưa chạy được do thiếu Cart/Shipping/Promotion |
-
-**Điều kiện chạy luồng demo** (đăng nhập → xem sản phẩm → giỏ → đặt đơn COD → xem đơn): đã có đăng nhập, xem sản phẩm (nhánh Catalog), và đặt đơn/xem đơn (D). Còn thiếu: `ICartService` (C), `IShippingService` (E), `IPromotionService` (C). Đến khi đó `POST /orders/checkout` vẫn trả 500.
+| Hạng mục | Tiến độ | Ghi chú |
+| :-- | :-- | :-- |
+| Hạ tầng + Identity (A) | ✅ ~100% | Thêm tối ưu đăng nhập/đăng xuất (mục 4) |
+| Catalog + Inventory (B) | ✅ ~95% | Biến thể SKU nối đến giỏ, đơn, kho; upload ảnh; trang seller và đơn của seller; giao diện cửa hàng mới (PR #13) |
+| Cart + Promotion (C) | ✅ ~90% | Giỏ theo biến thể, voucher lưu DB, admin CRUD `/admin/vouchers`, xem trước `/promotions/apply`, seed DEMO10/DEMOSHIP. Thiếu UI quản trị voucher; Developer D còn cần nối vòng đời voucher đã lưu vào Checkout/đơn hàng (tạo, xác nhận, hủy và thanh toán). |
+| Ordering + Payment (D) | ✅ ~95% | Idempotency-Key, `OrderPlaced` sau thanh toán, `tracking_id`, trang kết quả thanh toán |
+| Shipping + Notification + Integration (E) | ✅ ~85% | Thông báo InApp + chuông, vận đơn mock khi xác nhận đơn, admin FE. Còn mỏng: Bridge (1 loại tin), Shipping Strategy (1 loại phí) |
+| Frontend | ✅ ~90% | Auth, catalog, seller, giỏ, checkout, đơn, admin (người dùng, sản phẩm, đơn), hồ sơ, avatar menu |
+| **Cả dự án (luồng demo)** | **~90%** | Luồng mua hàng chạy đến cuối; phần còn lại chủ yếu là tài liệu và báo cáo |
 
 ## 2. Theo từng ngày của kế hoạch
 
-### Ngày 1 — Dựng khung
-
-| Việc | Trạng thái |
-| :-- | :-- |
-| A: solution, `Program.cs`, `AppDbContext`, PostgreSQL, CI build + test | ✅ |
-| A: `IEventBus`, `InMemoryEventBus`, `DomainEventInterceptor`; dựng `frontend/` từ base ssr-user | ✅ |
-| B, C, D, E: Contracts của module | ✅ |
-| C: nối OpenAPI với FE (`gen-api`), layout Admin | 🟡 `gen-api` đã sinh từ backend Development (file sinh ra bị `.gitignore`); giao diện Admin voucher chưa triển khai |
-| E: `IIntegrationKit` + `MockIntegrationKit` | ✅ (đã nối DI theo `AppMode`, có test) |
-
-### Ngày 2 — CRUD cơ bản
-
-| Việc | Trạng thái |
-| :-- | :-- |
-| A: đăng ký, đăng nhập JWT, 3 vai trò; FE login/register | ✅ |
-| B: CRUD sản phẩm + danh mục + tìm kiếm + chi tiết | 🟡 nhánh `feature/catalog-inventory` |
-| C: `CartService` thêm/xóa/sửa | ✅ |
-| D: Order model, `OrderStatus`, bảng chuyển trạng thái | ✅ |
-| E: phí ship cố định + `MockCarrierProvider` | ✅ |
-
-### Ngày 3 — Nghiệp vụ
-
-| Việc | Trạng thái |
-| :-- | :-- |
-| A: test ranh giới NetArchTest; API admin users (danh sách, khóa/mở khóa) | ✅ |
-| B: `Composite` danh mục; `StockService` trừ kho nguyên tử; API admin sản phẩm | 🟡 nhánh `feature/catalog-inventory` (trừ kho test 30 người mua song song không âm; Composite có test) |
-| C: voucher, `PriceDecorator` (Voucher, FreeShip), Strategy | ✅ Đã có Decorator và Strategy, CRUD Admin, seed Development và test Promotion |
-| D: `PaymentProviderBase`, COD, Momo, callback idempotent, `CheckoutFacade`, hủy đơn, API đơn seller/admin | ✅ (đã sửa lỗi review: callback chỉ bật ở Development + Mock, đơn Momo chưa trả tiền không xác nhận được) |
-| E: Notification InApp nghe `OrderPlaced`; Shipping tạo vận đơn khi `OrderConfirmed` | ⬜ (mới có kênh mock, chưa có handler) |
-
-### Ngày 4 — Frontend
-
-| Việc | Trạng thái |
-| :-- | :-- |
-| A: Login, Register, route bảo vệ theo vai trò | ✅ |
-| B: HomePage (tìm kiếm + lọc danh mục), ProductDetail, seller/ProductManage | 🟡 nhánh `feature/catalog-inventory` (E2E 34/34) |
-| B: SearchPage riêng | ➖ gộp vào trang chủ |
-| B: seller/SellerOrdersPage | ⬜ (API `/seller/orders` đã có từ D) |
-| C: CartPage, VoucherInput | 🟡 Cart theo SKU, chọn dòng, preview toàn bộ giỏ và Customer Wallet đã triển khai trên nhánh C |
-| D: Checkout, OrderList, OrderDetail | ✅ |
-| D: PaymentResult, CancelDialog | ❓ chưa kiểm tra |
-| E: admin/UserAdmin | ✅ (A làm thay, có bảng + lưới + phân trang) |
-| E: admin/ProductAdmin, admin/OrderAdmin, NotificationBell | ⬜ (API admin sản phẩm đã có ở nhánh Catalog) |
-
-### Ngày 5 — Nối FE–BE
-
-| Việc | Trạng thái |
-| :-- | :-- |
-| Cả nhóm: chạy luồng đăng nhập → sản phẩm → giỏ → đặt COD → xem đơn | ⬜ (thiếu Cart, Shipping, Promotion) |
-| C: nối Cart/Promotion qua shared API | 🟡 Cart, preview và kho voucher gọi API thật. Chờ D nối vòng đời voucher đã nhận vào Checkout. |
-| D: E2E luồng đặt hàng chính (xUnit + WebApplicationFactory) | ✅ `OrderingE2ETests` (dùng bản giả cho C/E; Catalog/Inventory thật chưa nối) |
-
-### Ngày 6–7 — Pattern, kiểm thử, báo cáo
-
-| Việc | Trạng thái |
-| :-- | :-- |
-| Hoàn thiện pattern + unit test mỗi module | Xem mục 3 |
-| C: kiểm thử và tài liệu Cart/Promotion | 🟡 Có test API, test Playwright, kiểm tra nâng cấp PostgreSQL và tài liệu 4+1 trên nhánh C. |
-| A: duyệt `tests/Architecture` xanh, kiểm tra CI | ✅ hiện xanh |
-| Biểu đồ 4+1, mục đối chiếu pattern, slide (mỗi người) | ⬜ (D có `part-d-viva-guide.md`) |
-| Dữ liệu mẫu demo + phương án dự phòng | 🟡 có dữ liệu mẫu sản phẩm/danh mục/người bán (Development) trên nhánh Catalog; chưa có voucher |
+| Ngày | Việc | Trạng thái |
+| :-- | :-- | :-- |
+| 1 | Skeleton, EventBus, `frontend/` từ base, Contracts, `IIntegrationKit` + Mock | ✅ |
+| 1 | C: layout Admin riêng | 🟡 dùng chung layout `(main)`, trang admin nằm dưới `/admin/*` |
+| 2 | A: đăng ký/đăng nhập JWT, 3 vai trò, FE login/register | ✅ |
+| 2 | B: CRUD sản phẩm, danh mục, tìm kiếm, chi tiết | ✅ |
+| 2 | C: Cart thêm/xóa/sửa | ✅ (theo `(productId, variantId)`) |
+| 2 | D: Order, `OrderStatus`, State | ✅ |
+| 2 | E: phí ship cố định + `MockCarrierProvider` | ✅ |
+| 3 | A: NetArchTest, admin users (danh sách, khóa/mở khóa) | ✅ |
+| 3 | B: Composite danh mục, trừ kho nguyên tử, API admin sản phẩm | ✅ |
+| 3 | C: Decorator (Voucher, FreeShip) + Strategy | ✅ |
+| 3 | D: Payment (COD, Momo mock), callback idempotent, CheckoutFacade, hủy đơn, API đơn seller/admin | ✅ |
+| 3 | E: Notification InApp nghe `OrderPlaced`; Shipping tạo vận đơn khi `OrderConfirmed` | ✅ |
+| 4 | A: Login, Register, route theo vai trò | ✅ |
+| 4 | B: HomePage (tìm kiếm + lọc), ProductDetail, seller/ProductManage, seller/SellerOrders | ✅ (SearchPage gộp vào trang chủ) |
+| 4 | C: CartPage, VoucherInput (ở checkout) | ✅ |
+| 4 | D: Checkout, PaymentResult, OrderList, OrderDetail, hủy đơn | ✅ |
+| 4 | E: admin Users, Products, Orders, NotificationBell | ✅ |
+| 5 | Cả nhóm: luồng đăng nhập → sản phẩm → giỏ → COD → xem đơn | ✅ chạy thật trên PostgreSQL |
+| 5 | D: E2E luồng đặt hàng chính | ✅ `OrderingE2ETests` |
+| 6 | Pattern + unit test mỗi module | 🟡 xem mục 3 |
+| 6 | D: E2E callback thanh toán trùng, hủy đơn hoàn kho | 🟡 cần rà lại `OrderingE2ETests` |
+| 6 | A: duyệt tests/Architecture xanh, kiểm tra CI | ✅ hiện xanh |
+| 7 | Biểu đồ 4+1, mục đối chiếu pattern, slide | 🟡 xem mục 4 |
+| 7 | Dữ liệu mẫu demo + phương án dự phòng | 🟡 có seed sản phẩm, danh mục, người bán, voucher (Development); chưa có kịch bản demo |
 
 ## 3. Pattern (mục 8 của kế hoạch)
 
 | Pattern | Người | Trạng thái |
 | :-- | :-- | :-- |
-| Observer (EventBus) | A | ✅ code + test; handler thật đầu tiên: Inventory nghe `ProductCreated`/`ProductDeleted` (nhánh Catalog) |
+| Observer (EventBus) | A | ✅ nhiều handler thật: Inventory, Notification, Shipping |
 | State | D | ✅ |
-| Facade | D | ✅ (`CheckoutFacade`) |
-| Strategy | D, E | ✅ phí ship cố định và chọn COD/Momo |
-| Adapter | D, E | ✅ `MockCarrierProvider`, `MomoProvider` |
-| Template Method | D | ✅ (`PaymentProviderBase`) |
-| Abstract Factory | E | ✅ `IIntegrationKit` + `MockIntegrationKit` |
-| Composite | B | 🟡 `CategoryNode`/`ProductLeaf` + test (nhánh Catalog) |
-| Decorator | C | ✅ Có `VoucherDecorator` và `FreeShipDecorator` xếp chuỗi, có test |
-| Bridge | E | ⬜ mới có `NotificationMessage` + `INotificationChannel` |
+| Facade | D | ✅ `CheckoutFacade` |
+| Strategy | C, D, E | ✅ voucher, chọn COD/Momo; 🟡 phí ship mới có 1 strategy cố định |
+| Adapter | D, E | ✅ `MomoProvider`, `MockCarrierProvider` |
+| Template Method | D | ✅ `PaymentProviderBase` |
+| Abstract Factory | E | ✅ `IIntegrationKit` + Mock |
+| Composite | B | ✅ `CategoryNode`/`ProductLeaf` + test |
+| Decorator | C | ✅ `PriceDecorators` |
+| Bridge | E | 🟡 có kênh (InApp, Mock) nhưng mới 1 loại tin (`OrderPlaced`) |
 
-## 4. Rủi ro và việc cần làm ngay
+## 4. Việc còn lại
 
-1. **Mở và merge PR `feature/catalog-inventory`** để B, D, C, E dùng được Catalog/Inventory. Sau đó mọi người `git pull`; migration `AddCatalogInventory` đụng `AppDbContextModelSnapshot.cs`, nên ai merge sau tạo lại migration của mình, không sửa tay snapshot.
-2. **C:** Cart, Promotion và kho voucher đã có trên nhánh. Cần thống nhất với D cơ chế kiểm tra voucher đã nhận và ghi tiêu thụ trong xác nhận đơn.
-3. **E:** thiếu `ShippingService` (`IShippingService`, báo phí) và handler `OrderConfirmed`/`OrderPlaced`. Cần chốt với D chữ ký `QuoteAsync` (đang yêu cầu `OrderId` nhưng lúc báo phí chưa có đơn).
-4. **Checkout trả 500** cho đến khi có `ICartService`, `IShippingService`, `IPromotionService`.
-5. **D:** kiểm tra FE (PaymentResult, CancelDialog, seller xem đơn); nối checkout với Catalog/Inventory thật sau khi PR Catalog merge.
-6. **Voucher (C):** cấu hình Development hỗ trợ seed `DEMO10` và `DEMOSHIP`.
-7. **Chưa ai làm tài liệu/biểu đồ 4+1/slide**; nên bắt đầu từ ngày 5 theo kế hoạch.
-8. **Chỉnh lại Header cho Customer (A, C):** Hiện Header đang để rời nút `Đơn hàng`, `Đặt hàng`, tên user và `Đăng xuất`. Cần sửa lại thành **Giỏ hàng** (C gắn khi xong `CartPage`, bỏ nút `Đặt hàng` rời) + **Avatar dropdown** (A gom `Lịch sử đơn hàng`, `Profile` nếu bổ sung, và `Đăng xuất` vào menu Avatar). Chi tiết xem `docs/ui-header-request.md`.
+**Tài liệu và báo cáo (ngày 7, hạn 04/12)**
 
-## 5. Đã có sẵn cho cả nhóm (A bàn giao)
+| Người | Hiện có | Còn thiếu |
+| :-- | :-- | :-- |
+| A | — | Development view (ranh giới module), mục đối chiếu Observer, slide |
+| B | hướng dẫn + 3 sơ đồ | slide |
+| C | `docs/cart-promotion/API.md`, `REVIEW.md` | sơ đồ Decorator/Strategy, mục đối chiếu pattern, slide |
+| D | hướng dẫn, Process view, viva | slide |
+| E | — | Deployment view, Use case, sơ đồ Bridge/Abstract Factory/Adapter, mục đối chiếu pattern, slide |
+
+**Code**
+1. E: thêm loại tin thứ hai cho Bridge (`OrderConfirmed`/giao hàng) và một strategy phí ship thứ hai.
+2. C: trang quản trị voucher ở FE (API đã có).
+3. D: rà E2E callback thanh toán trùng và hủy đơn hoàn kho.
+4. Thêm các E2E trình duyệt giỏ/checkout và admin vào `frontend/e2e`.
+5. Banner đầu trang đang ghi cứng mã DEMO10/DEMOSHIP trong i18n; không nên hiện ở môi trường khác Development.
+6. Chuẩn bị kịch bản demo và phương án dự phòng (dữ liệu mẫu cố định, tài khoản mẫu).
+
+**Đã làm ở 01/12 (A)**
+- Tối ưu đăng nhập/đăng xuất: hệ số BCrypt cấu hình qua `Auth:BcryptWorkFactor` (Development = 10), cache kiểm tra khóa tài khoản 30 giây (xóa ngay khi khóa/mở khóa), CORS preflight max-age 10 phút, chuỗi kết nối `127.0.0.1`, FE bỏ lần gọi `/user/profile` thừa.
+- Review PR #3–#13 có chạy thật; ghi chú ở `review-pr-*.md`.
+
+## 5. Đã có sẵn cho cả nhóm
 
 - Hợp đồng lỗi/422 thống nhất BE–FE; phân trang dùng chung (`PageOptions`, `ToPageAsync`, `usePaginatedList`, `DataTable`, `GridView`).
 - Tên bảng/cột `snake_case` tự động, có test bắt vi phạm.
 - JWT trong cookie httpOnly, refresh token xoay vòng, khóa tài khoản có hiệu lực ngay.
 - `ICurrentUser` để lọc theo `CustomerId`/`SellerId`.
-- Bộ E2E trình duyệt `frontend/e2e` (`npm run e2e`: auth, admin-users, catalog).
+- Bộ E2E trình duyệt `frontend/e2e` (`npm run e2e`).
 - Test ranh giới module (NetArchTest) chạy trong CI.
+- Dữ liệu mẫu Development: admin `admin@shop.local`, seller `seller@shop.local`, danh mục, sản phẩm, voucher DEMO10 và DEMOSHIP.

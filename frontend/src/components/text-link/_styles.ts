@@ -8,7 +8,7 @@ import { TextLinkType } from '.'
 
 export const styles = {
   commonStyles: {
-    color: colors.base.brand[50],
+    color: colors.primary.main,
     textDecoration: 'underline',
     textUnderlineOffset: '3px',
     textDecorationThickness: '1px',
@@ -35,7 +35,7 @@ const getTextColors = (type: TextLinkType) => {
       }
     case 'secondary':
       return {
-        color: colors.base.brand[50],
+        color: colors.primary.main,
       }
   }
 }
@@ -55,8 +55,8 @@ export const getTextLinkSx = (type: TextLinkType): SxProps<Theme> => {
     }),
 
     ...(type === 'secondary' && {
-      '&:hover': { color: '#ADF8FF' },
-      '&:active': { color: '#FF4646' },
+      '&:hover': { color: '#d73211' },
+      '&:active': { color: '#b5280d' },
     }),
   }
 }

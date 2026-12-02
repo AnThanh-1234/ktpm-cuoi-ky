@@ -31,7 +31,7 @@ public sealed class AuthService(AppDbContext db, TokenService tokens)
         if (await Users.AnyAsync(u => u.Email == normalized, ct))
             throw ApiException.FieldError("email", MessageCodes.AlreadyExists, "email");
 
-        var user = User.Create(name, normalized, BCrypt.Net.BCrypt.HashPassword(password), role, language);
+        var user = User.Create(name, normalized, PasswordHasher.Hash(password), role, language);
         Users.Add(user);
         var result = IssueTokens(user);
         await db.SaveChangesAsync(ct);   // lưu user + refresh hash cùng lúc, rồi mới phát UserRegisteredEvent
@@ -44,7 +44,7 @@ public sealed class AuthService(AppDbContext db, TokenService tokens)
         var user = await Users.FirstOrDefaultAsync(u => u.Email == normalized, ct);
 
         // Cùng một lỗi cho "không có email" và "sai mật khẩu" để không lộ tài khoản nào tồn tại.
-        if (user is null || !BCrypt.Net.BCrypt.Verify(password, user.PasswordHash))
+        if (user is null || !PasswordHasher.Verify(password, user.PasswordHash))
             throw ApiException.FieldError("emailPassword", MessageCodes.BadCredentials);
 
         if (user.IsLocked) throw ApiException.AccountLocked();

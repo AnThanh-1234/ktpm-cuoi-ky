@@ -3,95 +3,66 @@
  *  All rights reserved.
  */
 import { SxProps, Theme } from '@mui/material'
-import { alpha } from '@mui/material/styles'
 import { colors } from '@/theme/colors'
-import { dimensions } from '@/theme/dimensions'
 import { fontWeights } from '@/theme/resources'
 import { effects } from '@/theme/effects'
 import { ButtonType, ButtonSize } from '.'
 import { pxToRem } from '@/shared/utils'
 
-// Opacity when button acvitve
-export const activOpacity = 0.6
+export const activOpacity = 0.85
 
-/**
- * Get button style configuration based on buttonType
- */
 const getButtonSize = (size: ButtonSize) => {
   switch (size) {
     case 'large':
-      return {
-        height: dimensions.buttonHeight.large,
-      }
+      return { height: 46, paddingInline: pxToRem(24) }
     case 'medium':
-      return {
-        height: dimensions.buttonHeight.medium,
-      }
+      return { height: 40, paddingInline: pxToRem(18) }
     case 'small':
-      return {
-        height: dimensions.buttonHeight.small,
-      }
+      return { height: 34, paddingInline: pxToRem(14) }
   }
 }
 
-/**
- * Get button style configuration based on buttonType
- */
 const getButtonColors = (type: ButtonType) => {
   switch (type) {
     case 'primary':
       return {
         background: colors.backgroundButtons.primary.main,
+        hoverBg: '#d73211',
         color: colors.text.white,
-        active: `linear-gradient(90deg, ${alpha(
-          colors.base.brand[400],
-          activOpacity,
-        )} 0%, ${alpha(colors.base.brand[900], activOpacity)} 100%)`,
-        border: 'none',
+        border: '1px solid #ee4d2d',
       }
     case 'secondary':
       return {
         background: colors.backgroundButtons.secondary.main,
-        color: colors.secondary.main,
-        border: `2px solid ${colors.secondary.main}`,
+        hoverBg: '#ffe2d8',
+        color: colors.primary.main,
+        border: `1px solid ${colors.primary.main}`,
       }
     case 'danger':
       return {
         background: colors.backgroundButtons.danger.main,
+        hoverBg: '#b91c1c',
         color: colors.text.white,
-        border: 'none',
+        border: '1px solid #dc2626',
       }
     case 'warning':
       return {
         background: colors.backgroundButtons.warning.main,
+        hoverBg: '#c2410c',
         color: colors.text.white,
-        border: 'none',
+        border: '1px solid #ea580c',
       }
     case 'ghost':
-      // return {
-      //   background: colors.backgroundButtons.ghost.main,
-      //   color: colors.text.white,
-      //   border: `2px solid ${colors.base.gray[100]}`,
-      // }
-      // Update by style customer
-      return {
-        background: colors.backgroundButtons.tertiary.main,
-        color: colors.text.white,
-        border: `2px solid ${colors.backgroundButtons.tertiary.main}`,
-      }
     case 'tertiary':
       return {
-        background: colors.backgroundButtons.tertiary.main,
-        color: colors.text.white,
-        border: `2px solid ${colors.backgroundButtons.tertiary.main}`,
+        background: '#ffffff',
+        hoverBg: '#fafafa',
+        color: '#333333',
+        border: '1px solid #d9d9d9',
       }
   }
 }
 
-/**
- * Get SxProps for button based on buttonType
- * Follows pattern from dialog/input components
- */
 export const getButtonSx = (
   buttonType: ButtonType,
   size: ButtonSize,
@@ -100,38 +71,31 @@ export const getButtonSx = (
   const sizeConfig = getButtonSize(size)
 
   return {
-    background: config.background,
+    backgroundColor: config.background,
     color: config.color,
     fontWeight: fontWeights.medium,
     border: config.border,
     height: sizeConfig.height,
     width: 'fit-content',
-    paddingInline: pxToRem(20),
-    borderRadius: effects.borderRadius.lg,
+    paddingInline: sizeConfig.paddingInline,
+    borderRadius: effects.borderRadius.md,
     textTransform: 'none',
+    boxShadow: 'none',
+    transition: 'background-color 150ms ease, border-color 150ms ease',
     '&:hover': {
-      '& .MuiTypography-root': {
-        textDecoration: 'underline',
-        textUnderlineOffset: '0.2rem',
-      },
+      backgroundColor: config.hoverBg,
+      boxShadow: 'none',
     },
     '&:active': {
-      background: config.active || alpha(config.background, activOpacity),
+      opacity: activOpacity,
     },
     '&.Mui-disabled': {
       backgroundColor: config.background,
       color: config.color,
-      opacity: 0.4,
-      '&:hover': {
-        '& .MuiTypography-root': {
-          textDecoration: 'none',
-          textUnderlineOffset: '0',
-        },
-      },
-      '&:active': { background: config.background },
+      opacity: 0.45,
     },
     '& .MuiButton-startIcon': {
-      marginRight: pxToRem(10),
+      marginRight: pxToRem(8),
     },
     '&:disabled': {
       cursor: 'not-allowed',
@@ -141,6 +105,5 @@ export const getButtonSx = (
 }
 
 export const styles = {
-  // Button style generator
   getButtonSx,
 } as const

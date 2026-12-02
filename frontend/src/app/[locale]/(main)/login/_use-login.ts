@@ -43,12 +43,24 @@ export function useLogin() {
 
   const setEmail = (email: string) => {
     setState((prev) => {
-      return { ...prev, email, enableButton: !!(email && prev.password) }
+      return {
+        ...prev,
+        email,
+        errorEmail: '',
+        errorUserNameAndPassword: '',
+        enableButton: !!(email && prev.password),
+      }
     })
   }
   const setPassword = (password: string) => {
     setState((prev) => {
-      return { ...prev, password, enableButton: !!(password && prev.email) }
+      return {
+        ...prev,
+        password,
+        errorPassword: '',
+        errorUserNameAndPassword: '',
+        enableButton: !!(password && prev.email),
+      }
     })
   }
   const setErrorEmail = (errorEmail: string) => {

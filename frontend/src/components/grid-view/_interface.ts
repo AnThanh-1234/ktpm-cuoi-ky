@@ -29,5 +29,11 @@ export interface IGridViewProps<T> {
   onPageChange?: (page: number) => void
   /** Text shown when there are no items (default: "No data") */
   emptyMessage?: string
+  /** True while fetching: shows skeletons on initial load, dims existing items on refetch. */
+  loading?: boolean
+  /** Number of skeleton cards to render on initial load (default 10). */
+  skeletonCount?: number
+  /** Custom skeleton card renderer shown while initial data is loading. */
+  renderSkeleton?: (index: number) => ReactNode
   containerSx?: SxProps<Theme>
 }

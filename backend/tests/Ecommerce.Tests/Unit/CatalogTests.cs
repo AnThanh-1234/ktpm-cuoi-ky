@@ -731,4 +731,93 @@ public class CatalogTests : IDisposable
         Assert.Equal(1, root.ProductCount);
         Assert.Equal([p], root.Find(b.Id)!.ProductIds);
     }
+
+    // ---------- Shop công khai & lọc theo SellerId ----------
+
+    [Fact]
+    public async Task Public_shop_endpoint_returns_active_seller_only_and_404_for_other_roles_or_locked()
+    {
+        var cat = await NewCategory("Cửa hàng");
+        var (seller, sellerId) = await Seller();
+        using var admin = await Admin();
+        using var anon = _factory.CreateClient();
+
+        var pVisible = await NewProduct(seller, cat, "Sản phẩm đang bán", 4);
+        var pHidden = await NewProduct(seller, cat, "Sản phẩm bị ẩn", 2);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/admin/products/{pHidden}/hide", null)).StatusCode);
+
+        // Seller đang hoạt động -> 200, chỉ đếm sản phẩm hiển thị
+        var shopRes = await anon.GetAsync($"/shops/{sellerId}");
+        Assert.Equal(HttpStatusCode.OK, shopRes.StatusCode);
+        var shopData = Data(await Json(shopRes));
+        Assert.Equal(sellerId, Guid.Parse(shopData.GetProperty("sellerId").GetString()!));
+        Assert.Equal("Người bán", shopData.GetProperty("name").GetString());
+        Assert.Equal(1, shopData.GetProperty("productCount").GetInt32());
+
+        // Chi tiết sản phẩm trả kèm shop khớp Seller
+        var detailRes = await anon.GetAsync($"/products/{pVisible}");
+        Assert.Equal(HttpStatusCode.OK, detailRes.StatusCode);
+        var detailShop = Data(await Json(detailRes)).GetProperty("shop");
+        Assert.Equal(sellerId, Guid.Parse(detailShop.GetProperty("sellerId").GetString()!));
+        Assert.Equal(1, detailShop.GetProperty("productCount").GetInt32());
+
+        // Customer -> 404 (không lộ thông tin tài khoản không phải Seller)
+        var custReg = await anon.PostAsJsonAsync("/auth/register", new
+        {
+            name = "Khách bí mật",
+            email = $"c{Guid.NewGuid():N}@test.com",
+            password = Password,
+            confirmPassword = Password,
+        });
+        Assert.Equal(HttpStatusCode.OK, custReg.StatusCode);
+        var customerId = Guid.Parse(Data(await Json(custReg)).GetProperty("user").GetProperty("id").GetString()!);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync($"/shops/{customerId}")).StatusCode);
+
+        // Admin -> 404
+        var adminProfile = Data(await Json(await admin.GetAsync("/user/profile")));
+        var adminId = Guid.Parse(adminProfile.GetProperty("id").GetString()!);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync($"/shops/{adminId}")).StatusCode);
+
+        // Không tồn tại -> 404
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync($"/shops/{Guid.NewGuid()}")).StatusCode);
+
+        // Seller bị khóa -> 404
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/admin/users/{sellerId}/lock", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync($"/shops/{sellerId}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Public_products_filter_by_sellerId_returns_only_visible_products_of_that_shop()
+    {
+        var cat = await NewCategory("Lọc theo Shop");
+        var (sellerA, sellerAId) = await Seller();
+        var (sellerB, sellerBId) = await Seller();
+        using var admin = await Admin();
+        using var anon = _factory.CreateClient();
+
+        var a1 = await NewProduct(sellerA, cat, "Shop A - SP 1", 5);
+        var a2 = await NewProduct(sellerA, cat, "Shop A - SP 2", 3);
+        var aHidden = await NewProduct(sellerA, cat, "Shop A - Bị ẩn", 2);
+        var b1 = await NewProduct(sellerB, cat, "Shop B - SP 1", 7);
+
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/admin/products/{aHidden}/hide", null)).StatusCode);
+
+        var resA = await anon.GetAsync($"/products?sellerId={sellerAId}&page=1&take=20");
+        Assert.Equal(HttpStatusCode.OK, resA.StatusCode);
+        var itemsA = Data(await Json(resA)).GetProperty("data").EnumerateArray()
+            .Select(x => Guid.Parse(x.GetProperty("id").GetString()!))
+            .ToArray();
+        Assert.Equal(2, itemsA.Length);
+        Assert.Contains(a1, itemsA);
+        Assert.Contains(a2, itemsA);
+        Assert.DoesNotContain(aHidden, itemsA);
+        Assert.DoesNotContain(b1, itemsA);
+
+        var resB = await anon.GetAsync($"/products?sellerId={sellerBId}&page=1&take=20");
+        Assert.Equal(HttpStatusCode.OK, resB.StatusCode);
+        var itemsB = Data(await Json(resB)).GetProperty("data").EnumerateArray()
+            .Select(x => Guid.Parse(x.GetProperty("id").GetString()!))
+            .ToArray();
+        Assert.Equal([b1], itemsB);
+    }
 }

@@ -110,6 +110,7 @@ export function ProductVariantsField({
             <Input
               name={`option-group-value-${gi}`}
               label={trans(Lang.seller_products.option_value_input)}
+              isRequired={false}
               maxLength={100}
               value={group.pendingValue}
               onChange={(v) => onPendingValueChange(gi, v)}
@@ -117,6 +118,7 @@ export function ProductVariantsField({
             <Button
               size="small"
               type="secondary"
+              sx={styles.inlineInputButton}
               disabled={
                 group.values.length >= MAX_VALUES_PER_GROUP ||
                 !group.pendingValue.trim()
@@ -153,6 +155,7 @@ export function ProductVariantsField({
             <Input
               name="bulk-price"
               label={trans(Lang.seller_products.bulk_price)}
+              isRequired={false}
               type="integer"
               maxLength={12}
               value={bulk.price}
@@ -161,6 +164,7 @@ export function ProductVariantsField({
             <Input
               name="bulk-stock"
               label={trans(Lang.seller_products.bulk_stock)}
+              isRequired={false}
               type="integer"
               maxLength={6}
               value={bulk.stock}
@@ -169,11 +173,17 @@ export function ProductVariantsField({
             <Input
               name="bulk-sku"
               label={trans(Lang.seller_products.bulk_sku)}
+              isRequired={false}
               maxLength={32}
               value={bulk.sku}
               onChange={(v) => onBulkFieldChange('sku', v)}
             />
-            <Button size="small" type="secondary" onClick={onApplyBulkToAll}>
+            <Button
+              size="small"
+              type="secondary"
+              sx={styles.inlineInputButton}
+              onClick={onApplyBulkToAll}
+            >
               {trans(Lang.seller_products.apply_all)}
             </Button>
           </Box>
