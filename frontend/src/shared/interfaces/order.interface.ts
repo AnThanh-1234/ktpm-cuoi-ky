@@ -37,6 +37,7 @@ export interface ISellerOrder {
   sellerSubtotal: number
   createdAt: string
   items: IOrderLine[]
+  trackingId?: string | null
 }
 
 export interface ICheckoutResult {

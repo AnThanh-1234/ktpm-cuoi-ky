@@ -820,4 +820,36 @@ public class CatalogTests : IDisposable
             .ToArray();
         Assert.Equal([b1], itemsB);
     }
+
+    [Fact]
+    public async Task Public_categories_can_count_products_by_sellerId()
+    {
+        var rootCat = await NewCategory("Điện máy Shop");
+        var childCat = await NewCategory("Tai nghe Shop", rootCat);
+        var (sellerA, sellerAId) = await Seller();
+        var (sellerB, sellerBId) = await Seller();
+        using var admin = await Admin();
+        using var anon = _factory.CreateClient();
+
+        await NewProduct(sellerA, childCat, "Shop A - Tai nghe 1", 5);
+        var aHidden = await NewProduct(sellerA, childCat, "Shop A - Ẩn", 3);
+        await NewProduct(sellerB, rootCat, "Shop B - Loa 1", 4);
+        await NewProduct(sellerB, childCat, "Shop B - Tai nghe 2", 4);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/admin/products/{aHidden}/hide", null)).StatusCode);
+
+        // Toàn sàn: 1 (Shop A) + 2 (Shop B) = 3 sản phẩm dưới nhánh rootCat
+        var allTree = Data(await Json(await anon.GetAsync("/categories"))).EnumerateArray().ToArray();
+        var allRoot = allTree.Single(c => Guid.Parse(c.GetProperty("id").GetString()!) == rootCat);
+        Assert.Equal(3, allRoot.GetProperty("productCount").GetInt32());
+
+        // Lọc theo Shop A: chỉ 1 sản phẩm hiển thị
+        var shopATree = Data(await Json(await anon.GetAsync($"/categories?sellerId={sellerAId}"))).EnumerateArray().ToArray();
+        var shopARoot = shopATree.Single(c => Guid.Parse(c.GetProperty("id").GetString()!) == rootCat);
+        Assert.Equal(1, shopARoot.GetProperty("productCount").GetInt32());
+
+        // Lọc theo Shop B: 2 sản phẩm hiển thị
+        var shopBTree = Data(await Json(await anon.GetAsync($"/categories?sellerId={sellerBId}"))).EnumerateArray().ToArray();
+        var shopBRoot = shopBTree.Single(c => Guid.Parse(c.GetProperty("id").GetString()!) == rootCat);
+        Assert.Equal(2, shopBRoot.GetProperty("productCount").GetInt32());
+    }
 }

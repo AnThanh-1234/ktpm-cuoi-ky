@@ -40,8 +40,6 @@ const ALL_CATEGORIES: IOptionValue = {
 }
 
 export function useCatalog() {
-  const categories = useCategories()
-
   // Common paginated-list form: filters + page + URL sync + API call.
   const list = usePaginatedList<IProduct, ICatalogForm>({
     url: PathApi.products,
@@ -50,8 +48,10 @@ export function useCatalog() {
     urlParams: URL_PARAMS,
   })
 
-  const [activeShop, setActiveShop] = useState<IProductShop | null>(null)
   const sellerId = list.form.sellerId
+  const categories = useCategories(true, sellerId || undefined)
+
+  const [activeShop, setActiveShop] = useState<IProductShop | null>(null)
 
   useEffect(() => {
     if (!sellerId) {
