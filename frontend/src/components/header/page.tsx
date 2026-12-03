@@ -23,7 +23,6 @@ function HeaderContent() {
 
   return (
     <Box component="header" sx={styles.header}>
-      {/* Top utility bar */}
       <Box sx={styles.topBarWrap}>
         <Box sx={styles.topBarInner}>
           <Typography component="span" sx={styles.tagline}>
@@ -36,11 +35,11 @@ function HeaderContent() {
               value={header.locale}
               onChange={(e) => header.changeLocale(e.target.value)}
               sx={styles.localeSelect}
-              inputProps={{ 'aria-label': 'Language' }}
+              inputProps={{ 'aria-label': trans(Lang.items.language) }}
             >
-              {Constants.localeOptions.map((o) => (
-                <MenuItem key={o.value} value={o.value}>
-                  {trans(o.label)}
+              {Constants.localeOptions.map((option) => (
+                <MenuItem key={option.value} value={option.value}>
+                  {trans(option.label)}
                 </MenuItem>
               ))}
             </Select>
@@ -84,7 +83,6 @@ function HeaderContent() {
         </Box>
       </Box>
 
-      {/* Main navigation + search bar */}
       <Box sx={styles.mainInner}>
         <Box component={Link} href={routes.home.path} sx={styles.brandLink}>
           <StoreBrandIcon size={28} />

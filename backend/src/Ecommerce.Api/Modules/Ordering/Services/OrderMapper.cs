@@ -21,7 +21,8 @@ internal static class OrderMapper
             order.CreatedAt,
             order.Items.Select(ToLineResponse).ToArray(),
             order.TrackingId,
-            order.PaymentReference);
+            order.PaymentReference,
+            order.VoucherCode);
 
     public static SellerOrderResponse ToSellerResponse(Order order, Guid sellerId)
     {

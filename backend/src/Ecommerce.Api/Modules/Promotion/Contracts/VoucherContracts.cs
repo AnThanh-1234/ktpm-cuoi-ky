@@ -31,3 +31,11 @@ public sealed class ApplyPromotionRequest
 }
 
 public sealed record PromotionPreview(decimal Subtotal, decimal ShippingFee, PromotionResult Promotion);
+
+public sealed record CustomerVoucherDto(VoucherDto Voucher, DateTimeOffset? ClaimedAt,
+    DateTimeOffset? UsedAt, string Status);
+
+public sealed class ClaimVoucherRequest
+{
+    [Required, StringLength(50)] public string Code { get; init; } = "";
+}

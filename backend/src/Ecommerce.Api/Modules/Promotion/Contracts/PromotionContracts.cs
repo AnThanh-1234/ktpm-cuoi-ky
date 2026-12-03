@@ -45,3 +45,12 @@ public interface IPromotionService
     /// <summary>Tính giảm giá cho giỏ; code null = không dùng voucher. Voucher sai → ApiException.</summary>
     Task<PromotionResult> ApplyAsync(string? voucherCode, decimal subtotal, decimal shippingFee, CancellationToken ct = default);
 }
+
+/// <summary>Order lifecycle operations enlist in the caller's AppDbContext transaction.</summary>
+public interface ICustomerVoucherCheckout
+{
+    Task<PromotionResult> ReserveAsync(Guid customerId, Guid orderId, string voucherCode,
+        decimal subtotal, decimal shippingFee, CancellationToken ct = default);
+    Task<bool> ConsumeAsync(Guid customerId, Guid orderId, string voucherCode, CancellationToken ct = default);
+    Task<bool> ReleaseAsync(Guid customerId, Guid orderId, string voucherCode, CancellationToken ct = default);
+}

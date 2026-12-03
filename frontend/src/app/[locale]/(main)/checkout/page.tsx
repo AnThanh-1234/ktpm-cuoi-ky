@@ -18,6 +18,7 @@ import {
   ICheckoutResult,
   IPromotionPreview,
 } from '@/shared/interfaces/order.interface'
+import { parseApiError } from '@/shared/error-handler'
 import { formatMoney, trans } from '@/shared/utils'
 import { useAppDispatch } from '@/stores/hooks'
 import { hideLoading, showLoading, showSnackBar } from '@/shared/shared.slice'
@@ -39,6 +40,8 @@ export default function CheckoutPage() {
   )
   const [voucherCode, setVoucherCode] = useState('')
   const [preview, setPreview] = useState<IPromotionPreview | null>(null)
+  const [voucherError, setVoucherError] = useState('')
+  const [checkoutError, setCheckoutError] = useState('')
   const [applyingVoucher, setApplyingVoucher] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -51,6 +54,8 @@ export default function CheckoutPage() {
     const previewAddress = address.trim()
     const previewCode = voucherCode.trim()
     setApplyingVoucher(true)
+    setPreview(null)
+    setVoucherError('')
     try {
       const response = await apiClient.post<
         IPromotionPreview,
@@ -62,8 +67,10 @@ export default function CheckoutPage() {
       if (previewRequestVersion.current === requestVersion) {
         setPreview(response?.data ?? null)
       }
-    } catch {
-      // apiClient presents the shared API error dialog.
+    } catch (error) {
+      if (previewRequestVersion.current === requestVersion) {
+        setVoucherError(parseApiError(error).message)
+      }
     } finally {
       setApplyingVoucher(false)
     }
@@ -75,6 +82,7 @@ export default function CheckoutPage() {
 
     submitting.current = true
     setIsSubmitting(true)
+    setCheckoutError('')
     const requestKey = (idempotencyKey.current ??= crypto.randomUUID())
     dispatch(showLoading())
     try {
@@ -97,8 +105,14 @@ export default function CheckoutPage() {
         }
         await router.push(`/checkout/result/${response.data.order.id}`)
       }
-    } catch {
-      // apiClient presents the shared API error dialog.
+    } catch (error) {
+      const parsed = parseApiError(error)
+      if (parsed.code === 'MSE10002') {
+        setPreview(null)
+        setVoucherError(parsed.message)
+      } else {
+        setCheckoutError(parsed.message)
+      }
     } finally {
       submitting.current = false
       setIsSubmitting(false)
@@ -126,6 +140,8 @@ export default function CheckoutPage() {
               onChange={(value) => {
                 setAddress(value)
                 setPreview(null)
+                setVoucherError('')
+                setCheckoutError('')
                 previewRequestVersion.current++
                 idempotencyKey.current = null
               }}
@@ -178,6 +194,8 @@ export default function CheckoutPage() {
                     onChange={(value) => {
                       setVoucherCode(value)
                       setPreview(null)
+                      setVoucherError('')
+                      setCheckoutError('')
                       previewRequestVersion.current++
                       idempotencyKey.current = null
                     }}
@@ -216,8 +234,10 @@ export default function CheckoutPage() {
                     </Stack>
                   </Alert>
                 )}
+                {voucherError && <Alert severity="error">{voucherError}</Alert>}
               </>
             )}
+            {checkoutError && <Alert severity="error">{checkoutError}</Alert>}
             <Button
               htmlType="submit"
               size="large"

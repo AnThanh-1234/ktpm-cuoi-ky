@@ -10,6 +10,8 @@ export interface ICartItem {
   quantity: number
   variantId?: string | null
   variantLabel?: string | null
+  imageUrl?: string | null
+  sku?: string | null
   isAvailable: boolean
 }
 

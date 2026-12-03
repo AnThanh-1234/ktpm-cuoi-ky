@@ -10,6 +10,8 @@ namespace Ecommerce.Api.Modules.Promotion.Controllers;
 public sealed record VoucherResponse(int StatusCode, string Message, VoucherDto Data);
 public sealed record VoucherListResponse(int StatusCode, string Message, IReadOnlyList<VoucherDto> Data);
 public sealed record PromotionPreviewResponse(int StatusCode, string Message, PromotionPreview Data);
+public sealed record CustomerVoucherResponse(int StatusCode, string Message, CustomerVoucherDto Data);
+public sealed record CustomerVoucherListResponse(int StatusCode, string Message, IReadOnlyList<CustomerVoucherDto> Data);
 
 [Route("admin/vouchers")]
 [Authorize(Roles = Roles.Admin)]
@@ -49,4 +51,22 @@ public sealed class PromotionsController(PromotionPreviewService previews, ICurr
     [ProducesResponseType(typeof(PromotionPreviewResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> Apply(ApplyPromotionRequest request, CancellationToken ct)
         => Success(await previews.ApplyAsync(user.Id, request, ct));
+}
+
+[Route("promotions/vouchers")]
+[Authorize(Roles = Roles.Customer)]
+public sealed class CustomerVouchersController(CustomerVoucherService vouchers, ICurrentUser user) : ApiControllerBase
+{
+    [HttpGet]
+    [ProducesResponseType(typeof(CustomerVoucherListResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> List(CancellationToken ct) => Success(await vouchers.ListAsync(user.Id, false, ct));
+
+    [HttpGet("saved")]
+    [ProducesResponseType(typeof(CustomerVoucherListResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Saved(CancellationToken ct) => Success(await vouchers.ListAsync(user.Id, true, ct));
+
+    [HttpPost("claim")]
+    [ProducesResponseType(typeof(CustomerVoucherResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Claim(ClaimVoucherRequest request, CancellationToken ct)
+        => Success(await vouchers.ClaimAsync(user.Id, request.Code, ct));
 }

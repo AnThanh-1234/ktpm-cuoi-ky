@@ -13,6 +13,8 @@ public sealed record CartItemDto(
     string? VariantLabel = null)
 {
     public bool IsAvailable { get; init; } = true;
+    public string? ImageUrl { get; init; }
+    public string? Sku { get; init; }
 }
 
 public sealed record CartDto(Guid CustomerId, IReadOnlyList<CartItemDto> Items)

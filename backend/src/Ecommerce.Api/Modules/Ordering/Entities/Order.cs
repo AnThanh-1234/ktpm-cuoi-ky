@@ -16,6 +16,7 @@ public sealed class Order : AggregateRoot
     public Guid? IdempotencyKey { get; private set; }
     public string Address { get; private set; } = "";
     public OrderStatus Status { get; private set; }
+    public string? VoucherCode { get; private set; }
     public string PaymentMethod { get; private set; } = "";
     public string? PaymentUrl { get; private set; }
     public string? PaymentReference { get; private set; }
@@ -40,13 +41,15 @@ public sealed class Order : AggregateRoot
         decimal itemsDiscount,
         decimal shippingDiscount,
         IReadOnlyCollection<OrderLine> items,
-        Guid? idempotencyKey = null)
+        Guid? idempotencyKey = null,
+        string? voucherCode = null)
     {
         var order = new Order
         {
             Id = orderId,
             CustomerId = customerId,
             IdempotencyKey = idempotencyKey,
+            VoucherCode = voucherCode,
             Address = address.Trim(),
             PaymentMethod = paymentMethod,
             Status = OrderStatus.Pending,

@@ -27,6 +27,7 @@ export interface IOrder {
   items: IOrderLine[]
   trackingId?: string | null
   paymentReference?: string | null
+  voucherCode: string | null
 }
 
 export interface ISellerOrder {

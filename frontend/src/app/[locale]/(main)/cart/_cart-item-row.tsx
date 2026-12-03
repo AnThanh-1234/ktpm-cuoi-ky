@@ -4,8 +4,9 @@
  */
 'use client'
 
-import { Button, Card, Stack, Typography } from '@mui/material'
+import { Avatar, Button, Card, Stack, Typography } from '@mui/material'
 import { Lang } from '@/i18n/lang'
+import { resolveMediaUrl } from '@/shared/environment'
 import { trans } from '@/shared/utils'
 import { ICartItemRowProps, styles } from '.'
 
@@ -23,11 +24,23 @@ export function CartItemRow({
         gap={2}
         alignItems={{ sm: 'center' }}
       >
+        {item.imageUrl && (
+          <Avatar
+            src={resolveMediaUrl(item.imageUrl) ?? undefined}
+            alt=""
+            variant="rounded"
+          />
+        )}
         <Stack flex={1}>
           <Typography variant="subtitle1">{item.name}</Typography>
           {item.variantLabel && (
             <Typography variant="body2" color="text.secondary">
               {item.variantLabel}
+            </Typography>
+          )}
+          {item.sku && (
+            <Typography variant="body2" color="text.secondary">
+              {item.sku}
             </Typography>
           )}
           <Typography color="text.secondary">

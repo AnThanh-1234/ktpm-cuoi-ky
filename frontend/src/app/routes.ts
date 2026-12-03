@@ -53,6 +53,12 @@ export const routes: { [key: string]: IRouter } = {
     isPrivate: true,
     roles: ['Customer'],
   }),
+  vouchers: createRoute({
+    name: Lang.wallet.title,
+    path: '/vouchers',
+    isPrivate: true,
+    roles: ['Customer'],
+  }),
   checkout: createRoute({
     name: Lang.checkout.name,
     path: '/checkout',

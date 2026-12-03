@@ -28,7 +28,9 @@ public static class PromotionModule
         services.AddSingleton<IVoucherDiscountStrategy, FixedVoucherDiscount>();
         services.AddSingleton<IVoucherDiscountStrategy, PercentageVoucherDiscount>();
         services.AddScoped<IPromotionService, PromotionService>();
+        services.AddScoped<ICustomerVoucherCheckout, CustomerVoucherCheckout>();
         services.AddScoped<VoucherAdminService>();
+        services.AddScoped<CustomerVoucherService>();
         services.AddScoped<PromotionPreviewService>();
         services.AddHostedService<DevelopmentVoucherSeeder>();
         return services;

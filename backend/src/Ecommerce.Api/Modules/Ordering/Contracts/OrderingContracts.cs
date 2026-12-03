@@ -49,7 +49,8 @@ public sealed record OrderResponse(
     DateTimeOffset CreatedAt,
     IReadOnlyList<OrderLineResponse> Items,
     string? TrackingId = null,
-    string? PaymentReference = null);
+    string? PaymentReference = null,
+    string? VoucherCode = null);
 
 public sealed record SellerOrderResponse(
     Guid Id,

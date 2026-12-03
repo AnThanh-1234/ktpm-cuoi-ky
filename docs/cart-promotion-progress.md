@@ -1,6 +1,8 @@
 # Tiến độ Developer C
 
-## Tổng kết hiện tại
+## Tổng kết lịch sử trước đồng bộ PR #7–#11
+
+Kết quả mới nhất nằm ở mục [Đối chiếu mới nhất](#đối-chiếu-mới-nhất-trên-cart-promotion).
 
 **Cart CRUD, Promotion độc lập và CartPage đã có mã triển khai.** PR #3 đã đưa contracts, validation và generator vào `main`. Phần triển khai Ngày 2–7 đang ở working tree của `cart-promotion` dựa trên `3de1952`.
 
@@ -171,3 +173,48 @@ Tại thời điểm chuẩn bị ma trận, Ngày 2 chưa bắt đầu triển 
 - Phần còn chờ tại thời điểm triển khai: E đăng ký `IShippingService` cho CheckoutFacade và chốt quote trước khi có đơn để bật preview/VoucherInput. B chốt nguồn ảnh và nối nút thêm ở Catalog UI. Chưa chạy browser E2E hoặc luồng checkout trên PostgreSQL thật.
 
 </details>
+
+## Đối chiếu mới nhất trên `cart-promotion`
+
+Đối chiếu từ `d085ba4`. File tiến độ chung là `tien-do-full.md`. Các dòng tổng hợp liên quan nhiều thành viên vẫn phản ánh mốc báo cáo cũ.
+
+| Công việc | Trạng thái trong tài liệu trước lượt này | Trạng thái thực tế | Việc cần làm |
+| --- | --- | --- | --- |
+| Cart CRUD, tồn kho, VariantId | CRUD có, phần tổng quan vẫn chờ Variant | Catalog và Inventory được gọi qua contract. SKU phân biệt theo cặp product/variant. Có test API và test ghi chồng. | Ảnh/SKU biến thể đọc từ Catalog. Ảnh sản phẩm đơn chưa có trong DTO Catalog dùng cho Cart. |
+| Promotion, Decorator, Strategy, seed | Ghi mới có base class và chưa có dữ liệu demo | Voucher và FreeShip có Decorator, fixed/percentage có Strategy, Development hỗ trợ DEMO10 và DEMOSHIP. | Usage quota và ngày bắt đầu nằm ngoài phạm vi hiện tại. |
+| Cart UI và preview | Chưa làm | Có CartPage, chọn SKU, tổng theo lựa chọn, preview toàn giỏ và bước xác nhận lại khi server thay đổi. | Checkout cần phiên bản giỏ để đóng khoảng đua sau lần kiểm tra. |
+| Kho voucher Customer | Đã triển khai | Có endpoint list/claim/saved, role Customer và bảng lưu riêng. | Checkout giữ claim; wallet phản ánh trạng thái reserved/used. |
+| OpenAPI | Có generator cục bộ | Schema sinh từ API Development. Type sinh ra được ignore theo convention repo, build sạch dùng DTO frontend như các feature hiện hữu. | Giữ schema và DTO đồng bộ khi đổi API. |
+| Nối Checkout và Shipping | Đã tích hợp | Ordering reserve voucher cùng transaction tạo đơn, consume khi xác nhận và release khi hủy trước consume. | Còn kiểm chứng runtime trên PostgreSQL thật và chính sách payment failure/expiry. |
+
+Selection mặc định chọn tất cả sau mỗi lần vào hoặc reload. Trong cùng phiên xem, lựa chọn được giữ theo SKU. SKU mới được chọn mặc định nhưng khi Cart đổi ngoài phiên, người dùng phải xác nhận trước khi preview hoặc checkout. SKU đã bị bỏ chọn vẫn bị bỏ chọn nếu xuất hiện lại trong cùng phiên xem.
+
+Migration `AddCustomerVouchers` nối sau `AddCartAndPromotionVouchers`. Chi tiết endpoint và kiểm thử ở [API](cart-promotion/API.md) và [Review](cart-promotion/REVIEW.md).
+
+Backend build và 180/180 test đạt, gồm test hợp đồng Cart, quyền Customer, claim lặp, cô lập dữ liệu theo khách và hiển thị claim đã dùng. Frontend build, `tsc --noEmit` và ESLint đạt với 0 lỗi, 198 cảnh báo. Browser regression Cart/Wallet đạt. PostgreSQL thử nghiệm nâng cấp giữ voucher cũ, snapshot khớp và tám lượt nhận đồng thời chỉ lưu một bản ghi. Browser tiếng Việt 390 px xác nhận voucher đã nhận vẫn hiện sau reload.
+
+Bài smoke test qua HTTP trên PostgreSQL đã xác nhận thêm dồn hai lần, preview `DEMO10`, tạo đơn COD, đọc đơn và dọn giỏ trong luồng tuần tự.
+
+Bộ browser chung đạt Admin 38/38 và Catalog 34/34. Auth đạt 24/25 vì một ca còn yêu cầu chữ “chào mừng” ở trang chủ Catalog. Assertion này nằm ngoài phạm vi C.
+
+## Review PR #15
+
+- Preview kiểm tra claim của Customer hiện tại và không ghi `UsedAt`. Tích hợp Checkout/Order/Payment hiện dùng contract giữ, consume và release theo Order ID; `UsedAt` chỉ được ghi khi đơn `Confirmed`. Xem [hướng dẫn tích hợp](cart-promotion/API.md#contract-nội-bộ-cho-developer-d).
+- Header xuống dòng theo chiều rộng và giữ bộ chọn ngôn ngữ. Browser Cart/Wallet đăng nhập qua Identity thật, dữ liệu tách theo tài khoản test.
+- Kiểm chứng PR #15 trên PostgreSQL 18.7 với `ecommerce_cart_pr15_test` và `ecommerce_cart_pr15_test_upgrade`. Migration cài mới/nâng cấp giữ claim cũ, snapshot khớp. Contract Promotion chịu được tám lần consume đồng thời cho cùng đơn và trả kết quả idempotent. Suite mặc định đạt 181/181.
+- Production build sạch, TypeScript và ESLint đạt với 0 lỗi, 198 cảnh báo. Browser Cart và Wallet với PostgreSQL thật đạt. Wallet không tràn ngang tại 320, 360, 390, 430, 768 và 1280 px. API regression COD, MoMo Mock và Admin CRUD đạt. COD/MoMo được kiểm tra với đơn không voucher trong lúc chờ tích hợp của D.
+
+## Tích hợp Customer Voucher Checkout (02/12)
+
+- `CheckoutFacade` dùng `ReserveAsync` và lưu mã trên Order; transaction bao quanh reservation và lưu Order. Payment được khởi tạo sau khi transaction commit.
+- `OrderService` consume cùng transaction với `Confirmed`, release cùng transaction với hủy đơn chưa consume; bù trừ khi khởi tạo payment lỗi cũng release voucher.
+- Domain event được phát sau commit transaction; Checkout hiển thị lỗi voucher và trạng thái reserved/used/released.
+
+### Hoàn thiện retry và transaction
+
+- Checkout có voucher giữ claim, trừ kho và tạo Order trong cùng transaction. Retry cùng key phục hồi bước khởi tạo COD/MoMo Mock bằng Order ID và giá đã lưu nếu chưa có payment reference.
+- Xác nhận hoặc hủy lặp cho đơn có voucher không consume/hoàn tồn lần hai. Checkout xóa preview cũ khi tính lại hoặc khi server từ chối voucher. Trang kết quả cập nhật trạng thái khi đơn còn Pending hoặc Paid.
+- Callback Mock `paid=false` giữ nguyên trạng thái hiện tại. Chưa có tín hiệu thất bại cuối cùng từ gateway thật hoặc job hết hạn.
+- PostgreSQL test riêng đã áp `AddOrderVoucherCode` và xác nhận snapshot khớp model. Kiểm thử HTTP xác nhận reserve/consume COD và MoMo Mock, checkout đồng thời cùng key, hai key tranh một claim, tám callback MoMo đồng thời, xác nhận/hủy lặp và rollback khi thiếu tồn.
+- Đã scaffold migration `AddOrderVoucherCode`; chưa áp dụng migration lên database. Test mới kiểm tra SQLite, gồm lỗi lưu Order và callback MoMo lặp.
+- Callback `Paid=false` và payment expiry chưa biểu diễn thất bại cuối cùng trong state machine; chưa tự release claim ở các trường hợp này.

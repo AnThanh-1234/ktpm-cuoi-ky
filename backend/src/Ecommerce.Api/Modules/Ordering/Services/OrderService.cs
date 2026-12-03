@@ -5,6 +5,7 @@ using Ecommerce.Api.Common.Persistence;
 using Ecommerce.Api.Modules.Inventory.Contracts;
 using Ecommerce.Api.Modules.Ordering.Contracts;
 using Ecommerce.Api.Modules.Ordering.Entities;
+using Ecommerce.Api.Modules.Promotion.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ecommerce.Api.Modules.Ordering.Services;
@@ -12,6 +13,7 @@ namespace Ecommerce.Api.Modules.Ordering.Services;
 public sealed class OrderService(
     AppDbContext db,
     IInventoryService inventory,
+    ICustomerVoucherCheckout customerVoucherCheckout,
     ILogger<OrderService> logger) : IOrderService, IOrderPaymentService
 {
     public async Task<PageDto<OrderResponse>> ListForCustomerAsync(
@@ -65,12 +67,49 @@ public sealed class OrderService(
         if (order.CustomerId != customerId)
             throw ApiException.NotFound("order");
 
-        order.Cancel();
         var stockLines = order.Items
             .GroupBy(i => (i.ProductId, i.VariantId))
             .Select(group => new StockLine(group.Key.ProductId, group.Sum(i => i.Quantity), group.Key.VariantId))
             .ToArray();
 
+        if (order.VoucherCode is not null)
+        {
+            if (order.Status == OrderStatus.Cancelled) return;
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            try
+            {
+                order.Cancel();
+                if (!await customerVoucherCheckout.ReleaseAsync(customerId, order.Id, order.VoucherCode, ct))
+                    throw ApiException.Conflict();
+                await inventory.ReleaseAsync(stockLines, ct);
+                await SaveOrderAsync(order, ct);
+                await transaction.CommitAsync(ct);
+                return;
+            }
+            catch (Exception cancellationError)
+            {
+                try
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+                    await db.Entry(order).ReloadAsync(CancellationToken.None);
+                    order.ClearEvents();
+                }
+                catch (Exception rollbackError)
+                {
+                    logger.LogError(rollbackError, "Could not roll back voucher cancellation for order {OrderId}.", order.Id);
+                    throw new AggregateException(
+                        $"Order cancellation and voucher rollback both failed for order {order.Id}.",
+                        cancellationError,
+                        rollbackError);
+                }
+
+                if (order.Status == OrderStatus.Cancelled && cancellationError is ApiException { StatusCode: 409 })
+                    return;
+                throw;
+            }
+        }
+
+        order.Cancel();
         try
         {
             await inventory.ReleaseAsync(stockLines, ct);
@@ -200,12 +239,13 @@ public sealed class OrderService(
         order.Pay(reference);
         try
         {
-            await SaveOrderAsync(order, ct);
+            await db.SaveChangesAsync(ct);
             return true;
         }
         catch (DbUpdateConcurrencyException)
         {
             await db.Entry(order).ReloadAsync(ct);
+            order.ClearEvents();
             if (order.Status == OrderStatus.Paid)
             {
                 if (order.PaymentReference != reference)
@@ -226,6 +266,9 @@ public sealed class OrderService(
                 return false;
             }
 
+            if (order.Status is OrderStatus.Confirmed or OrderStatus.Shipping or OrderStatus.Delivered)
+                return false;
+
             throw ApiException.Conflict();
         }
     }
@@ -243,6 +286,63 @@ public sealed class OrderService(
                 throw ApiException.NotFound("order");
             if (order.Items.Any(i => i.SellerId != sellerId.Value))
                 throw ApiException.Forbidden();
+        }
+
+        if (target == OrderStatus.Confirmed && order.VoucherCode is not null)
+        {
+            if (order.Status is OrderStatus.Confirmed or OrderStatus.Shipping or OrderStatus.Delivered) return;
+            if (order.Status == OrderStatus.Pending && order.PaymentReference is null)
+                throw ApiException.Conflict();
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            try
+            {
+                order.Confirm();
+                if (!await customerVoucherCheckout.ConsumeAsync(
+                    order.CustomerId, order.Id, order.VoucherCode, ct))
+                    throw ApiException.Conflict();
+                await db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+                return;
+            }
+            catch (DbUpdateConcurrencyException concurrencyError)
+            {
+                try
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+                    await db.Entry(order).ReloadAsync(CancellationToken.None);
+                    order.ClearEvents();
+                }
+                catch (Exception rollbackError)
+                {
+                    logger.LogError(rollbackError, "Could not roll back voucher confirmation for order {OrderId}.", order.Id);
+                    throw new AggregateException(
+                        $"Order confirmation and voucher rollback both failed for order {order.Id}.",
+                        concurrencyError,
+                        rollbackError);
+                }
+
+                if (order.Status is OrderStatus.Confirmed or OrderStatus.Shipping or OrderStatus.Delivered) return;
+                throw ApiException.Conflict();
+            }
+            catch (Exception confirmationError)
+            {
+                try
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+                    await db.Entry(order).ReloadAsync(CancellationToken.None);
+                    order.ClearEvents();
+                }
+                catch (Exception rollbackError)
+                {
+                    logger.LogError(rollbackError, "Could not roll back voucher confirmation for order {OrderId}.", order.Id);
+                    throw new AggregateException(
+                        $"Order confirmation and voucher rollback both failed for order {order.Id}.",
+                        confirmationError,
+                        rollbackError);
+                }
+
+                throw;
+            }
         }
 
         switch (target)

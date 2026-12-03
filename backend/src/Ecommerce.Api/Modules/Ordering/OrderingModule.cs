@@ -23,6 +23,7 @@ public static class OrderingModule
             sp.GetRequiredService<IInventoryService>(),
             sp.GetRequiredService<IShippingService>(),
             sp.GetRequiredService<IPromotionService>(),
+            sp.GetRequiredService<ICustomerVoucherCheckout>(),
             sp.GetRequiredService<IPaymentService>(),
             sp.GetRequiredService<AppDbContext>(),
             sp.GetRequiredService<ILogger<CheckoutFacade>>()));

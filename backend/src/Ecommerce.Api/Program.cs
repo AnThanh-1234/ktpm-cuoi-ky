@@ -43,10 +43,13 @@ builder.Services.AddEventBus();
 builder.Services.AddEventHandlersFromAssembly(typeof(Program).Assembly);
 
 builder.Services.AddScoped<DomainEventInterceptor>();
+builder.Services.AddScoped<DomainEventTransactionInterceptor>();
 builder.Services.AddDbContext<AppDbContext>((sp, opt) => opt
     .UseNpgsql(builder.Configuration.GetConnectionString("Default"),
         npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
-    .AddInterceptors(sp.GetRequiredService<DomainEventInterceptor>()));
+    .AddInterceptors(
+        sp.GetRequiredService<DomainEventInterceptor>(),
+        sp.GetRequiredService<DomainEventTransactionInterceptor>()));
 
 // --- Đăng ký module: mỗi chủ module thêm 1 dòng AddXxxModule() ở đây ---
 builder.Services.AddIdentityModule(builder.Configuration);   // A

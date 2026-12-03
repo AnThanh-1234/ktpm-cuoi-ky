@@ -12,6 +12,7 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.IdempotencyKey);
         builder.Property(o => o.Address).HasMaxLength(500).IsRequired();
         builder.Property(o => o.PaymentMethod).HasMaxLength(20).IsRequired();
+        builder.Property(o => o.VoucherCode).HasMaxLength(50);
         builder.Property(o => o.PaymentUrl).HasMaxLength(1000);
         builder.Property(o => o.PaymentReference).HasMaxLength(200);
         builder.Property(o => o.TrackingId).HasMaxLength(200);

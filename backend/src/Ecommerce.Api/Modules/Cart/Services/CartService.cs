@@ -136,6 +136,8 @@ public sealed class CartService(AppDbContext db, ICatalogService catalog, IStock
                         item.VariantId,
                         variant?.FormatLabel())
                     {
+                        ImageUrl = variant?.ImageUrl,
+                        Sku = variant?.Sku,
                         IsAvailable = product is { IsHidden: false }
                             && variant is not null
                             && variantQuantities.GetValueOrDefault(item.VariantId) >= item.Quantity

@@ -18,13 +18,13 @@ export const styles = {
     color: '#ffffff',
     boxShadow: '0 1px 2px rgba(0, 0, 0, 0.08)',
   },
-
-  /* ---- Top utility bar ---- */
   topBarWrap: {
     borderBottom: '1px solid rgba(255, 255, 255, 0.14)',
     backgroundColor: BRAND_ORANGE_DARK,
   },
   topBarInner: {
+    boxSizing: 'border-box',
+    width: '100%',
     maxWidth: pxToRem(1200),
     margin: '0 auto',
     padding: `${pxToRem(5)} ${pxToRem(16)}`,
@@ -43,11 +43,16 @@ export const styles = {
   topRight: {
     display: 'flex',
     alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: pxToRem(12),
     marginLeft: 'auto',
+    minWidth: 0,
+    maxWidth: '100%',
+    flexWrap: 'wrap',
   },
   localeSelect: {
-    minWidth: pxToRem(108),
+    minWidth: { xs: pxToRem(96), sm: pxToRem(108) },
+    maxWidth: '100%',
     height: pxToRem(28),
     backgroundColor: 'transparent !important',
     border: '1px solid rgba(255, 255, 255, 0.35) !important',
@@ -78,6 +83,7 @@ export const styles = {
     display: 'flex',
     alignItems: 'center',
     gap: pxToRem(6),
+    flexWrap: 'wrap',
   },
   topLinkBtn: {
     background: 'transparent',
@@ -103,11 +109,19 @@ export const styles = {
     display: 'flex',
     alignItems: 'center',
     gap: pxToRem(10),
+    minWidth: 0,
+    maxWidth: '100%',
+    flexWrap: 'wrap',
   },
   staffUserName: {
     color: '#ffffff',
     fontWeight: 600,
     fontSize: '0.8rem',
+    minWidth: 0,
+    maxWidth: { xs: pxToRem(100), sm: pxToRem(180) },
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
   },
   staffLogoutBtn: {
     background: 'rgba(255, 255, 255, 0.14)',
@@ -123,9 +137,21 @@ export const styles = {
       background: 'rgba(255, 255, 255, 0.24)',
     },
   },
-
-  /* ---- Main header row ---- */
   mainInner: {
+    boxSizing: 'border-box',
+    width: '100%',
+    maxWidth: pxToRem(1200),
+    margin: '0 auto',
+    padding: `${pxToRem(12)} ${pxToRem(16)}`,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: { xs: pxToRem(8), sm: pxToRem(12), md: pxToRem(24) },
+    flexWrap: 'wrap',
+  },
+  inner: {
+    boxSizing: 'border-box',
+    width: '100%',
     maxWidth: pxToRem(1200),
     margin: '0 auto',
     padding: `${pxToRem(12)} ${pxToRem(16)}`,
@@ -156,9 +182,10 @@ export const styles = {
 
   /* ---- Storefront Search + Category bar ---- */
   searchForm: {
-    flex: 1,
-    minWidth: { xs: '100%', md: pxToRem(380) },
-    order: { xs: 3, md: 2 },
+    flex: `1 1 ${pxToRem(380)}`,
+    minWidth: 0,
+    maxWidth: '100%',
+    boxSizing: 'border-box',
     display: 'flex',
     alignItems: 'center',
     backgroundColor: '#ffffff',
@@ -260,14 +287,19 @@ export const styles = {
   rightZone: {
     display: 'flex',
     alignItems: 'center',
-    gap: pxToRem(16),
-    order: { xs: 2, md: 3 },
-    flexShrink: 0,
+    justifyContent: 'flex-end',
+    gap: { xs: pxToRem(8), sm: pxToRem(16) },
+    flexWrap: 'wrap',
+    minWidth: 0,
+    maxWidth: '100%',
+    flexShrink: 1,
   },
   customerControls: {
     display: 'flex',
     alignItems: 'center',
-    gap: pxToRem(14),
+    gap: { xs: pxToRem(4), sm: pxToRem(14) },
+    minWidth: 0,
+    flexWrap: 'wrap',
   },
   cartButton: {
     position: 'relative',
@@ -281,7 +313,7 @@ export const styles = {
     backgroundColor: 'transparent',
     color: '#ffffff',
     cursor: 'pointer',
-    transition: 'background-color 140ms ease',
+    flexShrink: 0,
     '&:hover': {
       backgroundColor: 'rgba(255, 255, 255, 0.14)',
     },
@@ -306,6 +338,7 @@ export const styles = {
     position: 'relative',
     display: 'inline-flex',
     alignItems: 'center',
+    minWidth: 0,
     '&:hover > [data-testid="header-avatar-dropdown"], &:focus-within > [data-testid="header-avatar-dropdown"]':
       {
         opacity: 1,
@@ -325,7 +358,7 @@ export const styles = {
     color: '#ffffff',
     cursor: 'pointer',
     fontFamily: 'inherit',
-    transition: 'background-color 140ms ease',
+    maxWidth: '100%',
     '&:hover': {
       backgroundColor: 'rgba(255, 255, 255, 0.14)',
     },
@@ -347,7 +380,7 @@ export const styles = {
     color: '#ffffff',
     fontWeight: 600,
     fontSize: '0.85rem',
-    maxWidth: pxToRem(120),
+    maxWidth: { xs: pxToRem(88), sm: pxToRem(120) },
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
@@ -452,4 +485,15 @@ export const styles = {
     justifyContent: 'center',
     color: 'inherit',
   },
+  brand: { fontWeight: 700, color: 'text.primary' },
+  actions: {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    minWidth: 0,
+    maxWidth: '100%',
+    gap: { xs: 1, sm: pxToRem(12) },
+  },
+  locale: { minWidth: { xs: 0, sm: pxToRem(110) }, maxWidth: '100%' },
+  userName: { fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' },
 } as const satisfies Record<string, SxProps<Theme>>

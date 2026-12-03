@@ -84,6 +84,11 @@
 - Tối ưu đăng nhập/đăng xuất: hệ số BCrypt cấu hình qua `Auth:BcryptWorkFactor` (Development = 10), cache kiểm tra khóa tài khoản 30 giây (xóa ngay khi khóa/mở khóa), CORS preflight max-age 10 phút, chuỗi kết nối `127.0.0.1`, FE bỏ lần gọi `/user/profile` thừa.
 - Review PR #3–#13 có chạy thật; ghi chú ở `review-pr-*.md`.
 
+**Cập nhật 02/12 (C+D)**
+- Checkout xác thực claim bằng `ReserveAsync` trong transaction Order, lưu voucher code trên Order, chỉ consume tại `Confirmed`; hủy trước consume và bù trừ payment setup lỗi sẽ release.
+- Thêm migration `AddOrderVoucherCode` (đã scaffold, chưa áp dụng), test vòng đời SQLite và hiển thị trạng thái voucher/lỗi trên FE.
+- Còn giới hạn: callback `Paid=false` chưa phải trạng thái thất bại cuối cùng; chưa có xử lý payment expiry hoặc tự động giải phóng reservation hết hạn.
+
 ## 5. Đã có sẵn cho cả nhóm
 
 - Hợp đồng lỗi/422 thống nhất BE–FE; phân trang dùng chung (`PageOptions`, `ToPageAsync`, `usePaginatedList`, `DataTable`, `GridView`).

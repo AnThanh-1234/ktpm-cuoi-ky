@@ -45,6 +45,9 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
         await using var own = db.Database.CurrentTransaction is null
             ? await db.Database.BeginTransactionAsync(ct)
             : null;
+        var transaction = own ?? db.Database.CurrentTransaction!;
+        const string savepoint = "reserve_stock";
+        if (own is null) await transaction.CreateSavepointAsync(savepoint, ct);
 
         if (merged.Length > 1 && db.Database.IsNpgsql())
         {
@@ -53,7 +56,7 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
             if (affected != merged.Length)
             {
                 if (own is not null) await own.RollbackAsync(ct);
-                else throw new InvalidOperationException("Không đủ tồn kho trong transaction của nơi gọi; hãy rollback.");
+                else await transaction.RollbackToSavepointAsync(savepoint, ct);
                 return false;
             }
         }
@@ -68,13 +71,14 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
                 if (affected == 0)
                 {
                     if (own is not null) await own.RollbackAsync(ct);
-                    else throw new InvalidOperationException("Không đủ tồn kho trong transaction của nơi gọi; hãy rollback.");
+                    else await transaction.RollbackToSavepointAsync(savepoint, ct);
                     return false;
                 }
             }
         }
 
         if (own is not null) await own.CommitAsync(ct);
+        else await transaction.ReleaseSavepointAsync(savepoint, ct);
         return true;
     }
 

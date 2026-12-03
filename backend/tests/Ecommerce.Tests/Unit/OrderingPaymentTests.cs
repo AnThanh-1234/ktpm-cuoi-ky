@@ -435,7 +435,7 @@ public sealed class OrderingPaymentTests
         => new([new CodProvider(), new MomoProvider()], orders);
 
     private static OrderService CreateOrderService(AppDbContext db, FakeInventory inventory)
-        => new(db, inventory, NullLogger<OrderService>.Instance);
+        => new(db, inventory, new FakeCustomerVoucherCheckout(new FakePromotion()), NullLogger<OrderService>.Instance);
 
     private static Order CreateOrder(string paymentMethod, Guid? customerId = null)
     {
@@ -466,6 +466,7 @@ public sealed class OrderingPaymentTests
             inventory,
             new FakeShipping(),
             new FakePromotion(itemDiscount, shippingDiscount),
+            new FakeCustomerVoucherCheckout(new FakePromotion(itemDiscount, shippingDiscount)),
             payments,
             db,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<CheckoutFacade>.Instance);
@@ -550,5 +551,31 @@ public sealed class OrderingPaymentTests
         public Task<PromotionResult> ApplyAsync(
             string? voucherCode, decimal subtotal, decimal shippingFee, CancellationToken ct = default)
             => Task.FromResult(new PromotionResult(subtotal, shippingFee, itemDiscount, shippingDiscount, voucherCode));
+    }
+
+    private sealed class FakeCustomerVoucherCheckout(IPromotionService promotion) : ICustomerVoucherCheckout
+    {
+        public Task<PromotionResult> ReserveAsync(
+            Guid customerId,
+            Guid orderId,
+            string voucherCode,
+            decimal subtotal,
+            decimal shippingFee,
+            CancellationToken ct = default)
+            => promotion.ApplyAsync(voucherCode, subtotal, shippingFee, ct);
+
+        public Task<bool> ConsumeAsync(
+            Guid customerId,
+            Guid orderId,
+            string voucherCode,
+            CancellationToken ct = default)
+            => Task.FromResult(true);
+
+        public Task<bool> ReleaseAsync(
+            Guid customerId,
+            Guid orderId,
+            string voucherCode,
+            CancellationToken ct = default)
+            => Task.FromResult(true);
     }
 }

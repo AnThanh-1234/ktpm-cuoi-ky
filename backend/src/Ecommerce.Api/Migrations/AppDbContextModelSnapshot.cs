@@ -416,6 +416,11 @@ namespace Ecommerce.Api.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("version");
 
+                    b.Property<string>("VoucherCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("voucher_code");
+
                     b.HasKey("Id")
                         .HasName("pk_order");
 
@@ -482,6 +487,38 @@ namespace Ecommerce.Api.Migrations
                         .HasDatabaseName("ix_order_line_seller_id_order_id");
 
                     b.ToTable("order_line");
+                });
+
+            modelBuilder.Entity("Ecommerce.Api.Modules.Promotion.Entities.CustomerVoucher", b =>
+                {
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<string>("VoucherCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("voucher_code");
+
+                    b.Property<DateTimeOffset>("ClaimedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("claimed_at");
+
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.HasKey("CustomerId", "VoucherCode")
+                        .HasName("pk_promotion_customer_vouchers");
+
+                    b.HasIndex("VoucherCode")
+                        .HasDatabaseName("ix_promotion_customer_vouchers_voucher_code");
+
+                    b.ToTable("promotion_customer_vouchers", (string)null);
                 });
 
             modelBuilder.Entity("Ecommerce.Api.Modules.Promotion.Entities.Voucher", b =>
@@ -572,6 +609,16 @@ namespace Ecommerce.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_order_line_order_order_id");
+                });
+
+            modelBuilder.Entity("Ecommerce.Api.Modules.Promotion.Entities.CustomerVoucher", b =>
+                {
+                    b.HasOne("Ecommerce.Api.Modules.Promotion.Entities.Voucher", null)
+                        .WithMany()
+                        .HasForeignKey("VoucherCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_promotion_customer_vouchers_promotion_vouchers_voucher_code");
                 });
 
             modelBuilder.Entity("Ecommerce.Api.Modules.Cart.Entities.Cart", b =>

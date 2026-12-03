@@ -8,12 +8,15 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   CircularProgress,
+  FormControlLabel,
   Stack,
   Typography,
 } from '@mui/material'
 import { useFormatter } from 'next-intl'
-import { Link, routes } from '@/app/routes'
+import { useState } from 'react'
+import { Link, routes, useRouter } from '@/app/routes'
 import { PageLayout } from '@/components/page-layout'
 import { Lang } from '@/i18n/lang'
 import { useRequireRole } from '@/shared/hooks/use-require-role'
@@ -21,18 +24,49 @@ import { Role } from '@/shared/shared.enum'
 import { trans } from '@/shared/utils'
 import { useAppSelector } from '@/stores/hooks'
 import { CartItemRow, styles, useCart } from '.'
+import { CartPromotion } from './_cart-promotion'
+import { cartSignature, itemKey } from './_use-cart'
 
 export default function CartPage() {
-  const format = useFormatter()
-  const money = (value: number) =>
-    format.number(value, { style: 'currency', currency: 'VND' })
   const guard = useRequireRole([Role.CUSTOMER])
   const customerId = useAppSelector((state) => state.shared.userInfo?.id)
-  const { cart, loading, busy, error, retry, update, remove } = useCart(
-    guard.allowed ? customerId : undefined,
-  )
+  if (!guard.ready || !guard.allowed || !customerId) return null
+  return <CustomerCart key={customerId} customerId={customerId} />
+}
 
-  if (!guard.ready || !guard.allowed) return null
+function CustomerCart({ customerId }: { customerId: string }) {
+  const format = useFormatter()
+  const router = useRouter()
+  const money = (value: number) =>
+    format.number(value, { style: 'currency', currency: 'VND' })
+  const {
+    cart,
+    loading,
+    busy,
+    error,
+    refresh,
+    update,
+    remove,
+    needsConfirmation,
+    confirm,
+  } = useCart(customerId)
+  const [excluded, setExcluded] = useState<Set<string>>(new Set())
+  const items = cart?.items ?? []
+  const selected = items.filter((item) => !excluded.has(itemKey(item)))
+  const allSelected = items.length > 0 && selected.length === items.length
+  const ready =
+    allSelected &&
+    items.every((item) => item.isAvailable) &&
+    !loading &&
+    !busy &&
+    !needsConfirmation &&
+    !error
+  const snapshot = cartSignature(items)
+
+  const revalidate = async () => {
+    const next = await refresh()
+    return !!next && cartSignature(next.items) === snapshot
+  }
 
   return (
     <PageLayout title={trans(Lang.cart.title)}>
@@ -40,35 +74,94 @@ export default function CartPage() {
         {error && (
           <Alert
             severity="error"
-            action={<Button onClick={retry}>{trans(Lang.cart.retry)}</Button>}
+            action={
+              <Button onClick={() => void refresh()}>
+                {trans(Lang.cart.retry)}
+              </Button>
+            }
           >
             {error}
           </Alert>
         )}
-        {(loading || !customerId) && <CircularProgress size={28} />}
+        {loading && !cart && (
+          <CircularProgress size={28} aria-label={trans(Lang.cart.title)} />
+        )}
+        {needsConfirmation && (
+          <Alert
+            severity="warning"
+            action={
+              <Button onClick={confirm}>{trans(Lang.cart.confirm)}</Button>
+            }
+          >
+            {trans(Lang.cart.changed)}
+          </Alert>
+        )}
         {cart && cart.items.length === 0 && (
           <Typography>{trans(Lang.cart.empty)}</Typography>
         )}
-        {cart?.items.map((item) => (
-          <CartItemRow
-            key={`${item.productId}:${item.variantId ?? ''}`}
-            item={item}
-            busy={busy}
-            money={money}
-            onQuantity={(quantity) =>
-              void update(item.productId, quantity, item.variantId)
+        {!!items.length && (
+          <FormControlLabel
+            label={trans(Lang.cart.select_all)}
+            control={
+              <Checkbox
+                disabled={loading || busy}
+                checked={allSelected}
+                indeterminate={selected.length > 0 && !allSelected}
+                onChange={(_, checked) =>
+                  setExcluded(new Set(checked ? [] : items.map(itemKey)))
+                }
+              />
             }
-            onRemove={() => void remove(item.productId, item.variantId)}
           />
+        )}
+        {items.map((item) => (
+          <Stack key={itemKey(item)} direction="row" alignItems="center">
+            <Checkbox
+              disabled={loading || busy}
+              checked={!excluded.has(itemKey(item))}
+              slotProps={{
+                input: {
+                  'aria-label': [item.name, item.variantLabel]
+                    .filter(Boolean)
+                    .join(' '),
+                },
+              }}
+              onChange={(_, checked) =>
+                setExcluded((previous) => {
+                  const next = new Set(previous)
+                  if (checked) next.delete(itemKey(item))
+                  else next.add(itemKey(item))
+                  return next
+                })
+              }
+            />
+            <Stack flex={1} minWidth={0}>
+              <CartItemRow
+                item={item}
+                busy={busy || loading}
+                money={money}
+                onQuantity={(quantity) =>
+                  void update(item.productId, quantity, item.variantId)
+                }
+                onRemove={() => void remove(item.productId, item.variantId)}
+              />
+            </Stack>
+          </Stack>
         ))}
         {!!cart?.items.length && (
-          <Card sx={styles.summaryCard}>
-            <Typography color="text.secondary">
+          <Card sx={styles.card}>
+            <Typography>
               {trans(Lang.cart.total_quantity)}:{' '}
-              <strong>{cart.totalQuantity}</strong>
+              {selected.reduce((total, item) => total + item.quantity, 0)}
             </Typography>
-            <Typography variant="h6" sx={styles.subtotalAmount}>
-              {trans(Lang.cart.subtotal)}: {money(cart.subtotal)}
+            <Typography variant="h6">
+              {trans(Lang.cart.subtotal)}:{' '}
+              {money(
+                selected.reduce(
+                  (total, item) => total + item.quantity * item.unitPrice,
+                  0,
+                ),
+              )}
             </Typography>
           </Card>
         )}
@@ -81,18 +174,29 @@ export default function CartPage() {
           <Button variant="outlined" component={Link} href={routes.home.path}>
             {trans(Lang.cart.continue_shopping)}
           </Button>
-          {!!cart?.items.length &&
-            cart.items.every((item) => item.isAvailable) &&
-            !busy && (
-              <Button
-                variant="contained"
-                component={Link}
-                href={routes.checkout.path}
-              >
-                {trans(Lang.cart.checkout)}
-              </Button>
-            )}
+          {!!items.length && (
+            <Button
+              variant="contained"
+              disabled={!ready}
+              onClick={async () => {
+                if (await revalidate()) router.push(routes.checkout.path)
+              }}
+            >
+              {trans(Lang.cart.checkout)}
+            </Button>
+          )}
         </Stack>
+        {!!items.length && !allSelected && (
+          <Alert severity="info">{trans(Lang.cart.whole_cart)}</Alert>
+        )}
+        {allSelected && (
+          <CartPromotion
+            key={snapshot}
+            disabled={!ready}
+            revalidate={revalidate}
+            money={money}
+          />
+        )}
       </Stack>
     </PageLayout>
   )
