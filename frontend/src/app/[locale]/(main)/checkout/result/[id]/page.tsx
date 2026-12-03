@@ -19,13 +19,13 @@ import apiClient from '@/shared/api-client'
 import { PathApi } from '@/shared/constants'
 import { IBaseResponse } from '@/shared/interfaces/api.interface'
 import { IOrder } from '@/shared/interfaces/order.interface'
-import { trans } from '@/shared/utils'
+import { formatMoney, trans } from '@/shared/utils'
 import { useAppDispatch } from '@/stores/hooks'
 import { hideLoading, showLoading } from '@/shared/shared.slice'
 
+// Nút chỉ là gợi ý giao diện; BE (MockPaymentCallbackPolicy) mới là cổng chặn: chỉ Development + AppMode=Mock.
 const mockPaymentEnabled =
-  process.env.NODE_ENV === 'development' &&
-  process.env.NEXT_PUBLIC_APP_MODE === 'Mock'
+  (process.env.NEXT_PUBLIC_APP_MODE ?? 'Mock') === 'Mock'
 
 export default function CheckoutResultPage() {
   const guard = useRequireRole([Role.CUSTOMER])
@@ -92,7 +92,7 @@ export default function CheckoutResultPage() {
     try {
       await apiClient.post(PathApi.momoCallback, {
         orderId: order.id,
-        paid: true,
+        paid: 'true', // BE bind Dictionary<string,string>: boolean JSON bị từ chối (400)
         reference: order.paymentReference,
       })
       await loadOrder()
@@ -127,7 +127,7 @@ export default function CheckoutResultPage() {
               <Chip label={order.status} />
             </Stack>
             <Typography>
-              {trans(Lang.orders.total)}: {order.total.toLocaleString()}
+              {trans(Lang.orders.total)}: {formatMoney(order.total)}
             </Typography>
             {order.voucherCode && voucherStatus && (
               <Alert severity="info">

@@ -110,6 +110,12 @@ export const routes: { [key: string]: IRouter } = {
     isPrivate: true,
     roles: ['Admin'],
   }),
+  adminVouchers: createRoute({
+    name: Lang.admin_vouchers.name,
+    path: '/admin/vouchers',
+    isPrivate: true,
+    roles: ['Admin'],
+  }),
   notFound: createRoute({
     name: 'NotFound',
     path: '/404',

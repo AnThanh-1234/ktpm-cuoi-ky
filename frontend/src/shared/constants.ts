@@ -73,6 +73,8 @@ export const PathApi = {
   adminProductUnhide: (id: string) => `/admin/products/${id}/unhide`,
   adminProductDelete: (id: string) => `/admin/products/${id}`,
   adminOrders: '/admin/orders',
+  adminVouchers: '/admin/vouchers',
+  adminVoucher: (code: string) => `/admin/vouchers/${encodeURIComponent(code)}`,
   adminOrderStatus: (id: string) => `/admin/orders/${id}/status`,
   notifications: '/notifications',
   notificationRead: (id: string) => `/notifications/${id}/read`,

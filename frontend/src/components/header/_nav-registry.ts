@@ -28,6 +28,11 @@ const ROLE_NAV_REGISTRY: Partial<Record<Role, INavAction[]>> = {
       labelKey: Lang.header.admin_orders,
       path: routes.adminOrders.path,
     },
+    {
+      key: 'admin-vouchers',
+      labelKey: Lang.header.admin_vouchers,
+      path: routes.adminVouchers.path,
+    },
   ],
   [Role.SELLER]: [
     {

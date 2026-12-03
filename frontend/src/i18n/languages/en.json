@@ -63,7 +63,8 @@
     "seller_products": "My products",
     "seller_orders": "Store orders",
     "search_placeholder": "Search products, brands, and shops...",
-    "search_action": "Search"
+    "search_action": "Search",
+    "admin_vouchers": "Vouchers"
   },
   "footer": {
     "customer_care": "Customer Service",
@@ -536,5 +537,36 @@
     "status_shipping": "Shipping",
     "status_delivered": "Delivered",
     "status_cancelled": "Cancelled"
+  },
+  "admin_vouchers": {
+    "name": "Voucher management",
+    "subtitle": "Create, edit and delete discount codes",
+    "create": "Add voucher",
+    "edit": "Edit",
+    "delete": "Delete",
+    "col_code": "Code",
+    "col_kind": "Discount type",
+    "col_value": "Value",
+    "col_min": "Min. order",
+    "col_expires": "Expires",
+    "col_status": "Status",
+    "col_action": "Actions",
+    "kind_fixed": "Fixed amount",
+    "kind_percentage": "Percentage",
+    "kind_none": "No item discount",
+    "free_shipping": "Free shipping",
+    "active": "Active",
+    "inactive": "Disabled",
+    "no_expiry": "No expiry",
+    "form_create": "Add voucher",
+    "form_edit": "Edit voucher {0}",
+    "field_code": "Voucher code",
+    "field_kind": "Discount type",
+    "field_value": "Value (VND or %)",
+    "field_min": "Minimum order (VND)",
+    "field_expires": "Expiry date",
+    "field_active": "Active",
+    "save": "Save",
+    "confirm_delete": "Delete voucher {0}? Vouchers already claimed by customers cannot be deleted; disable them instead."
   }
 }

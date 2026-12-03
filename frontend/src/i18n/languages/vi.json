@@ -63,7 +63,8 @@
     "seller_products": "Sản phẩm của tôi",
     "seller_orders": "Đơn hàng của shop",
     "search_placeholder": "Tìm sản phẩm, thương hiệu và tên shop...",
-    "search_action": "Tìm kiếm"
+    "search_action": "Tìm kiếm",
+    "admin_vouchers": "Voucher"
   },
   "footer": {
     "customer_care": "Chăm sóc khách hàng",
@@ -536,5 +537,36 @@
     "status_shipping": "Đang giao",
     "status_delivered": "Đã giao",
     "status_cancelled": "Đã hủy"
+  },
+  "admin_vouchers": {
+    "name": "Quản lý voucher",
+    "subtitle": "Tạo, sửa và xóa mã giảm giá",
+    "create": "Thêm voucher",
+    "edit": "Sửa",
+    "delete": "Xóa",
+    "col_code": "Mã",
+    "col_kind": "Loại giảm",
+    "col_value": "Giá trị",
+    "col_min": "Đơn tối thiểu",
+    "col_expires": "Hết hạn",
+    "col_status": "Trạng thái",
+    "col_action": "Thao tác",
+    "kind_fixed": "Số tiền cố định",
+    "kind_percentage": "Phần trăm",
+    "kind_none": "Không giảm tiền hàng",
+    "free_shipping": "Miễn phí vận chuyển",
+    "active": "Đang bật",
+    "inactive": "Đã tắt",
+    "no_expiry": "Không hết hạn",
+    "form_create": "Thêm voucher",
+    "form_edit": "Sửa voucher {0}",
+    "field_code": "Mã voucher",
+    "field_kind": "Loại giảm giá",
+    "field_value": "Giá trị (VNĐ hoặc %)",
+    "field_min": "Đơn tối thiểu (VNĐ)",
+    "field_expires": "Hạn dùng",
+    "field_active": "Kích hoạt",
+    "save": "Lưu",
+    "confirm_delete": "Xóa voucher {0}? Voucher đã có khách nhận sẽ không xóa được, hãy tắt thay vì xóa."
   }
 }

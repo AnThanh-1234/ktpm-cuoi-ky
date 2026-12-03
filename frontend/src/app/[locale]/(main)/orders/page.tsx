@@ -19,7 +19,7 @@ import apiClient from '@/shared/api-client'
 import { PathApi } from '@/shared/constants'
 import { IBaseResponse } from '@/shared/interfaces/api.interface'
 import { IOrder } from '@/shared/interfaces/order.interface'
-import { trans } from '@/shared/utils'
+import { formatMoney, trans } from '@/shared/utils'
 import { useLocale } from 'next-intl'
 
 interface IOrderPage {
@@ -89,7 +89,7 @@ export default function OrdersPage() {
                   <Typography
                     sx={{ color: '#ee4d2d', fontWeight: 700, mt: 0.5 }}
                   >
-                    {order.total.toLocaleString()} ₫ ·{' '}
+                    {formatMoney(order.total)} ·{' '}
                     {order.paymentMethod.toUpperCase()}
                   </Typography>
                 </Box>

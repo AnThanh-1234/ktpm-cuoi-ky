@@ -20,7 +20,7 @@ import apiClient from '@/shared/api-client'
 import { PathApi } from '@/shared/constants'
 import { IBaseResponse } from '@/shared/interfaces/api.interface'
 import { IOrder } from '@/shared/interfaces/order.interface'
-import { trans } from '@/shared/utils'
+import { formatMoney, trans } from '@/shared/utils'
 import { useAppDispatch } from '@/stores/hooks'
 import {
   hideLoading,
@@ -124,23 +124,23 @@ export default function OrderDetailPage() {
                   {item.variantLabel ? ` (${item.variantLabel})` : ''}
                   {' × '} {item.quantity}
                 </Typography>
-                <Typography>{item.lineTotal.toLocaleString()}</Typography>
+                <Typography>{formatMoney(item.lineTotal)}</Typography>
               </Stack>
             ))}
             <Divider />
             <Typography>
-              {trans(Lang.orders.subtotal)}: {order.subtotal.toLocaleString()}
+              {trans(Lang.orders.subtotal)}: {formatMoney(order.subtotal)}
             </Typography>
             <Typography>
               {trans(Lang.orders.shipping_fee)}:{' '}
-              {order.shippingFee.toLocaleString()}
+              {formatMoney(order.shippingFee)}
             </Typography>
             <Typography>
               {trans(Lang.orders.discount)}:{' '}
-              {(order.itemsDiscount + order.shippingDiscount).toLocaleString()}
+              {formatMoney(order.itemsDiscount + order.shippingDiscount)}
             </Typography>
             <Typography variant="h6" sx={{ color: '#ee4d2d', fontWeight: 700 }}>
-              {trans(Lang.orders.total)}: {order.total.toLocaleString()} ₫
+              {trans(Lang.orders.total)}: {formatMoney(order.total)}
             </Typography>
             {order.status === OrderStatus.PENDING && (
               <MuiButton
