@@ -381,7 +381,8 @@
     "title": "Notifications",
     "empty": "You have no notifications.",
     "loading": "Loading notifications...",
-    "order_placed": "Order #{0} was placed. Total: {1}."
+    "order_placed": "Order #{0} was placed. Total: {1}.",
+    "order_confirmed": "Order #{0} has been confirmed for shipment."
   },
   "catalog": {
     "name": "Products",

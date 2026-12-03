@@ -5,16 +5,33 @@ using Ecommerce.Api.Modules.Shipping.Contracts;
 using Ecommerce.Api.Modules.Shipping.Providers;
 using Ecommerce.Api.Modules.Shipping.Strategies;
 using Ecommerce.Api.Common.Persistence;
+using Microsoft.Extensions.Configuration;
 
 namespace Ecommerce.Api.Integration;
 
-public sealed class MockIntegrationKit(ILoggerFactory loggerFactory, AppDbContext db) : IIntegrationKit
+public sealed class MockIntegrationKit(
+    ILoggerFactory loggerFactory,
+    AppDbContext db,
+    IConfiguration configuration) : IIntegrationKit
 {
     public IEnumerable<IPaymentProvider> CreatePaymentProviders() =>
         [new MockPaymentProvider()];
 
-    public IShippingProvider CreateShippingProvider() =>
-        new MockCarrierProvider(new FixedFeeShippingStrategy(30_000m));
+    public IShippingProvider CreateShippingProvider()
+    {
+        IShippingFeeStrategy strategy =
+            (configuration["Shipping:FeeStrategy"] ?? "Fixed").Trim().ToLowerInvariant() switch
+        {
+            "fixed" => new FixedFeeShippingStrategy(
+                configuration.GetValue<decimal?>("Shipping:FixedFee") ?? 30_000m),
+            "express" => new ExpressShippingFeeStrategy(
+                configuration.GetValue<decimal?>("Shipping:ExpressBaseFee") ?? 50_000m,
+                configuration.GetValue<decimal?>("Shipping:ExpressFeePerWeightUnit") ?? 5_000m),
+            var value => throw new InvalidOperationException(
+                $"Shipping fee strategy '{value}' is not supported. Use 'Fixed' or 'Express'."),
+        };
+        return new MockCarrierProvider(strategy);
+    }
 
     public INotificationChannel CreateNotificationChannel() =>
         new InAppNotificationChannel(db, loggerFactory.CreateLogger<InAppNotificationChannel>());

@@ -102,6 +102,12 @@ export function useNotificationBell() {
         localizedTotal,
       ])
     }
+    if (notification.type === 'order_confirmed') {
+      const orderId = notification.payload.orderId
+      return trans(Lang.notifications.order_confirmed, [
+        typeof orderId === 'string' ? orderId.slice(0, 8) : '',
+      ])
+    }
     return notification.type
   }
 
