@@ -65,9 +65,20 @@ export default function SellerOrders() {
       title: trans(Lang.seller_orders.col_order),
       align: 'left',
       render: (o) => (
-        <Typography variant="c2" sx={styles.orderId}>
-          #{o.id.slice(0, 8)}
-        </Typography>
+        <Box sx={styles.orderIdCell}>
+          <Typography variant="c2" sx={styles.orderId}>
+            #{o.id.slice(0, 8)}
+          </Typography>
+          {o.trackingId && (
+            <Typography
+              variant="c4"
+              sx={styles.trackingSub}
+              title={o.trackingId}
+            >
+              {o.trackingId}
+            </Typography>
+          )}
+        </Box>
       ),
     },
     {
@@ -208,6 +219,16 @@ export default function SellerOrders() {
                     </Typography>
                     <Typography variant="c2">{so.selected.address}</Typography>
                   </Box>
+                  {so.selected.trackingId && (
+                    <Box sx={styles.metaItem}>
+                      <Typography variant="c4" sx={styles.muted}>
+                        {trans(Lang.orders.tracking_id)}
+                      </Typography>
+                      <Typography variant="c2" sx={styles.trackingId}>
+                        {so.selected.trackingId}
+                      </Typography>
+                    </Box>
+                  )}
                 </Box>
 
                 <Divider />
@@ -229,11 +250,11 @@ export default function SellerOrders() {
                     {so.selected.items.map((item) => (
                       <tr key={`${item.productId}-${item.variantId ?? 'base'}`}>
                         <td>
-                          <Typography variant="c2">
+                          <Typography variant="c2" sx={styles.itemName}>
                             {item.productName}
                           </Typography>
                           {item.variantLabel && (
-                            <Typography variant="c4" sx={styles.muted}>
+                            <Typography variant="c4" sx={styles.itemVariant}>
                               {item.variantLabel}
                             </Typography>
                           )}
@@ -250,7 +271,7 @@ export default function SellerOrders() {
                   <Typography variant="t2">
                     {trans(Lang.seller_orders.shop_subtotal)}
                   </Typography>
-                  <Typography variant="h6">
+                  <Typography sx={styles.subtotalAmount}>
                     {formatMoney(so.selected.sellerSubtotal)}
                   </Typography>
                 </Box>

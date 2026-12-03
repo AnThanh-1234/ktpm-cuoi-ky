@@ -80,15 +80,15 @@ export function useHeader() {
   const isHomePage = pathname === routes.home.path
 
   // ---- Categories + Storefront Search ----
-  const categories = useCategories()
+  const urlKeyword = isHomePage ? (searchParams.get('keyword') ?? '') : ''
+  const urlCategoryId = isHomePage ? (searchParams.get('categoryId') ?? '') : ''
+  const urlSellerId = isHomePage ? (searchParams.get('sellerId') ?? '') : ''
+
+  const categories = useCategories(true, urlSellerId || undefined)
   const categoryOptions = useMemo(
     () => [ALL_CATEGORIES_OPTION, ...categories.options],
     [categories.options],
   )
-
-  const urlKeyword = isHomePage ? (searchParams.get('keyword') ?? '') : ''
-  const urlCategoryId = isHomePage ? (searchParams.get('categoryId') ?? '') : ''
-  const urlSellerId = isHomePage ? (searchParams.get('sellerId') ?? '') : ''
 
   const [keywordInput, setKeywordInput] = useState(urlKeyword)
   const [selectedCategory, setSelectedCategory] = useState(urlCategoryId)

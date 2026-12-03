@@ -287,8 +287,8 @@ public sealed class CatalogService(
 
     // ---- Danh mục (Composite) ----
 
-    public async Task<IReadOnlyList<CategoryResponse>> CategoryTreeAsync(CancellationToken ct = default)
-        => (await LoadTreeAsync(ct)).Select(r => r.ToResponse()).ToList();
+    public async Task<IReadOnlyList<CategoryResponse>> CategoryTreeAsync(Guid? sellerId = null, CancellationToken ct = default)
+        => (await LoadTreeAsync(ct, sellerId)).Select(r => r.ToResponse()).ToList();
 
     public async Task<CategoryResponse> CreateCategoryAsync(CategoryRequest r, CancellationToken ct = default)
     {
@@ -313,10 +313,14 @@ public sealed class CatalogService(
 
     // ---- Nội bộ ----
 
-    private async Task<IReadOnlyList<CategoryNode>> LoadTreeAsync(CancellationToken ct)
+    private async Task<IReadOnlyList<CategoryNode>> LoadTreeAsync(CancellationToken ct, Guid? sellerId = null)
     {
         var categories = await db.Set<Category>().AsNoTracking().ToListAsync(ct);
-        var products = await db.Set<Product>().AsNoTracking().Where(p => !p.IsHidden)
+        var productQuery = db.Set<Product>().AsNoTracking().Where(p => !p.IsHidden);
+        if (sellerId is { } filterSellerId)
+            productQuery = productQuery.Where(p => p.SellerId == filterSellerId);
+
+        var products = await productQuery
             .Select(p => new { p.Id, p.CategoryId }).ToListAsync(ct);
         return CategoryNode.BuildForest(categories, products.Select(p => (p.Id, p.CategoryId)));
     }

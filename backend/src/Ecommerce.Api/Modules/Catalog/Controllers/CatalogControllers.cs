@@ -26,9 +26,10 @@ public sealed class ProductsController(CatalogService catalog) : ApiControllerBa
 [AllowAnonymous]
 public sealed class CategoriesController(CatalogService catalog) : ApiControllerBase
 {
-    /// <summary>Cây danh mục kèm số sản phẩm của cả nhánh (Composite).</summary>
+    /// <summary>Cây danh mục kèm số sản phẩm của cả nhánh (Composite); có thể lọc theo cửa hàng.</summary>
     [HttpGet]
-    public async Task<IActionResult> Tree(CancellationToken ct) => Success(await catalog.CategoryTreeAsync(ct));
+    public async Task<IActionResult> Tree([FromQuery] Guid? sellerId, CancellationToken ct)
+        => Success(await catalog.CategoryTreeAsync(sellerId, ct));
 }
 
 [Route("shops")]

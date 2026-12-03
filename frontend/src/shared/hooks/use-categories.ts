@@ -14,9 +14,9 @@ import { IOptionValue } from '@/shared/interfaces/share.interface'
 
 const EMPTY_CATEGORIES: ICategory[] = []
 
-const fetchCategories = async (): Promise<ICategory[]> => {
+const fetchCategories = async (url: string): Promise<ICategory[]> => {
   const res = await apiClient.get<ICategory[], IBaseResponse<ICategory[]>>(
-    PathApi.categories,
+    url,
     { skipCancel: true },
   )
   return res?.data ?? []
@@ -24,7 +24,9 @@ const fetchCategories = async (): Promise<ICategory[]> => {
 
 /** Revalidate the shared category tree cache (e.g. after seller/admin changes). */
 export function refreshCategories() {
-  return mutate(PathApi.categories)
+  return mutate(
+    (key) => typeof key === 'string' && key.startsWith(PathApi.categories),
+  )
 }
 
 /** Flatten the category tree depth-first; the label is indented by depth. */
@@ -44,14 +46,21 @@ export function flattenCategories(
 }
 
 /**
- * Loads `GET /categories` via SWR shared cache so Header, Home, and management
- * pages reuse one deduplicated response without aborting each other.
+ * Loads `GET /categories` (optionally scoped by `sellerId`) via SWR shared cache
+ * so Header, Home, and management pages reuse one deduplicated response without
+ * aborting each other.
  */
-export function useCategories(withCount = true) {
-  const { data } = useSWR<ICategory[]>(PathApi.categories, fetchCategories, {
+export function useCategories(withCount = true, sellerId?: string) {
+  const trimmedSellerId = sellerId?.trim()
+  const key = trimmedSellerId
+    ? `${PathApi.categories}?sellerId=${encodeURIComponent(trimmedSellerId)}`
+    : PathApi.categories
+
+  const { data } = useSWR<ICategory[]>(key, fetchCategories, {
     dedupingInterval: 60_000,
     revalidateOnFocus: false,
     shouldRetryOnError: false,
+    keepPreviousData: true,
   })
 
   const tree = data ?? EMPTY_CATEGORIES
