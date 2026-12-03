@@ -155,6 +155,9 @@
     "payment_pending": "Thanh toán đang chờ xử lý.",
     "payment_complete": "Thanh toán hoàn tất.",
     "cod_pending": "Thanh toán khi đơn hàng được giao đến.",
+    "voucher_reserved": "Voucher được giữ cho đơn hàng:",
+    "voucher_used": "Voucher đã được sử dụng:",
+    "voucher_released": "Voucher đã được giải phóng:",
     "order_cancelled": "Đơn hàng này đã bị hủy.",
     "back_to_checkout": "Quay lại đặt hàng"
   },
@@ -282,6 +285,7 @@
     "error": "Không thể tải hoặc lưu voucher. Vui lòng thử lại.",
     "loading": "Đang tải voucher",
     "available": "Có thể nhận",
+    "reserved": "Đang giữ cho đơn hàng",
     "expired": "Đã hết hạn",
     "disabled": "Đã ngừng áp dụng",
     "used": "Đã sử dụng",

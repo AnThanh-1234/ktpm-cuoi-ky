@@ -67,9 +67,8 @@ export default function CheckoutResultPage() {
 
   useEffect(() => {
     if (
-      order?.paymentMethod !== PaymentMethod.MOMO ||
-      order.status !== OrderStatus.PENDING ||
-      order.paymentReference
+      order?.status !== OrderStatus.PENDING &&
+      order?.status !== OrderStatus.PAID
     ) {
       return
     }
@@ -78,7 +77,7 @@ export default function CheckoutResultPage() {
       void loadOrder()
     }, 1500)
     return () => window.clearInterval(timer)
-  }, [loadOrder, order])
+  }, [loadOrder, order?.status])
 
   const completeMockPayment = async () => {
     if (
@@ -104,6 +103,16 @@ export default function CheckoutResultPage() {
     }
   }
 
+  const voucherStatus = order?.voucherCode
+    ? order.status === OrderStatus.CANCELLED
+      ? trans(Lang.checkout.voucher_released)
+      : order.status === OrderStatus.CONFIRMED ||
+          order.status === OrderStatus.SHIPPING ||
+          order.status === OrderStatus.DELIVERED
+        ? trans(Lang.checkout.voucher_used)
+        : trans(Lang.checkout.voucher_reserved)
+    : null
+
   if (!guard.ready || !guard.allowed) return null
 
   return (
@@ -120,6 +129,11 @@ export default function CheckoutResultPage() {
             <Typography>
               {trans(Lang.orders.total)}: {order.total.toLocaleString()}
             </Typography>
+            {order.voucherCode && voucherStatus && (
+              <Alert severity="info">
+                {voucherStatus} {order.voucherCode}
+              </Alert>
+            )}
             {order.status === OrderStatus.CANCELLED ? (
               <Alert severity="error">
                 {trans(Lang.checkout.order_cancelled)}

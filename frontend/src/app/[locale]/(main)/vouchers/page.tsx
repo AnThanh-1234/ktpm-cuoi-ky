@@ -40,6 +40,7 @@ type Category = 'all' | 'items' | 'shipping' | 'saved'
 const categories: Category[] = ['all', 'items', 'shipping', 'saved']
 const statusLabels: Record<string, string> = {
   available: Lang.wallet.available,
+  reserved: Lang.wallet.reserved,
   saved: Lang.wallet.saved_status,
   expired: Lang.wallet.expired,
   disabled: Lang.wallet.disabled,

@@ -82,6 +82,21 @@ public sealed class StockServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Short_reservation_in_caller_transaction_leaves_other_reservations_intact()
+    {
+        var plenty = await Seed(10);
+        var scarce = await Seed(1);
+        await using var db = NewDb();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var stock = new StockService(db);
+        Assert.True(await stock.TryReserveAsync([new(plenty, 2)]));
+        Assert.False(await stock.TryReserveAsync([new(plenty, 5), new(scarce, 2)]));
+        await transaction.CommitAsync();
+        Assert.Equal(8, await Quantity(plenty));
+        Assert.Equal(1, await Quantity(scarce));
+    }
+
+    [Fact]
     public async Task Duplicate_lines_for_one_product_are_merged()
     {
         var id = await Seed(5);

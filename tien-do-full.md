@@ -11,8 +11,8 @@
 | :-- | :-- | :-- |
 | Hạ tầng + Identity (A) | ✅ ~100% | Thêm tối ưu đăng nhập/đăng xuất (mục 4) |
 | Catalog + Inventory (B) | ✅ ~95% | Biến thể SKU nối đến giỏ, đơn, kho; upload ảnh; trang seller và đơn của seller; giao diện cửa hàng mới (PR #13) |
-| Cart + Promotion (C) | ✅ ~90% | Giỏ theo biến thể, voucher lưu DB, admin CRUD `/admin/vouchers`, xem trước `/promotions/apply`, seed DEMO10/DEMOSHIP. Thiếu UI quản trị voucher; Developer D còn cần nối vòng đời voucher đã lưu vào Checkout/đơn hàng (tạo, xác nhận, hủy và thanh toán). |
-| Ordering + Payment (D) | ✅ ~95% | Idempotency-Key, `OrderPlaced` sau thanh toán, `tracking_id`, trang kết quả thanh toán |
+| Cart + Promotion (C) | ✅ ~95% | Giỏ theo biến thể, voucher lưu DB, admin CRUD `/admin/vouchers`, xem trước `/promotions/apply`, Customer Wallet và vòng đời giữ/consume/release voucher trong Order. Thiếu UI quản trị voucher. |
+| Ordering + Payment (D) | ✅ ~98% | Idempotency-Key, giữ voucher khi tạo đơn, consume tại `Confirmed`, release khi hủy trước consume/khởi tạo payment lỗi, callback idempotent, `OrderPlaced`, `tracking_id`, trang kết quả thanh toán |
 | Shipping + Notification + Integration (E) | ✅ ~85% | Thông báo InApp + chuông, vận đơn mock khi xác nhận đơn, admin FE. Còn mỏng: Bridge (1 loại tin), Shipping Strategy (1 loại phí) |
 | Frontend | ✅ ~90% | Auth, catalog, seller, giỏ, checkout, đơn, admin (người dùng, sản phẩm, đơn), hồ sơ, avatar menu |
 | **Cả dự án (luồng demo)** | **~90%** | Luồng mua hàng chạy đến cuối; phần còn lại chủ yếu là tài liệu và báo cáo |
@@ -84,6 +84,11 @@
 **Đã làm ở 01/12 (A)**
 - Tối ưu đăng nhập/đăng xuất: hệ số BCrypt cấu hình qua `Auth:BcryptWorkFactor` (Development = 10), cache kiểm tra khóa tài khoản 30 giây (xóa ngay khi khóa/mở khóa), CORS preflight max-age 10 phút, chuỗi kết nối `127.0.0.1`, FE bỏ lần gọi `/user/profile` thừa.
 - Review PR #3–#13 có chạy thật; ghi chú ở `review-pr-*.md`.
+
+**Cập nhật 02/12 (C+D)**
+- Checkout xác thực claim bằng `ReserveAsync` trong transaction Order, lưu voucher code trên Order, chỉ consume tại `Confirmed`; hủy trước consume và bù trừ payment setup lỗi sẽ release.
+- Thêm migration `AddOrderVoucherCode` (đã scaffold, chưa áp dụng), test vòng đời SQLite và hiển thị trạng thái voucher/lỗi trên FE.
+- Còn giới hạn: callback `Paid=false` chưa phải trạng thái thất bại cuối cùng; chưa có xử lý payment expiry hoặc tự động giải phóng reservation hết hạn.
 
 ## 5. Đã có sẵn cho cả nhóm
 

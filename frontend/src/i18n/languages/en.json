@@ -155,6 +155,9 @@
     "payment_pending": "Payment is pending.",
     "payment_complete": "Payment completed.",
     "cod_pending": "Payment will be collected when the order is delivered.",
+    "voucher_reserved": "Voucher reserved for order:",
+    "voucher_used": "Voucher used:",
+    "voucher_released": "Voucher released:",
     "order_cancelled": "This order has been cancelled.",
     "back_to_checkout": "Back to checkout"
   },
@@ -282,6 +285,7 @@
     "error": "Could not load or save vouchers. Please try again.",
     "loading": "Loading vouchers",
     "available": "Available",
+    "reserved": "Reserved for an order",
     "expired": "Expired",
     "disabled": "Disabled",
     "used": "Used",

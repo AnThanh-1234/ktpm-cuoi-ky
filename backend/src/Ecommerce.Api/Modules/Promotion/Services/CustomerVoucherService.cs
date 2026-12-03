@@ -73,6 +73,7 @@ public sealed class CustomerVoucherService(AppDbContext db, TimeProvider clock)
     private static CustomerVoucherDto ToDto(Voucher voucher, CustomerVoucher? claim, DateTimeOffset now)
         => new(voucher.ToDto(), claim?.ClaimedAt, claim?.UsedAt,
             claim?.UsedAt is not null ? "used" :
+            claim?.OrderId is not null ? "reserved" :
             voucher.ExpiresAt <= now ? "expired" :
             !voucher.IsActive ? "disabled" :
             claim is null ? "available" : "saved");

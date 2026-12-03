@@ -416,6 +416,11 @@ namespace Ecommerce.Api.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("version");
 
+                    b.Property<string>("VoucherCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("voucher_code");
+
                     b.HasKey("Id")
                         .HasName("pk_order");
 

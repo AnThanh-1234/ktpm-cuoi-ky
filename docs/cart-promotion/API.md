@@ -69,7 +69,7 @@ Các endpoint dùng role `Customer` và lấy tài khoản từ `ICurrentUser.Id
 | `GET /promotions/vouchers/saved` | Không có | Voucher khách hiện tại đã nhận, gồm mã hết hạn hoặc đã tắt. |
 | `POST /promotions/vouchers/claim` | `{ "code": "DEMO10" }` | Lưu hoặc trả lại bản ghi đã nhận của khách đó. Gửi lại cùng mã không tạo dòng mới. |
 
-Mỗi dòng gồm `voucher`, `claimedAt`, `usedAt` và `status` (`available`, `saved`, `expired`, `disabled` hoặc `used`). Claim mã thiếu trả `404`, lần nhận đầu tiên với mã tắt/hết hạn trả `400`, body thiếu hoặc sai chiều dài trả `422`. Route `/vouchers` có các tab tất cả, giảm sản phẩm, miễn phí vận chuyển và đã lưu.
+Mỗi dòng gồm `voucher`, `claimedAt`, `usedAt` và `status` (`available`, `saved`, `reserved`, `expired`, `disabled` hoặc `used`). Claim mã thiếu trả `404`, lần nhận đầu tiên với mã tắt/hết hạn trả `400`, body thiếu hoặc sai chiều dài trả `422`. Route `/vouchers` có các tab tất cả, giảm sản phẩm, miễn phí vận chuyển và đã lưu.
 
 Migration `AddCustomerVouchers` thêm bảng `promotion_customer_vouchers`, khóa chính `(customer_id, voucher_code)` và FK tới `promotion_vouchers.code`. PostgreSQL chèn claim theo điều kiện hiệu lực và bỏ qua xung đột trên khóa chính. Dữ liệu voucher hiện có được giữ nguyên.
 
@@ -85,11 +85,11 @@ Preview yêu cầu claim thuộc Customer hiện tại, chưa được giữ cho
 | `ConsumeAsync(Guid customerId, Guid orderId, string voucherCode, CancellationToken ct = default)` | Trả `true` khi ghi `UsedAt` lần đầu hoặc đơn đó đã dùng claim. Trả `false` nếu claim chưa được giữ cho đúng đơn. Gọi trong cùng transaction với chuyển Order sang `Confirmed`. |
 | `ReleaseAsync(Guid customerId, Guid orderId, string voucherCode, CancellationToken ct = default)` | Trả `true` khi nhả giữ hoặc claim đã ở trạng thái sẵn sàng. Trả `false` nếu claim đã dùng, thiếu hoặc thuộc một đơn khác. Gọi khi hủy đơn chưa xác nhận, thanh toán thất bại, hoặc giữ chỗ hết hạn theo chính sách của D. |
 
-COD giữ claim khi tạo đơn `Pending` và dùng khi đơn được xác nhận. MoMo giữ claim trước khi khởi tạo thanh toán, callback hợp lệ chỉ chuyển sang `Paid`, và lần xác nhận đơn mới ghi `UsedAt`. Quy tắc và giá được chốt khi giữ claim. Retry đã có Order cần đọc giá lưu trên Order thay vì tính lại. Khi tích hợp, D cần lưu mã voucher trên Order, đặt reserve cùng transaction tạo đơn, consume cùng transaction xác nhận, release cùng đường hủy và bảo đảm payment callback lặp không đảo ngược trạng thái. Test D cần bao phủ COD, MoMo trả tiền rồi xác nhận, callback lặp, hủy/khởi tạo thanh toán thất bại, và hai order cạnh tranh cùng claim.
+Checkout gọi `ReserveAsync` cho mã không rỗng. Giữ voucher, trừ kho và lưu Order dùng chung transaction. Kết quả Promotion được dùng một lần để ghi discount và `voucherCode`. Retry cùng `Idempotency-Key` dùng Order và giá đã lưu. Nếu đơn có voucher vẫn Pending và chưa có payment reference, Checkout thử hoàn tất khởi tạo thanh toán bằng cùng Order ID, không giữ thêm voucher hoặc trừ thêm tồn. Cơ chế này dựa vào COD và MoMo Mock hiện tại trả kết quả theo Order ID. Gateway thật phải hỗ trợ khóa idempotency để dùng cơ chế tương đương.
 
-Điểm xác nhận hiện tại là nhánh `OrderStatus.Confirmed` trong `OrderService.TransitionAsync`. `OrderConfirmedEvent` chỉ có Order ID và Customer ID. Interceptor phát event tại `SavedChangesAsync`, nên khi bổ sung transaction tường minh, D cần bảo đảm dispatch sau commit trước khi cho Shipping/Notification xử lý.
+COD giữ claim khi tạo đơn `Pending` và dùng khi đơn được seller/admin xác nhận (`Confirmed`). MoMo giữ claim trước khi khởi tạo thanh toán; callback hợp lệ chỉ chuyển sang `Paid`, lần xác nhận tiếp theo mới consume. Hủy đơn chưa xác nhận và bù trừ khi khởi tạo thanh toán thất bại sẽ release claim; claim đã consume không được release. Callback `Paid=false` hiện không đại diện cho trạng thái thất bại cuối cùng nên không hủy đơn/nhả claim; hệ thống hiện chưa có trạng thái payment failure hoặc job hết hạn.
 
-Checkout hiện vẫn gọi `IPromotionService.ApplyAsync` theo hợp đồng cũ. Việc checkout bằng voucher đã claim và tiêu thụ voucher vẫn chờ D nối contract trên.
+`ConsumeAsync` chạy cùng transaction với việc đổi Order sang `Confirmed`. `ReleaseAsync` chạy cùng transaction với hủy Order và hoàn tồn, kể cả khi khởi tạo thanh toán thất bại. Xác nhận hoặc hủy lặp cho đơn có voucher không ghi lại claim hay hoàn tồn lần hai. Callback thanh toán lặp chỉ có thể chuyển Order từ `Pending` sang `Paid` một lần. Callback `paid=false` chưa mang nghĩa thất bại cuối cùng trong contract Mock và không tự hủy đơn. Chưa có job tự hủy đơn hết hạn. Domain event được phát sau commit transaction.
 
 ## Promotion nội bộ
 
@@ -102,7 +102,7 @@ Mã được lưu trong bảng `promotion_vouchers` sau migration `AddCartAndPro
 ### Giới hạn phạm vi hiện tại (Voucher)
 - Chỉ áp dụng tối đa **1 mã voucher** cho mỗi đơn hàng.
 - **Chưa hỗ trợ giới hạn tổng lượt sử dụng (usage limit / quota)** trên toàn hệ thống.
-- **Chưa hỗ trợ giới hạn số lần dùng theo từng khách hàng** (mỗi khách 1 lần) và chưa ghi nhận lịch sử tiêu thụ voucher trong transaction checkout.
+- Một claim dùng tối đa một lần cho mỗi Customer và mã. `UsedAt` được ghi khi xác nhận đơn. Quy tắc hoàn voucher sau xác nhận chưa được triển khai.
 - **Chưa hỗ trợ ngày bắt đầu hiệu lực** (`StartsAt`), hiện chỉ kiểm tra hạn sử dụng (`ExpiresAt`) và trạng thái bật/tắt (`IsActive`).
 
 ### Mã demo Development

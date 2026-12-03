@@ -20,6 +20,7 @@ public sealed class CheckoutFacade(
     IInventoryService inventoryService,
     IShippingService shippingService,
     IPromotionService promotionService,
+    ICustomerVoucherCheckout customerVoucherCheckout,
     IPaymentService paymentService,
     AppDbContext db,
     ILogger<CheckoutFacade> logger) : ICheckoutService
@@ -39,15 +40,7 @@ public sealed class CheckoutFacade(
             parsedIdempotencyKey = key;
             var existingOrder = await FindByIdempotencyKeyAsync(customerId, key, ct);
             if (existingOrder is not null)
-            {
-                if (existingOrder.Status == OrderStatus.Cancelled)
-                    throw ApiException.Conflict();
-
-                return new CheckoutResponse(
-                    OrderMapper.ToResponse(existingOrder),
-                    existingOrder.PaymentUrl,
-                    existingOrder.PaymentReference);
-            }
+                return await ResumeCheckoutAsync(existingOrder, ct);
         }
 
         var method = request.PaymentMethod.Trim().ToLowerInvariant();
@@ -56,7 +49,12 @@ public sealed class CheckoutFacade(
 
         var cart = await cartService.GetCartAsync(customerId, ct);
         if (cart.Items.Count == 0)
+        {
+            if (parsedIdempotencyKey is Guid key &&
+                await FindByIdempotencyKeyAsync(customerId, key, ct) is { } completedOrder)
+                return await ResumeCheckoutAsync(completedOrder, ct);
             throw ApiException.BadRequest(MessageCodes.EmptyCart);
+        }
 
         var products = await catalogService.GetProductsAsync(cart.Items.Select(i => i.ProductId), ct);
         var productById = products.ToDictionary(p => p.Id);
@@ -66,90 +64,176 @@ public sealed class CheckoutFacade(
         var orderId = Guid.NewGuid();
         var shipment = new ShipmentRequest(orderId, request.Address.Trim(), lines.Sum(line => line.Quantity));
         var quote = await shippingService.QuoteAsync(shipment, ct);
-        var promotion = await promotionService.ApplyAsync(
-            request.VoucherCode?.Trim(), subtotal, quote.Fee, ct);
-
-        if (quote.Fee < 0
-            || promotion.ItemsDiscount < 0
-            || promotion.ItemsDiscount > subtotal
-            || promotion.ShippingDiscount < 0
-            || promotion.ShippingDiscount > quote.Fee)
-            throw new InvalidOperationException("Shipping or promotion returned an invalid amount.");
-
-        var order = Order.Create(
-            orderId,
-            customerId,
-            request.Address,
-            method,
-            subtotal,
-            quote.Fee,
-            promotion.ItemsDiscount,
-            promotion.ShippingDiscount,
-            lines,
-            parsedIdempotencyKey);
+        var voucherCode = string.IsNullOrWhiteSpace(request.VoucherCode)
+            ? null
+            : request.VoucherCode.Trim();
+        PromotionResult? promotion = voucherCode is null
+            ? await promotionService.ApplyAsync(null, subtotal, quote.Fee, ct)
+            : null;
 
         var stockLines = lines
             .GroupBy(i => (i.ProductId, i.VariantId))
             .Select(group => new StockLine(group.Key.ProductId, group.Sum(i => i.Quantity), group.Key.VariantId))
             .ToArray();
-        if (!await inventoryService.TryReserveAsync(stockLines, ct))
+        if (voucherCode is null && !await inventoryService.TryReserveAsync(stockLines, ct))
             throw ApiException.BadRequest(MessageCodes.OutOfStock, "product");
 
-        db.Set<Order>().Add(order);
+        Order order;
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? orderTransaction = null;
         try
         {
+            if (voucherCode is not null)
+                orderTransaction = await db.Database.BeginTransactionAsync(ct);
+
+            if (voucherCode is not null)
+            {
+                promotion = await customerVoucherCheckout.ReserveAsync(
+                    customerId, orderId, voucherCode, subtotal, quote.Fee, ct);
+                if (!await inventoryService.TryReserveAsync(stockLines, ct))
+                    throw ApiException.BadRequest(MessageCodes.OutOfStock, "product");
+            }
+            var appliedPromotion = promotion
+                ?? throw new InvalidOperationException("Promotion did not return a result.");
+            ValidatePromotion(appliedPromotion, subtotal, quote.Fee);
+
+            order = Order.Create(
+                orderId,
+                customerId,
+                request.Address,
+                method,
+                subtotal,
+                quote.Fee,
+                appliedPromotion.ItemsDiscount,
+                appliedPromotion.ShippingDiscount,
+                lines,
+                parsedIdempotencyKey,
+                appliedPromotion.VoucherCode);
+            db.Set<Order>().Add(order);
             await db.SaveChangesAsync(ct);
+            if (orderTransaction is not null)
+                await orderTransaction.CommitAsync(ct);
         }
         catch (Exception saveError)
         {
-            await ReleaseReservationOrThrow(stockLines, saveError, CancellationToken.None);
-            if (parsedIdempotencyKey is Guid key)
+            Exception? rollbackFailure = null;
+            if (orderTransaction is not null)
             {
-                var existingOrder = await FindByIdempotencyKeyAsync(customerId, key, CancellationToken.None);
-                if (existingOrder is not null)
+                try
                 {
-                    if (existingOrder.Status == OrderStatus.Cancelled)
-                        throw ApiException.Conflict();
-
-                    return new CheckoutResponse(
-                        OrderMapper.ToResponse(existingOrder),
-                        existingOrder.PaymentUrl,
-                        existingOrder.PaymentReference);
+                    await orderTransaction.RollbackAsync(CancellationToken.None);
+                }
+                catch (Exception rollbackError)
+                {
+                    logger.LogError(rollbackError, "Could not roll back voucher reservation for order {OrderId}.", orderId);
+                    rollbackFailure = rollbackError;
                 }
             }
 
+            db.ChangeTracker.Clear();
+            Order? existingOrder = null;
+            if (parsedIdempotencyKey is Guid key)
+                existingOrder = await FindByIdempotencyKeyAsync(customerId, key, CancellationToken.None);
+            if (existingOrder is null && orderTransaction is not null)
+                existingOrder = await FindByOrderIdAsync(orderId, CancellationToken.None);
+
+            if (rollbackFailure is not null && existingOrder?.Id != orderId)
+                throw new AggregateException(
+                    $"Order creation and voucher reservation rollback both failed for order {orderId}.",
+                    saveError, rollbackFailure);
+
+            if (voucherCode is null)
+                await ReleaseReservationOrThrow(stockLines, saveError, CancellationToken.None);
+            if (existingOrder is not null)
+            {
+                if (orderTransaction is not null)
+                {
+                    await orderTransaction.DisposeAsync();
+                    orderTransaction = null;
+                }
+                return await ResumeCheckoutAsync(existingOrder, ct);
+            }
             throw;
         }
+        finally
+        {
+            if (orderTransaction is not null)
+                await orderTransaction.DisposeAsync();
+        }
 
-        PaymentResult payment;
+        return await CompleteCheckoutAsync(order, stockLines, ct);
+    }
+
+    private async Task<CheckoutResponse> ResumeCheckoutAsync(Order order, CancellationToken ct)
+    {
+        if (order.Status == OrderStatus.Cancelled) throw ApiException.Conflict();
+        if (order.VoucherCode is null || order.Status != OrderStatus.Pending || order.PaymentReference is not null)
+            return ToCheckoutResponse(order);
+
+        // Current COD and MoMo Mock providers derive their result from the persisted Order ID.
+        db.Attach(order);
+        var stockLines = order.Items
+            .GroupBy(i => (i.ProductId, i.VariantId))
+            .Select(group => new StockLine(group.Key.ProductId, group.Sum(i => i.Quantity), group.Key.VariantId))
+            .ToArray();
+        return await CompleteCheckoutAsync(order, stockLines, ct);
+    }
+
+    private async Task<CheckoutResponse> CompleteCheckoutAsync(
+        Order order, IReadOnlyList<StockLine> stockLines, CancellationToken ct)
+    {
         try
         {
             if (order.Total == 0m)
             {
-                const string noPaymentRequired = "NO_PAYMENT_REQUIRED";
                 order.SettleWithoutPayment();
-                payment = new PaymentResult(true, null, noPaymentRequired);
             }
             else
             {
-                payment = await paymentService.CreatePaymentAsync(
-                    new PaymentRequest(order.Id, order.Total, method), ct);
+                var payment = await paymentService.CreatePaymentAsync(
+                    new PaymentRequest(order.Id, order.Total, order.PaymentMethod), ct);
                 if (!payment.Success)
                     throw ApiException.BadRequest(MessageCodes.InvalidPaymentCallback);
 
                 order.SetPayment(payment);
             }
 
+            order.MarkPlaced();
             await db.SaveChangesAsync(ct);
         }
         catch (Exception paymentError)
         {
-            try
+            if (order.VoucherCode is not null)
             {
                 await db.Entry(order).ReloadAsync(CancellationToken.None);
-                order.Cancel();
-                await db.SaveChangesAsync(CancellationToken.None);
-                await inventoryService.ReleaseAsync(stockLines, CancellationToken.None);
+                order.ClearEvents();
+                if (order.Status != OrderStatus.Cancelled && order.PaymentReference is not null)
+                    return ToCheckoutResponse(order);
+                if (order.Status == OrderStatus.Cancelled)
+                    throw ApiException.Conflict();
+            }
+            try
+            {
+                if (order.VoucherCode is null)
+                {
+                    await db.Entry(order).ReloadAsync(CancellationToken.None);
+                    order.Cancel();
+                    await db.SaveChangesAsync(CancellationToken.None);
+                    await inventoryService.ReleaseAsync(stockLines, CancellationToken.None);
+                }
+                else
+                {
+                    await using var compensation = await db.Database.BeginTransactionAsync(CancellationToken.None);
+                    await db.Entry(order).ReloadAsync(CancellationToken.None);
+                    if (order.Status != OrderStatus.Cancelled && order.PaymentReference is not null)
+                        return ToCheckoutResponse(order);
+                    order.Cancel();
+                    if (!await customerVoucherCheckout.ReleaseAsync(
+                        order.CustomerId, order.Id, order.VoucherCode, CancellationToken.None))
+                        throw ApiException.Conflict();
+                    await inventoryService.ReleaseAsync(stockLines, CancellationToken.None);
+                    await db.SaveChangesAsync(CancellationToken.None);
+                    await compensation.CommitAsync(CancellationToken.None);
+                }
             }
             catch (Exception compensationError)
             {
@@ -163,12 +247,8 @@ public sealed class CheckoutFacade(
             throw;
         }
 
-        order.MarkPlaced();
-        await db.SaveChangesAsync(ct);
-
-        await ClearCartBestEffortAsync(customerId, order.Id);
-
-        return new CheckoutResponse(OrderMapper.ToResponse(order), payment.PayUrl, payment.Reference);
+        await ClearCartBestEffortAsync(order.CustomerId, order.Id);
+        return ToCheckoutResponse(order);
     }
 
     private Task<Order?> FindByIdempotencyKeyAsync(Guid customerId, Guid key, CancellationToken ct)
@@ -178,6 +258,25 @@ public sealed class CheckoutFacade(
             .FirstOrDefaultAsync(
                 order => order.CustomerId == customerId && order.IdempotencyKey == key,
                 ct);
+
+    private Task<Order?> FindByOrderIdAsync(Guid orderId, CancellationToken ct)
+        => db.Set<Order>()
+            .AsNoTracking()
+            .Include(order => order.Items)
+            .FirstOrDefaultAsync(order => order.Id == orderId, ct);
+
+    private static CheckoutResponse ToCheckoutResponse(Order order)
+        => new(OrderMapper.ToResponse(order), order.PaymentUrl, order.PaymentReference);
+
+    private static void ValidatePromotion(PromotionResult promotion, decimal subtotal, decimal shippingFee)
+    {
+        if (shippingFee < 0
+            || promotion.ItemsDiscount < 0
+            || promotion.ItemsDiscount > subtotal
+            || promotion.ShippingDiscount < 0
+            || promotion.ShippingDiscount > shippingFee)
+            throw new InvalidOperationException("Shipping or promotion returned an invalid amount.");
+    }
 
     private async Task ClearCartBestEffortAsync(Guid customerId, Guid orderId)
     {

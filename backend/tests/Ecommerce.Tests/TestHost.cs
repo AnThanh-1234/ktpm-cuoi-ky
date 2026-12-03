@@ -22,7 +22,9 @@ public static class TestHost
             var name = Guid.NewGuid().ToString();
             s.AddDbContext<AppDbContext>((sp, o) => o
                 .UseInMemoryDatabase(name)
-                .AddInterceptors(sp.GetRequiredService<DomainEventInterceptor>()));
+                .AddInterceptors(
+                    sp.GetRequiredService<DomainEventInterceptor>(),
+                    sp.GetRequiredService<DomainEventTransactionInterceptor>()));
             s.RemoveAll<IInventoryService>();   // module Inventory thật cần DB quan hệ; test dùng bản giả (xem StockServiceTests)
             s.AddSingleton<IInventoryService, TestInventoryService>();
 

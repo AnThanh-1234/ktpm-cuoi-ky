@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Ecommerce.Api.Common.Persistence;
 
-/// <summary>Gom event từ các AggregateRoot trước khi lưu, phát chúng SAU khi SaveChanges commit thành công.</summary>
+/// <summary>Gom event từ các AggregateRoot và phát sau khi transaction chứa thay đổi commit.</summary>
 public sealed class DomainEventInterceptor(IEventBus bus) : SaveChangesInterceptor
 {
     private readonly List<DomainEvent> _pending = [];
@@ -28,14 +28,16 @@ public sealed class DomainEventInterceptor(IEventBus bus) : SaveChangesIntercept
 
     public override int SavedChanges(SaveChangesCompletedEventData e, int result)
     {
-        PublishPendingAsync(CancellationToken.None).GetAwaiter().GetResult();
+        if (e.Context?.Database.CurrentTransaction is null)
+            PublishPendingAsync(CancellationToken.None).GetAwaiter().GetResult();
         return result;
     }
 
     public override async ValueTask<int> SavedChangesAsync(
         SaveChangesCompletedEventData e, int result, CancellationToken ct = default)
     {
-        await PublishPendingAsync(ct);
+        if (e.Context?.Database.CurrentTransaction is null)
+            await PublishPendingAsync(ct);
         return result;
     }
 
@@ -44,7 +46,9 @@ public sealed class DomainEventInterceptor(IEventBus bus) : SaveChangesIntercept
     public override Task SaveChangesFailedAsync(DbContextErrorEventData e, CancellationToken ct = default)
     { _pending.Clear(); return Task.CompletedTask; }
 
-    private async Task PublishPendingAsync(CancellationToken ct)
+    internal void ClearPending() => _pending.Clear();
+
+    internal async Task PublishPendingAsync(CancellationToken ct)
     {
         var events = _pending.ToArray();
         _pending.Clear();
