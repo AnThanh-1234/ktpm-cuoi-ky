@@ -1,21 +1,21 @@
-# Tiến độ đầy đủ so với kế hoạch 7 ngày (cập nhật 01/12 — ngày 4)
+# Tiến độ đầy đủ so với kế hoạch 7 ngày (cập nhật 04/12 — ngày 7)
 
-**Nguồn:** `origin/main` tại `7705bd5` (đã gồm PR #3–#13).
+**Nguồn:** `origin/main` gồm PR #3–#16 và nhánh `feature/final-polish` (A: trang admin voucher, sửa lỗi QA, tài liệu phần A).
 **Ký hiệu:** ✅ đã merge vào `main` · 🟡 làm một phần · ⬜ chưa làm.
-**Test:** `main` 181/181 đạt (xUnit, gồm NetArchTest, E2E Ordering qua WebApplicationFactory). E2E trình duyệt trong repo: `auth`, `admin-users`, `catalog`, `token-refresh`.
-**Đã chạy thật trên PostgreSQL (lúc review PR #11 và #13):** luồng đăng nhập → sản phẩm có biến thể → giỏ → voucher → checkout COD → trừ kho → idempotency → thông báo → vận đơn → hủy đơn hoàn kho (39/39 bước API), giỏ/checkout trên giao diện (12/12), admin (sản phẩm, đơn, chuông).
+**Test:** `dotnet test` 202/202 đạt (xUnit, NetArchTest, E2E Ordering). E2E trình duyệt chạy lại trên PostgreSQL sạch: `auth` 25/25, `admin-users` 38/38, `catalog` 34/34, `admin-vouchers` 7/7, `checkout-fixes` 4/4; `cart-vouchers` và `voucher-wallet-live` đạt.
+**Đã chạy thật trên PostgreSQL:** đăng nhập → sản phẩm biến thể → giỏ → voucher đã nhận → COD/MoMo mock → kho → thông báo → vận đơn → hủy đơn hoàn kho. Báo cáo QA của nhóm: `docs/qa-test-report.md`.
 
 ## 1. Tổng quan
 
 | Hạng mục | Tiến độ | Ghi chú |
 | :-- | :-- | :-- |
-| Hạ tầng + Identity (A) | ✅ ~100% | Thêm tối ưu đăng nhập/đăng xuất (mục 4) |
-| Catalog + Inventory (B) | ✅ ~95% | Biến thể SKU nối đến giỏ, đơn, kho; upload ảnh; trang seller và đơn của seller; giao diện cửa hàng mới (PR #13) |
-| Cart + Promotion (C) | ✅ ~90% | Giỏ theo biến thể, voucher lưu DB, admin CRUD `/admin/vouchers`, xem trước `/promotions/apply`, seed DEMO10/DEMOSHIP. Thiếu UI quản trị voucher |
-| Ordering + Payment (D) | ✅ ~95% | Idempotency-Key, `OrderPlaced` sau thanh toán, `tracking_id`, trang kết quả thanh toán |
-| Shipping + Notification + Integration (E) | 🟡 ~95% | Chức năng và tài liệu kiến trúc hoàn tất; đã có slide HTML, chưa hoàn thiện/đối chiếu định dạng slide cuối cùng theo yêu cầu báo cáo |
-| Frontend | ✅ ~90% | Auth, catalog, seller, giỏ, checkout, đơn, admin (người dùng, sản phẩm, đơn), hồ sơ, avatar menu |
-| **Cả dự án (luồng demo)** | **~90%** | Luồng mua hàng chạy đến cuối; phần còn lại chủ yếu là tài liệu và báo cáo |
+| Hạ tầng + Identity (A) | ✅ 100% | Có tài liệu `docs/part-a-architecture.md` (Development view, Observer, bảo mật) |
+| Catalog + Inventory (B) | ✅ ~98% | Biến thể SKU, upload ảnh, đếm danh mục theo shop (PR #16), mã vận đơn ở trang seller |
+| Cart + Promotion (C) | ✅ ~95% | Ví voucher gắn với đơn (giữ/dùng/nhả), admin voucher đã có giao diện |
+| Ordering + Payment (D) | ✅ ~95% | Idempotency-Key, voucher theo vòng đời đơn, nút giả lập MoMo đã sửa |
+| Shipping + Notification + Integration (E) | ✅ ~95% | Bridge hai loại tin, Strategy Fixed/Express; slide mới ở dạng HTML |
+| Frontend | ✅ ~95% | Thêm trang `/admin/vouchers`; còn các nghiệp vụ mở rộng ở mục 4 |
+| **Cả dự án (luồng demo)** | **~95%** | Phần còn lại chủ yếu là slide và báo cáo |
 
 ## 2. Theo từng ngày của kế hoạch
 
@@ -41,7 +41,7 @@
 | 5 | Cả nhóm: luồng đăng nhập → sản phẩm → giỏ → COD → xem đơn | ✅ chạy thật trên PostgreSQL |
 | 5 | D: E2E luồng đặt hàng chính | ✅ `OrderingE2ETests` |
 | 6 | Pattern + unit test mỗi module | 🟡 xem mục 3 |
-| 6 | D: E2E callback thanh toán trùng, hủy đơn hoàn kho | 🟡 cần rà lại `OrderingE2ETests` |
+| 6 | D: E2E callback thanh toán trùng, hủy đơn hoàn kho | 🟡 chưa rà lại `OrderingE2ETests` |
 | 6 | A: duyệt tests/Architecture xanh, kiểm tra CI | ✅ hiện xanh |
 | 7 | Biểu đồ 4+1, mục đối chiếu pattern, slide | 🟡 xem mục 4 |
 | 7 | Dữ liệu mẫu demo + phương án dự phòng | 🟡 có seed sản phẩm, danh mục, người bán, voucher (Development); chưa có kịch bản demo |
@@ -63,31 +63,32 @@
 
 ## 4. Việc còn lại
 
-**Tài liệu và báo cáo (ngày 7, hạn 04/12)**
+**Tài liệu và báo cáo (hạn 04/12)**
 
 | Người | Hiện có | Còn thiếu |
 | :-- | :-- | :-- |
-| A | — | Development view (ranh giới module), mục đối chiếu Observer, slide |
+| A | `docs/part-a-architecture.md` | slide |
 | B | hướng dẫn + 3 sơ đồ | slide |
-| C | `docs/cart-promotion/API.md`, `REVIEW.md` | sơ đồ Decorator/Strategy, mục đối chiếu pattern, slide |
+| C | `docs/cart-promotion/*` | sơ đồ Decorator/Strategy, slide |
 | D | hướng dẫn, Process view, viva | slide |
-| E | `docs/part-e-architecture.md`, `docs/part-e-slides.html` | 🟡 Deployment view, use case, sơ đồ Bridge/Abstract Factory/Adapter và đối chiếu pattern đã có; slide hiện là HTML, cần xác nhận/hoàn thiện đúng định dạng nộp |
+| E | `docs/part-e-architecture.md`, `docs/part-e-slides.html` | xác nhận định dạng slide nộp |
 
-**Code**
-1. C: trang quản trị voucher ở FE (API đã có).
-2. D: rà E2E callback thanh toán trùng và hủy đơn hoàn kho.
-3. Thêm các E2E trình duyệt giỏ/checkout và admin vào `frontend/e2e`.
-4. Banner đầu trang đang ghi cứng mã DEMO10/DEMOSHIP trong i18n; không nên hiện ở môi trường khác Development.
-5. Chuẩn bị kịch bản demo và phương án dự phòng (dữ liệu mẫu cố định, tài khoản mẫu).
+**Còn tồn tại (theo QA, chưa làm; không chặn demo)**
+1. Chưa có trang `/admin/categories` và ô chọn vai trò Seller ở form đăng ký.
+2. `/checkout` chưa cho khách chọn giao hàng Tiêu chuẩn/Hỏa tốc (đang chọn theo cấu hình `Shipping:FeeStrategy`).
+3. Giỏ chưa chọn từng sản phẩm; `/checkout` chưa liệt kê hàng; chưa lọc giá/sắp xếp; `/orders` chưa phân trang.
+4. Đánh bóng UI: BUG-05 (bảng hẹp), BUG-06 (z-index header), UX-02/03/05.
+5. Callback thanh toán `Paid=false` chưa là trạng thái thất bại cuối cùng; chưa có hết hạn thanh toán (C và D đã ghi).
 
-**Đã làm ở 01/12 (A)**
-- Tối ưu đăng nhập/đăng xuất: hệ số BCrypt cấu hình qua `Auth:BcryptWorkFactor` (Development = 10), cache kiểm tra khóa tài khoản 30 giây (xóa ngay khi khóa/mở khóa), CORS preflight max-age 10 phút, chuỗi kết nối `127.0.0.1`, FE bỏ lần gọi `/user/profile` thừa.
-- Review PR #3–#13 có chạy thật; ghi chú ở `review-pr-*.md`.
+**Đã làm ở 04/12 (A)**
+- Trang `/admin/vouchers` (tạo, sửa, xóa, bật/tắt, miễn phí ship), liên kết ở header Admin, E2E `admin-vouchers.mjs`.
+- **Sửa lỗi thật của nút "Giả lập thanh toán thành công":** FE gửi `paid: true` (boolean) còn BE bind `Dictionary<string,string>` nên luôn trả 400; nay gửi chuỗi. Nút hiện mặc định khi AppMode=Mock (BE vẫn là cổng chặn).
+- Định dạng tiền vi-VN (`998.000 ₫`) ở `/orders`, `/orders/[id]`, trang kết quả thanh toán; E2E `checkout-fixes.mjs`.
+- BUG-01 (voucher sai ở checkout im lặng) **không tái hiện** trên `main` mới: thông báo lỗi hiện đúng (đã có E2E).
+- Tài liệu phần A.
 
-**Cập nhật 02/12 (C+D)**
-- Checkout xác thực claim bằng `ReserveAsync` trong transaction Order, lưu voucher code trên Order, chỉ consume tại `Confirmed`; hủy trước consume và bù trừ payment setup lỗi sẽ release.
-- Thêm migration `AddOrderVoucherCode` (đã scaffold, chưa áp dụng), test vòng đời SQLite và hiển thị trạng thái voucher/lỗi trên FE.
-- Còn giới hạn: callback `Paid=false` chưa phải trạng thái thất bại cuối cùng; chưa có xử lý payment expiry hoặc tự động giải phóng reservation hết hạn.
+**Đã làm trước đó (A)**
+- Tối ưu đăng nhập/đăng xuất (BCrypt cấu hình, cache khóa tài khoản 30 giây, CORS preflight, `127.0.0.1`, bỏ gọi profile thừa); review PR #3–#16 có chạy thật.
 
 ## 5. Đã có sẵn cho cả nhóm
 
