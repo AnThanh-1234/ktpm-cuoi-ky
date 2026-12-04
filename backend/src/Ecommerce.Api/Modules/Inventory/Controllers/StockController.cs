@@ -27,9 +27,9 @@ public sealed class SetStockBatchRequest
     public List<SetStockBatchItem> Items { get; set; } = [];
 }
 
-/// <summary>Seller chỉnh tồn kho sản phẩm/biến thể của mình; Admin chỉnh được mọi sản phẩm.</summary>
+/// <summary>Chỉ Seller mới được chỉnh tồn kho sản phẩm/biến thể thuộc quyền sở hữu của mình (Admin chỉ xem/duyệt, không chỉnh kho).</summary>
 [Route("products/{id:guid}/stock")]
-[Authorize(Roles = $"{Roles.Seller},{Roles.Admin}")]
+[Authorize(Roles = Roles.Seller)]
 public sealed class StockController(StockService stock, ICatalogService catalog, ICurrentUser me) : ApiControllerBase
 {
     /// <summary>Đặt lại số lượng tồn kho tuyệt đối cho 1 sản phẩm đơn hoặc 1 biến thể cụ thể (khi có VariantId).</summary>
@@ -74,12 +74,12 @@ public sealed class StockController(StockService stock, ICatalogService catalog,
         return Updated(new { productId = id, updated = updates.Count });
     }
 
-    /// <summary>Đọc sản phẩm qua ICatalogService và xác nhận Seller chỉ được chỉnh tồn kho sản phẩm của chính mình (Admin chỉnh mọi sản phẩm).</summary>
+    /// <summary>Đọc sản phẩm qua ICatalogService và xác nhận Seller hiện tại đúng là chủ sở hữu (sản phẩm người khác trả 404 như không tồn tại).</summary>
     private async Task<ProductDto> RequireAuthorizedProductAsync(Guid id, CancellationToken ct)
     {
         var product = await catalog.GetProductAsync(id, ct);
         // Sản phẩm của người khác: giả vờ không tồn tại (giống Catalog).
-        if (product is null || (me.Role == Roles.Seller && product.SellerId != me.Id))
+        if (product is null || product.SellerId != me.Id)
             throw ApiException.NotFound("product");
         return product;
     }

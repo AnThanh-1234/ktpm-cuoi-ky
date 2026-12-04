@@ -297,6 +297,14 @@ public class CatalogTests : IDisposable
 
         using var customer = await Customer();
         Assert.Equal(HttpStatusCode.Forbidden, (await customer.PutAsJsonAsync($"/products/{id}/stock", new { quantity = 5 })).StatusCode);
+
+        // Admin chỉ xem/duyệt sản phẩm, không được chỉnh tồn kho của Seller -> 403 Forbidden.
+        using var admin = await Admin();
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PutAsJsonAsync($"/products/{id}/stock", new { quantity = 5 })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PutAsJsonAsync($"/products/{id}/stock/batch", new
+        {
+            items = new[] { new { variantId = (Guid?)null, quantity = 5 } },
+        })).StatusCode);
     }
 
     // ---------- biến thể / tùy chọn sản phẩm ----------

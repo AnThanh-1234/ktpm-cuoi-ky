@@ -293,7 +293,7 @@ flowchart TD
   - Thêm biến thể mới vào sản phẩm cũ → `ProductVariantCreatedEvent` → `CreateStockOnProductVariantCreated` chỉ `INSERT` mới (tuyệt đối không ghi đè tồn kho biến thể đã có).
   - Gỡ biến thể (kể cả `variants: []`) → `ProductVariantDeletedEvent` → `RemoveStockOnProductVariantDeleted` dọn đúng dòng `stock_items` mồ côi.
   - Xóa sản phẩm → `ProductDeletedEvent` → `RemoveStockOnProductDeleted` dọn toàn bộ `stock_items` của sản phẩm và mọi biến thể.
-  - Muốn chỉnh tồn kho của sản phẩm/biến thể đã tồn tại, Seller/Admin gọi tường minh `PUT /products/{id}/stock` (`{ quantity, variantId? }`).
+  - Muốn chỉnh tồn kho của sản phẩm/biến thể đã tồn tại, Seller sở hữu sản phẩm gọi tường minh `PUT /products/{id}/stock` (`{ quantity, variantId? }`) hoặc `PUT /products/{id}/stock/batch`.
 
 ```mermaid
 sequenceDiagram

@@ -56,7 +56,7 @@ OpenAPI: `http://localhost:5119/openapi/v1.json` (môi trường Development).
 | `GET /products/{id}` | công khai | kèm `stock`; sản phẩm ẩn → 404 |
 | `GET /categories` | công khai | cây danh mục, `productCount` tính cả nhánh con |
 | `GET/POST /seller/products`, `GET/PUT/DELETE /seller/products/{id}` | Seller | chỉ sản phẩm của chính mình (người khác → 404); `stock` ban đầu khi tạo |
-| `PUT /products/{id}/stock` | Seller (của mình) / Admin | đặt tồn kho tuyệt đối |
+| `PUT /products/{id}/stock` | Seller (của mình) | đặt tồn kho tuyệt đối |
 | `GET /admin/products`, `POST /admin/products/{id}/hide\|unhide`, `DELETE /admin/products/{id}` | Admin | ẩn/xóa sản phẩm vi phạm |
 | `POST /admin/categories`, `DELETE /admin/categories/{id}` | Admin | không xóa được khi còn danh mục con/sản phẩm (409) |
 
