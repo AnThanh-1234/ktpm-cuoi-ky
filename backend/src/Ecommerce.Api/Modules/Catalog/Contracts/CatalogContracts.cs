@@ -31,7 +31,9 @@ public sealed record ProductDto(
 /// <summary>Module khác (Cart, Ordering, Inventory) đọc sản phẩm qua interface này.</summary>
 public interface ICatalogService
 {
+    /// <summary>Lấy thông tin cơ bản (kèm biến thể) của 1 sản phẩm theo Id; trả null nếu không tồn tại.</summary>
     Task<ProductDto?> GetProductAsync(Guid productId, CancellationToken ct = default);
+    /// <summary>Lấy hàng loạt thông tin cơ bản (kèm biến thể) của nhiều sản phẩm theo danh sách Id.</summary>
     Task<IReadOnlyList<ProductDto>> GetProductsAsync(IEnumerable<Guid> productIds, CancellationToken ct = default);
 }
 

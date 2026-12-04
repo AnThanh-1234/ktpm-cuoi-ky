@@ -9,8 +9,13 @@ namespace Ecommerce.Api.Modules.Catalog.Services;
 /// </summary>
 public interface IProductImageStorage
 {
+    /// <summary>Kiểm tra hợp lệ và lưu hàng loạt file ảnh upload, trả về danh sách đường dẫn công khai.</summary>
     Task<IReadOnlyList<string>> SaveAsync(IReadOnlyList<IFormFile> files, CancellationToken ct = default);
+
+    /// <summary>Xóa các file ảnh cục bộ không còn được tham chiếu (ảnh mồ côi) khỏi ổ đĩa.</summary>
     Task DeleteLocalImagesAsync(IEnumerable<string> urls, CancellationToken ct = default);
+
+    /// <summary>Mở luồng đọc 1 file ảnh đã lưu theo tên file an toàn và trả kèm Content-Type tương ứng.</summary>
     bool TryOpenRead(string fileName, out Stream? stream, out string contentType);
 }
 
@@ -22,6 +27,7 @@ public sealed class LocalProductImageStorage(
 {
     public const int MaxImagesPerRequest = 10;
 
+    /// <summary>Xác định đường dẫn thư mục lưu ảnh từ cấu hình Uploads:Root (mặc định wwwroot/uploads/products).</summary>
     private string ResolveProductsFolder()
     {
         var configuredRoot = config["Uploads:Root"];
@@ -31,6 +37,7 @@ public sealed class LocalProductImageStorage(
         return Path.Combine(uploadsRoot, "products");
     }
 
+    /// <summary>Validate toàn bộ file trước rồi mới ghi xuống đĩa bằng tên Guid ngẫu nhiên (lỗi giữa chừng sẽ tự dọn file vừa tạo).</summary>
     public async Task<IReadOnlyList<string>> SaveAsync(IReadOnlyList<IFormFile> files, CancellationToken ct = default)
     {
         if (files is null || files.Count == 0 || files.Count > MaxImagesPerRequest)
@@ -74,6 +81,7 @@ public sealed class LocalProductImageStorage(
         return urls;
     }
 
+    /// <summary>Xóa an toàn các file cục bộ khớp mẫu /uploads/products/..., chặn mọi truy cập vượt ra ngoài thư mục ảnh.</summary>
     public Task DeleteLocalImagesAsync(IEnumerable<string> urls, CancellationToken ct = default)
     {
         var fullFolder = Path.GetFullPath(ResolveProductsFolder());
@@ -95,6 +103,7 @@ public sealed class LocalProductImageStorage(
         return Task.CompletedTask;
     }
 
+    /// <summary>Kiểm tra tên file hợp lệ, chống path traversal và mở FileStream để trả ảnh ra HTTP response.</summary>
     public bool TryOpenRead(string fileName, out Stream? stream, out string contentType)
     {
         stream = null;
@@ -113,6 +122,7 @@ public sealed class LocalProductImageStorage(
         return true;
     }
 
+    /// <summary>Xóa 1 file trên đĩa và ghi log cảnh báo nếu gặp lỗi I/O (không làm hỏng luồng chính).</summary>
     private void TryDeleteFile(string fullPath)
     {
         try

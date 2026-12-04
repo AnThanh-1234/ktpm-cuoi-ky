@@ -5,6 +5,7 @@ namespace Ecommerce.Api.Modules.Inventory;
 
 public static class InventoryModule
 {
+    /// <summary>Đăng ký StockService cùng 2 interface IInventoryService (ghi/trừ kho) và IStockReader (chỉ đọc) vào DI.</summary>
     public static IServiceCollection AddInventoryModule(this IServiceCollection services, IConfiguration config)
     {
         services.AddScoped<StockService>();

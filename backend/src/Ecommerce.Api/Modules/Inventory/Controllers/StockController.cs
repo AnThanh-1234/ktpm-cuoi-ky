@@ -32,6 +32,7 @@ public sealed class SetStockBatchRequest
 [Authorize(Roles = $"{Roles.Seller},{Roles.Admin}")]
 public sealed class StockController(StockService stock, ICatalogService catalog, ICurrentUser me) : ApiControllerBase
 {
+    /// <summary>Đặt lại số lượng tồn kho tuyệt đối cho 1 sản phẩm đơn hoặc 1 biến thể cụ thể (khi có VariantId).</summary>
     [HttpPut]
     public async Task<IActionResult> Set(Guid id, SetStockRequest request, CancellationToken ct)
     {
@@ -73,6 +74,7 @@ public sealed class StockController(StockService stock, ICatalogService catalog,
         return Updated(new { productId = id, updated = updates.Count });
     }
 
+    /// <summary>Đọc sản phẩm qua ICatalogService và xác nhận Seller chỉ được chỉnh tồn kho sản phẩm của chính mình (Admin chỉnh mọi sản phẩm).</summary>
     private async Task<ProductDto> RequireAuthorizedProductAsync(Guid id, CancellationToken ct)
     {
         var product = await catalog.GetProductAsync(id, ct);

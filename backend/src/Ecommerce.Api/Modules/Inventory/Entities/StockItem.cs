@@ -13,8 +13,10 @@ public sealed class StockItem
     public Guid VariantId { get; private set; }
     public int Quantity { get; private set; }
 
+    /// <summary>Quy đổi VariantId null về Guid.Empty để dùng làm khóa chính kép (ProductId, VariantId) cho sản phẩm đơn.</summary>
     public static Guid NormalizeVariantKey(Guid? variantId) => variantId ?? Guid.Empty;
 
+    /// <summary>Khởi tạo dòng tồn kho mới cho sản phẩm hoặc biến thể (chặn số lượng âm).</summary>
     public static StockItem Create(Guid productId, int quantity, Guid? variantId = null)
     {
         if (quantity < 0) throw new ArgumentOutOfRangeException(nameof(quantity), "Stock quantity cannot be negative.");
@@ -26,6 +28,7 @@ public sealed class StockItem
         };
     }
 
+    /// <summary>Gán lại số lượng tồn kho mới (chặn giá trị âm).</summary>
     public void Set(int quantity)
     {
         if (quantity < 0) throw new ArgumentOutOfRangeException(nameof(quantity), "Stock quantity cannot be negative.");

@@ -19,6 +19,7 @@ public sealed class Product : AggregateRoot
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>Khởi tạo mới sản phẩm, kiểm tra điều kiện hợp lệ và phát ProductCreatedEvent cho Inventory.</summary>
     public static Product Create(Guid sellerId, Guid categoryId, string name, string? description,
         decimal price, string? imageUrl, int initialStock, IEnumerable<string>? imageUrls = null,
         Guid? id = null, IReadOnlyList<InitialVariantStock>? variantStocks = null)
@@ -45,6 +46,7 @@ public sealed class Product : AggregateRoot
         return p;
     }
 
+    /// <summary>Cập nhật thông tin mô tả, giá, danh mục và album ảnh của sản phẩm (không đụng tồn kho).</summary>
     public void Update(Guid categoryId, string name, string? description, decimal price,
         string? imageUrl, IEnumerable<string>? imageUrls = null)
     {
@@ -61,6 +63,7 @@ public sealed class Product : AggregateRoot
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 
+    /// <summary>Chuẩn hóa danh sách ảnh: bỏ rỗng, loại trùng, lấy tối đa 10 ảnh (fallback về imageUrl đơn nếu rỗng).</summary>
     private static List<string> NormalizeImages(IEnumerable<string>? imageUrls, string? fallbackUrl)
     {
         var list = (imageUrls ?? [])
@@ -75,6 +78,7 @@ public sealed class Product : AggregateRoot
         return list;
     }
 
+    /// <summary>Bật/tắt trạng thái ẩn sản phẩm khỏi gian hàng công khai (Admin sử dụng).</summary>
     public void SetHidden(bool hidden)
     {
         IsHidden = hidden;

@@ -16,6 +16,7 @@ public sealed class ProductVariant
     public Dictionary<string, string> Attributes { get; private set; } = new();
     public int SortOrder { get; private set; }
 
+    /// <summary>Tạo mới một biến thể SKU thuộc sản phẩm (kiểm tra giá > 0 và thứ tự sắp xếp >= 0).</summary>
     public static ProductVariant Create(
         Guid productId, string? sku, decimal price, Dictionary<string, string> attributes, int sortOrder, string? imageUrl = null)
     {
@@ -34,6 +35,7 @@ public sealed class ProductVariant
         };
     }
 
+    /// <summary>Cập nhật mã SKU, giá, ảnh riêng, thuộc tính và thứ tự hiển thị của biến thể.</summary>
     public void Update(string? sku, decimal price, Dictionary<string, string> attributes, int sortOrder, string? imageUrl = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(price, 0m);

@@ -12,6 +12,7 @@ namespace Ecommerce.Api.Modules.Inventory.Handlers;
 /// <summary>Observer: tạo dòng tồn kho ban đầu khi Catalog tạo sản phẩm (đơn hoặc kèm biến thể).</summary>
 public sealed class CreateStockOnProductCreated(IServiceScopeFactory scopes) : IEventHandler<ProductCreatedEvent>
 {
+    /// <summary>Xử lý ProductCreatedEvent bằng DbContext riêng: tạo dòng tồn kho ban đầu cho các biến thể hoặc sản phẩm đơn (idempotent).</summary>
     public async Task HandleAsync(ProductCreatedEvent e, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
@@ -48,6 +49,7 @@ public sealed class CreateStockOnProductCreated(IServiceScopeFactory scopes) : I
 /// </summary>
 public sealed class SyncStockOnProductVariantsSynced(IServiceScopeFactory scopes) : IEventHandler<ProductVariantsSyncedEvent>
 {
+    /// <summary>Xử lý ProductVariantsSyncedEvent: xóa dòng tồn kho các biến thể bị gỡ và thêm mới dòng tồn cho biến thể vừa thêm.</summary>
     public async Task HandleAsync(ProductVariantsSyncedEvent e, CancellationToken ct)
     {
         if (e.AddedVariants.Count == 0 && e.RemovedVariantIds.Count == 0) return;
@@ -109,6 +111,7 @@ public sealed class SyncStockOnProductVariantsSynced(IServiceScopeFactory scopes
 /// <summary>Observer: dọn toàn bộ dòng tồn kho (sản phẩm + mọi biến thể) khi sản phẩm bị xóa.</summary>
 public sealed class RemoveStockOnProductDeleted(IServiceScopeFactory scopes) : IEventHandler<ProductDeletedEvent>
 {
+    /// <summary>Xử lý ProductDeletedEvent: xóa sạch toàn bộ dòng tồn kho của sản phẩm và mọi biến thể liên quan.</summary>
     public async Task HandleAsync(ProductDeletedEvent e, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();

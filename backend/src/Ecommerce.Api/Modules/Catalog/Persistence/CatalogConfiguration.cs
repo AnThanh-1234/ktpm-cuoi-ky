@@ -8,6 +8,7 @@ namespace Ecommerce.Api.Modules.Catalog.Persistence;
 
 public sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
 {
+    /// <summary>Cấu hình bảng categories trong EF Core (khóa chính, chỉ mục ParentId, khóa ngoại tự tham chiếu).</summary>
     public void Configure(EntityTypeBuilder<Category> b)
     {
         b.ToTable("categories");
@@ -20,6 +21,7 @@ public sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
 
 public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 {
+    /// <summary>Cấu hình bảng products (độ dài cột, chuyển đổi JSON cho ImageUrls, độ chính xác giá và khóa ngoại danh mục).</summary>
     public void Configure(EntityTypeBuilder<Product> b)
     {
         b.ToTable("products");
@@ -46,6 +48,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 
 public sealed class ProductVariantConfiguration : IEntityTypeConfiguration<ProductVariant>
 {
+    /// <summary>Cấu hình bảng product_variants (chuyển đổi JSON cho Attributes và xóa cascade theo Product).</summary>
     public void Configure(EntityTypeBuilder<ProductVariant> b)
     {
         b.ToTable("product_variants");

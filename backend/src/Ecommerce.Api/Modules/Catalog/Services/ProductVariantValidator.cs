@@ -15,6 +15,7 @@ public sealed record NormalizedVariant(
 /// <summary>Tách riêng logic kiểm tra hợp lệ biến thể sản phẩm khỏi CatalogService (SRP/DIP).</summary>
 public interface IProductVariantValidator
 {
+    /// <summary>Kiểm tra và chuẩn hóa danh sách biến thể (tối đa 2 nhóm tùy chọn, 10 giá trị/nhóm, không trùng tổ hợp, giá/tồn/ảnh hợp lệ).</summary>
     IReadOnlyList<NormalizedVariant> Validate(IReadOnlyList<ProductVariantRequest>? raw, decimal basePrice);
 }
 
@@ -24,6 +25,7 @@ public sealed class ProductVariantValidator(IProductImageValidator imageValidato
     public const int MaxOptionGroups = 2;
     public const int MaxValuesPerGroup = 10;
 
+    /// <summary>Kiểm tra toàn bộ ràng buộc biến thể SKU và kế thừa giá gốc (basePrice) cho các dòng bỏ trống giá.</summary>
     public IReadOnlyList<NormalizedVariant> Validate(IReadOnlyList<ProductVariantRequest>? raw, decimal basePrice)
     {
         if (raw is null || raw.Count == 0) return [];
