@@ -49,7 +49,13 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   [OrderStatus.CANCELLED]: Lang.seller_orders.status_cancelled,
 }
 
-/** Next valid transition a Seller can perform according to the BE OrderState machine. */
+/**
+ * Xác định bước chuyển trạng thái hợp lệ tiếp theo mà Seller được phép thực hiện,
+ * khớp chặt với State Machine phía Backend:
+ * - `Pending` + `COD` -> `Confirmed` (đơn thanh toán online chưa trả tiền thì không cho xác nhận).
+ * - `Paid` -> `Confirmed` -> `Shipping` -> `Delivered`.
+ * - Các trạng thái kết thúc (`Delivered`, `Cancelled`) trả về `null`.
+ */
 export function getNextSellerAction(
   order: ISellerOrder,
 ): ISellerOrderAction | null {
@@ -81,6 +87,7 @@ export function getNextSellerAction(
   }
 }
 
+/** Trả `true` nếu đơn hàng đang chờ khách hoàn tất thanh toán online (MoMo) trước khi Seller có thể xác nhận. */
 export function isAwaitingOnlinePayment(order: ISellerOrder): boolean {
   return (
     order.status === OrderStatus.PENDING &&
@@ -88,6 +95,13 @@ export function isAwaitingOnlinePayment(order: ISellerOrder): boolean {
   )
 }
 
+/**
+ * Hook quản lý trang Đơn hàng của Seller (`/seller/orders`):
+ * - Tải danh sách đơn có chứa sản phẩm thuộc shop hiện tại (phân trang + đồng bộ URL).
+ * - Quản lý modal chi tiết đơn hàng (`selected`, `openDetail`, `closeDetail`).
+ * - Xử lý chuyển trạng thái đơn kèm hộp thoại xác nhận; bắt riêng mã lỗi `403` cho đơn nhiều Seller
+ *   để hiện dialog giải thích thân thiện thay vì điều hướng sang trang `/403`.
+ */
 export function useSellerOrders() {
   const dispatch = useAppDispatch()
   const locale = useLocale()
@@ -104,9 +118,11 @@ export function useSellerOrders() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const selected = list.data?.data.find((o) => o.id === selectedId) ?? null
 
+  /** Mở hộp thoại xem chi tiết mặt hàng và địa chỉ giao hàng của đơn. */
   const openDetail = (order: ISellerOrder) => setSelectedId(order.id)
   const closeDetail = () => setSelectedId(null)
 
+  /** Gọi API chuyển trạng thái đơn hàng (`POST /seller/orders/{id}/status`) và tải lại bảng sau khi thành công. */
   const transition = async (order: ISellerOrder, target: OrderStatus) => {
     dispatch(showLoading())
     try {
@@ -119,7 +135,7 @@ export function useSellerOrders() {
       list.reload()
     } catch (e) {
       if (axios.isAxiosError(e)) {
-        // Multi-seller orders return 403 from BE; show a friendly dialog instead of redirecting to /403.
+        // Đơn chứa sản phẩm của nhiều Seller: BE trả 403 -> hiện hộp thoại giải thích thay vì redirect sang /403.
         if (e.response?.status === HttpStatusCode.Forbidden) {
           dispatch(
             showDialog({
@@ -148,6 +164,7 @@ export function useSellerOrders() {
     }
   }
 
+  /** Hiện hộp thoại xác nhận trước khi đổi trạng thái đơn hàng để tránh Seller bấm nhầm. */
   const confirmTransition = (
     order: ISellerOrder,
     action: ISellerOrderAction,

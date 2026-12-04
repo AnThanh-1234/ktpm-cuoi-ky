@@ -6,18 +6,26 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ecommerce.Api.Modules.Inventory.Handlers;
 
-// Event được phát từ bên trong SaveChanges của request, nên handler dùng scope + DbContext riêng
-// (không SaveChanges lồng trong DbContext đang lưu).
+// Các Domain Event từ Catalog được DomainEventInterceptor phát ra ngay sau khi SaveChangesAsync commit thành công.
+// Vì vậy mỗi handler dưới đây tạo một DI scope + AppDbContext riêng để tách biệt vòng đời ChangeTracker,
+// tránh lỗi gọi SaveChanges lồng vào DbContext của request đang kết thúc, và đảm bảo tính idempotent (chạy lại không lỗi).
 
-/// <summary>Observer: tạo dòng tồn kho ban đầu khi Catalog tạo sản phẩm (đơn hoặc kèm biến thể).</summary>
+/// <summary>
+/// Mẫu thiết kế Observer: lắng nghe <see cref="ProductCreatedEvent"/> từ Catalog để tạo dòng tồn kho ban đầu
+/// trong bảng <c>stock_items</c> (cho sản phẩm đơn với VariantId = Guid.Empty hoặc cho từng biến thể SKU).
+/// </summary>
 public sealed class CreateStockOnProductCreated(IServiceScopeFactory scopes) : IEventHandler<ProductCreatedEvent>
 {
-    /// <summary>Xử lý ProductCreatedEvent bằng DbContext riêng: tạo dòng tồn kho ban đầu cho các biến thể hoặc sản phẩm đơn (idempotent).</summary>
+    /// <summary>
+    /// Tạo các dòng <see cref="StockItem"/> ban đầu theo đúng cấu trúc sản phẩm vừa tạo.
+    /// Luôn kiểm tra dòng tồn kho đã tồn tại chưa trước khi INSERT để đảm bảo idempotent.
+    /// </summary>
     public async Task HandleAsync(ProductCreatedEvent e, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
+        // Trường hợp sản phẩm có biến thể SKU: khởi tạo tồn kho riêng cho từng VariantId.
         if (e.VariantStocks is { Count: > 0 })
         {
             var existingVariantIds = await db.Set<StockItem>()
@@ -35,6 +43,7 @@ public sealed class CreateStockOnProductCreated(IServiceScopeFactory scopes) : I
             return;
         }
 
+        // Trường hợp sản phẩm đơn (không có biến thể): tạo 1 dòng duy nhất với VariantId = Guid.Empty.
         if (await db.Set<StockItem>().AnyAsync(s => s.ProductId == e.ProductId && s.VariantId == Guid.Empty, ct))
             return; // idempotent
 
@@ -44,12 +53,17 @@ public sealed class CreateStockOnProductCreated(IServiceScopeFactory scopes) : I
 }
 
 /// <summary>
-/// Observer (bulk): xử lý hàng loạt biến thể mới thêm và biến thể bị gỡ trong 1 scope + 1 DbContext duy nhất.
-/// Tuyệt đối không ghi đè tồn kho của biến thể đã có.
+/// Mẫu thiết kế Observer (xử lý hàng loạt): lắng nghe <see cref="ProductVariantsSyncedEvent"/> khi Seller sửa danh sách biến thể.
+/// Chỉ xử lý trong 1 scope + 1 DbContext duy nhất: DELETE biến thể bị gỡ và INSERT biến thể mới thêm,
+/// tuyệt đối không bao giờ ghi đè tồn kho thực tế của những biến thể cũ đang được giữ lại.
 /// </summary>
 public sealed class SyncStockOnProductVariantsSynced(IServiceScopeFactory scopes) : IEventHandler<ProductVariantsSyncedEvent>
 {
-    /// <summary>Xử lý ProductVariantsSyncedEvent: xóa dòng tồn kho các biến thể bị gỡ và thêm mới dòng tồn cho biến thể vừa thêm.</summary>
+    /// <summary>
+    /// Đồng bộ bảng <c>stock_items</c> với đợt cập nhật biến thể:
+    /// 1. Xóa các dòng tồn kho của biến thể đã bị gỡ (dùng <c>ExecuteDeleteAsync</c> nếu là DB quan hệ).
+    /// 2. Thêm mới dòng tồn kho ban đầu cho các biến thể vừa tạo (bỏ qua nếu đã tồn tại để idempotent).
+    /// </summary>
     public async Task HandleAsync(ProductVariantsSyncedEvent e, CancellationToken ct)
     {
         if (e.AddedVariants.Count == 0 && e.RemovedVariantIds.Count == 0) return;

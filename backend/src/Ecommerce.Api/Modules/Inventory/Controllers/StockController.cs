@@ -27,12 +27,19 @@ public sealed class SetStockBatchRequest
     public List<SetStockBatchItem> Items { get; set; } = [];
 }
 
-/// <summary>Chỉ Seller mới được chỉnh tồn kho sản phẩm/biến thể thuộc quyền sở hữu của mình (Admin chỉ xem/duyệt, không chỉnh kho).</summary>
+/// <summary>
+/// Controller quản lý tồn kho thủ công (thuộc module Inventory).
+/// Chỉ cho phép <see cref="Roles.Seller"/> chỉnh tồn kho sản phẩm/biến thể của chính mình;
+/// Admin chỉ có quyền xem/ẩn/xóa kiểm duyệt ở Catalog chứ không can thiệp vào số lượng kho của shop.
+/// </summary>
 [Route("products/{id:guid}/stock")]
 [Authorize(Roles = Roles.Seller)]
 public sealed class StockController(StockService stock, ICatalogService catalog, ICurrentUser me) : ApiControllerBase
 {
-    /// <summary>Đặt lại số lượng tồn kho tuyệt đối cho 1 sản phẩm đơn hoặc 1 biến thể cụ thể (khi có VariantId).</summary>
+    /// <summary>
+    /// Đặt lại số lượng tồn kho tuyệt đối cho 1 sản phẩm đơn (khi <c>VariantId == null</c>)
+    /// hoặc cho đúng 1 biến thể SKU cụ thể (kiểm tra <c>VariantId</c> thực sự thuộc sản phẩm này).
+    /// </summary>
     [HttpPut]
     public async Task<IActionResult> Set(Guid id, SetStockRequest request, CancellationToken ct)
     {
@@ -51,7 +58,10 @@ public sealed class StockController(StockService stock, ICatalogService catalog,
         return Updated(new { productId = id, quantity = request.Quantity });
     }
 
-    /// <summary>Cập nhật tồn kho hàng loạt cho nhiều biến thể của cùng 1 sản phẩm trong 1 request + 1 transaction.</summary>
+    /// <summary>
+    /// Cập nhật tồn kho hàng loạt cho nhiều biến thể SKU của cùng 1 sản phẩm trong duy nhất 1 HTTP request + 1 transaction DB.
+    /// Toàn bộ <c>VariantId</c> trong danh sách được xác thực thuộc sản phẩm trước khi ghi xuống DB.
+    /// </summary>
     [HttpPut("batch")]
     public async Task<IActionResult> SetBatch(Guid id, SetStockBatchRequest request, CancellationToken ct)
     {

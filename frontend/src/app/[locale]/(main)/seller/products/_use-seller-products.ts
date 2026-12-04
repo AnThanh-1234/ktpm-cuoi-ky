@@ -71,6 +71,14 @@ const EMPTY_FORM: IProductFormState = {
   skuMap: {},
 }
 
+/**
+ * Hook điều phối chính của trang Quản lý sản phẩm Seller (`/seller/products`):
+ * - Chặn truy cập bằng `useRequireRole([Role.SELLER])`, tải danh sách phân trang + tìm kiếm có debounce 400ms.
+ * - Kết hợp 2 sub-hook `useProductImages` và `useProductVariants` cho modal Tạo/Sửa sản phẩm.
+ * - Khi sửa sản phẩm: tách rõ việc cập nhật thông tin ở Catalog và chỉ gọi endpoint chỉnh tồn kho
+ *   (`PUT /products/{id}/stock` hoặc `PUT /products/{id}/stock/batch`) cho những dòng thực sự thay đổi số lượng,
+ *   rồi cập nhật thẳng state bảng từ response để tránh gọi thừa `GET /seller/products`.
+ */
 export function useSellerProducts() {
   const dispatch = useAppDispatch()
   const locale = useLocale()
@@ -85,7 +93,7 @@ export function useSellerProducts() {
     enabled: guard.allowed,
   })
 
-  // Search box (debounced) -> filter.
+  // Ô tìm kiếm dùng debounce 400ms để tránh gửi request liên tục khi Seller đang gõ.
   const [keywordInput, setKeywordInput] = useState(list.form.keyword)
   const debouncedKeyword = useDebouncedValue(keywordInput.trim(), 400)
   const { setFilters } = list
@@ -100,7 +108,7 @@ export function useSellerProducts() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list.form.keyword])
 
-  // ---- create / edit form ----
+  // ---- Trạng thái hộp thoại Tạo mới / Chỉnh sửa sản phẩm ----
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<IProduct | null>(null)
   const [form, setForm] = useState<IProductFormState>(EMPTY_FORM)
@@ -109,11 +117,13 @@ export function useSellerProducts() {
   const images = useProductImages(form.imageUrls, setForm, setErrors)
   const variants = useProductVariants(form, setForm, setErrors)
 
+  /** Cập nhật 1 trường văn bản/số trong form và xóa lỗi cũ của trường đó. */
   const setField = (field: ProductFormTextField, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }))
     setErrors((prev) => ({ ...prev, [field]: '' }))
   }
 
+  /** Mở hộp thoại tạo sản phẩm mới với form trống. */
   const openCreate = () => {
     setEditing(null)
     setForm(EMPTY_FORM)
@@ -122,6 +132,7 @@ export function useSellerProducts() {
     setOpen(true)
   }
 
+  /** Mở hộp thoại sửa sản phẩm có sẵn, đồng thời dựng lại nhóm tùy chọn và ma trận SKU từ `p.variants`. */
   const openEdit = (p: IProduct) => {
     setEditing(p)
     const imageUrls =
@@ -154,6 +165,13 @@ export function useSellerProducts() {
   const setCategory = (o: IOptionValue) =>
     setField('categoryId', String(o.value))
 
+  /**
+   * Gửi form tạo mới hoặc cập nhật sản phẩm:
+   * 1. Validate nhanh phía client.
+   * 2. Gọi `POST /seller/products` hoặc `PUT /seller/products/{id}`.
+   * 3. Nếu đang sửa và có thay đổi tồn kho thực tế -> gọi thêm API Inventory (`/stock` hoặc `/stock/batch`).
+   * 4. Ánh xạ lỗi 422 từ BE về đúng từng field trên form nếu có.
+   */
   const submit = async () => {
     const validationErrors = validateProductForm(form, variants.skuRows)
     setErrors(validationErrors)

@@ -6,9 +6,13 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Ecommerce.Api.Modules.Catalog.Persistence;
 
+/// <summary>Cấu hình EF Core cho bảng <c>categories</c> (cây danh mục tự tham chiếu).</summary>
 public sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
 {
-    /// <summary>Cấu hình bảng categories trong EF Core (khóa chính, chỉ mục ParentId, khóa ngoại tự tham chiếu).</summary>
+    /// <summary>
+    /// Ánh xạ bảng <c>categories</c>: khóa chính Id, chỉ mục trên ParentId để dựng cây nhanh,
+    /// và khóa ngoại tự tham chiếu dùng <see cref="DeleteBehavior.Restrict"/> để DB cũng chặn xóa danh mục còn con.
+    /// </summary>
     public void Configure(EntityTypeBuilder<Category> b)
     {
         b.ToTable("categories");
@@ -19,9 +23,13 @@ public sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
     }
 }
 
+/// <summary>Cấu hình EF Core cho bảng <c>products</c> (sản phẩm, album ảnh JSON, chỉ mục lọc theo shop/danh mục).</summary>
 public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 {
-    /// <summary>Cấu hình bảng products (độ dài cột, chuyển đổi JSON cho ImageUrls, độ chính xác giá và khóa ngoại danh mục).</summary>
+    /// <summary>
+    /// Ánh xạ bảng <c>products</c>: tuần tự hóa <c>ImageUrls</c> thành JSON kèm <see cref="ValueComparer{T}"/>
+    /// để EF Core phát hiện đúng khi danh sách ảnh thay đổi, đánh chỉ mục SellerId/CategoryId và chặn xóa danh mục đang có sản phẩm.
+    /// </summary>
     public void Configure(EntityTypeBuilder<Product> b)
     {
         b.ToTable("products");
@@ -29,6 +37,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         b.Property(x => x.Name).HasMaxLength(200).IsRequired();
         b.Property(x => x.Description).HasMaxLength(2000);
         b.Property(x => x.ImageUrl).HasMaxLength(500);
+        // Chuyển List<string> <-> chuỗi JSON; gắn ValueComparer để ChangeTracker so sánh từng phần tử thay vì so chiếu tham chiếu.
         b.Property(x => x.ImageUrls)
             .HasConversion(
                 v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
@@ -46,9 +55,13 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
     }
 }
 
+/// <summary>Cấu hình EF Core cho bảng <c>product_variants</c> (biến thể SKU và thuộc tính JSON).</summary>
 public sealed class ProductVariantConfiguration : IEntityTypeConfiguration<ProductVariant>
 {
-    /// <summary>Cấu hình bảng product_variants (chuyển đổi JSON cho Attributes và xóa cascade theo Product).</summary>
+    /// <summary>
+    /// Ánh xạ bảng <c>product_variants</c>: lưu <c>Attributes</c> (vd: {"Size":"M","Màu":"Đen"}) dưới dạng JSON
+    /// kèm ValueComparer so sánh từng cặp khóa-giá trị; xóa sản phẩm cha sẽ tự động xóa cascade các biến thể con.
+    /// </summary>
     public void Configure(EntityTypeBuilder<ProductVariant> b)
     {
         b.ToTable("product_variants");
@@ -57,6 +70,7 @@ public sealed class ProductVariantConfiguration : IEntityTypeConfiguration<Produ
         b.Property(x => x.Price).HasPrecision(18, 2);
         b.Property(x => x.ImageUrl).HasMaxLength(500);
         b.Property(x => x.SortOrder).IsRequired();
+        // Chuyển Dictionary<string, string> <-> JSON kèm ValueComparer để EF nhận biết mọi thay đổi key/value.
         b.Property(x => x.Attributes)
             .HasConversion(
                 v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),

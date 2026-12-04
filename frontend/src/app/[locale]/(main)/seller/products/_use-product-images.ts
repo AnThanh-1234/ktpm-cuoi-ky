@@ -14,6 +14,11 @@ import { IProductFormState, ProductFormErrors } from './_interface'
 
 export const MAX_IMAGES = 10
 
+/**
+ * Sub-hook quản lý album ảnh sản phẩm trong form của Seller (tách theo nguyên tắc SRP):
+ * - Kiểm tra giới hạn tối đa 10 ảnh, định dạng `image/*` và dung lượng <= 5MB trước khi gửi multipart.
+ * - Upload lên `POST /seller/products/images`, hỗ trợ xóa ảnh khỏi album và đặt ảnh bìa chính.
+ */
 export function useProductImages(
   imageUrls: string[],
   setForm: Dispatch<SetStateAction<IProductFormState>>,
@@ -21,6 +26,7 @@ export function useProductImages(
 ) {
   const [uploading, setUploading] = useState(false)
 
+  /** Upload một hoặc nhiều file ảnh mới lên server và nối URL trả về vào cuối danh sách ảnh. */
   const uploadImages = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return
     const files = Array.from(fileList)
@@ -63,12 +69,13 @@ export function useProductImages(
         }))
       }
     } catch {
-      // apiClient shows the shared error dialog.
+      // apiClient tự hiển thị hộp thoại lỗi dùng chung.
     } finally {
       setUploading(false)
     }
   }
 
+  /** Gỡ 1 URL ảnh khỏi danh sách (khi bấm Lưu sản phẩm, BE sẽ tự dọn file cục bộ mồ côi tương ứng). */
   const removeImage = (url: string) => {
     setForm((prev) => ({
       ...prev,
@@ -77,6 +84,7 @@ export function useProductImages(
     setErrors((prev) => ({ ...prev, imageUrls: '' }))
   }
 
+  /** Đưa ảnh được chọn lên vị trí đầu tiên để làm ảnh đại diện chính (`imageUrl`). */
   const setPrimaryImage = (url: string) => {
     setForm((prev) => ({
       ...prev,

@@ -81,7 +81,12 @@ public sealed class LocalProductImageStorage(
         return urls;
     }
 
-    /// <summary>Xóa an toàn các file cục bộ khớp mẫu /uploads/products/..., chặn mọi truy cập vượt ra ngoài thư mục ảnh.</summary>
+    /// <summary>
+    /// Xóa an toàn các file ảnh cục bộ mồ côi khỏi ổ đĩa (thường gọi sau khi sửa hoặc xóa sản phẩm).
+    /// Chống tấn công Path Traversal bằng 2 lớp bảo vệ:
+    /// 1. Chỉ xử lý các URL khớp đúng mẫu nội bộ <c>/uploads/products/&lt;32-hex&gt;.&lt;ext&gt;</c> (link https:// ngoài được bỏ qua).
+    /// 2. Chuẩn hóa đường dẫn vật lý bằng <see cref="Path.GetFullPath"/> và xác nhận file nằm chặt bên trong thư mục ảnh.
+    /// </summary>
     public Task DeleteLocalImagesAsync(IEnumerable<string> urls, CancellationToken ct = default)
     {
         var fullFolder = Path.GetFullPath(ResolveProductsFolder());
@@ -89,9 +94,11 @@ public sealed class LocalProductImageStorage(
         foreach (var raw in urls.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var trimmed = raw?.Trim();
+            // Lớp 1: bỏ qua URL rỗng, link https:// bên ngoài hoặc URL không khớp regex an toàn.
             if (string.IsNullOrEmpty(trimmed) || !validator.IsSafeLocalUrl(trimmed))
                 continue;
 
+            // Lớp 2: ghép đường dẫn tuyệt đối và chặn mọi nỗ lực thoát ra ngoài thư mục fullFolder (../).
             var fileName = trimmed[ProductImageValidator.PublicPrefix.Length..];
             var candidate = Path.GetFullPath(Path.Combine(fullFolder, fileName));
             if (!candidate.StartsWith(fullFolder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
@@ -103,7 +110,10 @@ public sealed class LocalProductImageStorage(
         return Task.CompletedTask;
     }
 
-    /// <summary>Kiểm tra tên file hợp lệ, chống path traversal và mở FileStream để trả ảnh ra HTTP response.</summary>
+    /// <summary>
+    /// Kiểm tra tên file hợp lệ (32 ký tự hex + đuôi ảnh), chặn path traversal rồi mở FileStream chỉ đọc
+    /// kèm Content-Type tương ứng để <c>ProductUploadsController</c> trả file ảnh ra HTTP response.
+    /// </summary>
     public bool TryOpenRead(string fileName, out Stream? stream, out string contentType)
     {
         stream = null;

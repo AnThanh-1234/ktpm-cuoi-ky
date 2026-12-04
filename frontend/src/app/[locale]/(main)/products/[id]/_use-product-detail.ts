@@ -13,6 +13,11 @@ import { PathApi } from '@/shared/constants'
 import { IBaseResponse } from '@/shared/interfaces/api.interface'
 import { IProduct } from '@/shared/interfaces/product.interface'
 
+/**
+ * Hook tải dữ liệu trang Chi tiết sản phẩm (`/products/[id]`):
+ * - Gọi `GET /products/{id}` (bỏ qua interceptor 404 toàn cục để hiển thị trạng thái "không tìm thấy" ngay trong trang).
+ * - Sau khi có `sellerId`, tải thêm tối đa 4 sản phẩm gợi ý khác cùng shop (best-effort, lỗi không ảnh hưởng trang chính).
+ */
 export function useProductDetail() {
   const { id } = useParams<{ id: string }>()
   const [product, setProduct] = useState<IProduct | null>(null)
@@ -22,6 +27,7 @@ export function useProductDetail() {
 
   useEffect(() => {
     if (!id) return
+    // Cờ active tránh setState sau khi người dùng chuyển trang hoặc id thay đổi.
     let active = true
     setLoading(true)
     setNotFound(false)
@@ -29,7 +35,7 @@ export function useProductDetail() {
 
     apiClient
       .get<IProduct, IBaseResponse<IProduct>>(PathApi.product(id), {
-        // A missing/hidden product is shown inline instead of the global 404 page.
+        // Sản phẩm không tồn tại hoặc đang bị Admin ẩn: hiện thông báo ngay tại chỗ thay vì đá sang trang 404 toàn cục.
         skipHandleNotFound: true,
       })
       .then((res) => {
@@ -38,6 +44,7 @@ export function useProductDetail() {
         setProduct(loaded)
 
         if (loaded?.sellerId) {
+          // Lấy 5 sản phẩm của cùng shop rồi lọc bỏ chính sản phẩm đang xem để còn tối đa 4 sản phẩm gợi ý.
           apiClient
             .get<IPaginate<IProduct>, IBaseResponse<IPaginate<IProduct>>>(
               PathApi.products,
@@ -54,7 +61,7 @@ export function useProductDetail() {
               setShopProducts(items)
             })
             .catch(() => {
-              // Best-effort sidebar list; ignore failure.
+              // Danh sách gợi ý chỉ mang tính bổ trợ; bỏ qua nếu tải thất bại.
             })
         }
       })

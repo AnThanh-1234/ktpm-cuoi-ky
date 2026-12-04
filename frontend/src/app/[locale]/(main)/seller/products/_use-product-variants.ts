@@ -23,6 +23,12 @@ import {
   buildSkuRows,
 } from './_variant-matrix'
 
+/**
+ * Sub-hook quản lý biến thể SKU cho form sản phẩm của Seller (tách theo SRP):
+ * - Thêm/xóa tối đa 2 nhóm tùy chọn (vd: Size, Màu) và tối đa 10 giá trị/nhóm (hỗ trợ nhập nhanh ngăn cách bằng dấu phẩy).
+ * - Sinh động ma trận SKU (`skuRows`) từ `buildSkuRows`, chỉnh từng ô giá/tồn/SKU, áp dụng hàng loạt (`applyBulkToAll`)
+ *   và upload/gỡ ảnh đại diện riêng cho từng biến thể.
+ */
 export function useProductVariants(
   form: IProductFormState,
   setForm: Dispatch<SetStateAction<IProductFormState>>,
@@ -33,13 +39,16 @@ export function useProductVariants(
     null,
   )
 
+  // Tính lại ma trận tổ hợp SKU chỉ khi danh sách nhóm tùy chọn hoặc dữ liệu từng ô thay đổi.
   const skuRows = useMemo(
     () => buildSkuRows(form.optionGroups, form.skuMap),
     [form.optionGroups, form.skuMap],
   )
 
+  /** Đặt lại thanh áp dụng nhanh giá/tồn/SKU về rỗng khi mở hộp thoại mới. */
   const resetBulk = () => setBulk(EMPTY_BULK)
 
+  /** Thêm một nhóm tùy chọn mới (chặn khi đã đạt trần MAX_OPTION_GROUPS = 2). */
   const addOptionGroup = () => {
     setForm((prev) => {
       if (prev.optionGroups.length >= MAX_OPTION_GROUPS) return prev
@@ -54,6 +63,7 @@ export function useProductVariants(
     setErrors((prev) => ({ ...prev, variants: '' }))
   }
 
+  /** Xóa hoàn toàn một nhóm tùy chọn theo chỉ số. */
   const removeOptionGroup = (groupIndex: number) => {
     setForm((prev) => ({
       ...prev,
@@ -62,6 +72,7 @@ export function useProductVariants(
     setErrors((prev) => ({ ...prev, variants: '' }))
   }
 
+  /** Đổi tên nhóm tùy chọn (vd: "Size", "Màu sắc"). */
   const setOptionGroupName = (groupIndex: number, name: string) => {
     setForm((prev) => ({
       ...prev,
@@ -72,6 +83,7 @@ export function useProductVariants(
     setErrors((prev) => ({ ...prev, variants: '' }))
   }
 
+  /** Cập nhật chuỗi đang gõ ở ô thêm giá trị của nhóm (chưa bấm Enter/Thêm). */
   const setOptionPendingValue = (groupIndex: number, pendingValue: string) => {
     setForm((prev) => ({
       ...prev,
@@ -81,6 +93,7 @@ export function useProductVariants(
     }))
   }
 
+  /** Tách chuỗi nhập theo dấu phẩy, lọc trùng (không phân biệt hoa thường) và thêm vào nhóm (tối đa 10 giá trị). */
   const addOptionValues = (groupIndex: number) => {
     setForm((prev) => ({
       ...prev,
@@ -104,6 +117,7 @@ export function useProductVariants(
     setErrors((prev) => ({ ...prev, variants: '' }))
   }
 
+  /** Xóa 1 giá trị cụ thể ra khỏi nhóm tùy chọn. */
   const removeOptionValue = (groupIndex: number, valueIndex: number) => {
     setForm((prev) => ({
       ...prev,
@@ -116,6 +130,7 @@ export function useProductVariants(
     setErrors((prev) => ({ ...prev, variants: '' }))
   }
 
+  /** Cập nhật một ô (giá / tồn kho / mã SKU) của đúng dòng biến thể theo `key` tổ hợp. */
   const setSkuCell = (
     key: string,
     field: 'price' | 'stock' | 'sku',
@@ -131,10 +146,12 @@ export function useProductVariants(
     setErrors((prev) => ({ ...prev, variants: '' }))
   }
 
+  /** Cập nhật giá trị ô nhập trên thanh "Áp dụng cho tất cả phân loại". */
   const setBulkField = (field: keyof IBulkSkuDraft, value: string) => {
     setBulk((prev) => ({ ...prev, [field]: value }))
   }
 
+  /** Áp dụng đồng loạt giá, tồn kho hoặc tiền tố mã SKU cho toàn bộ các dòng trong ma trận hiện tại. */
   const applyBulkToAll = () => {
     if (skuRows.length === 0) return
     const priceVal = bulk.price.trim()
@@ -158,6 +175,7 @@ export function useProductVariants(
     setErrors((prev) => ({ ...prev, variants: '' }))
   }
 
+  /** Upload ảnh riêng cho 1 dòng biến thể SKU (tái sử dụng endpoint `POST /seller/products/images`). */
   const uploadVariantImage = async (key: string, file: File | null) => {
     if (!file) return
     if (
@@ -195,12 +213,13 @@ export function useProductVariants(
         }))
       }
     } catch {
-      // apiClient shows the shared error dialog.
+      // apiClient tự hiển thị hộp thoại lỗi dùng chung.
     } finally {
       setUploadingVariantKey(null)
     }
   }
 
+  /** Gỡ ảnh riêng khỏi 1 dòng biến thể (khi lưu sản phẩm, BE sẽ tự dọn ảnh mồ côi nếu không còn nơi nào dùng). */
   const removeVariantImage = (key: string) => {
     setForm((prev) => ({
       ...prev,

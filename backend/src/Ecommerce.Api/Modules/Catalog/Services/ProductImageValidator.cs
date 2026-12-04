@@ -46,7 +46,12 @@ public sealed partial class ProductImageValidator : IProductImageValidator
     [GeneratedRegex(@"^[a-fA-F0-9]{32}\.(jpg|jpeg|png|webp|gif)$", RegexOptions.Compiled)]
     private static partial Regex SafeFileNameRegex();
 
-    /// <summary>Kiểm tra 1 file upload (<= 5MB, đúng đuôi ảnh, đúng magic bytes thật) và trả về đuôi file chữ thường.</summary>
+    /// <summary>
+    /// Kiểm tra an toàn 1 file ảnh upload qua 2 tầng:
+    /// 1. Kiểm tra siêu dữ liệu: dung lượng (0 &lt; size &lt;= 5MB), đuôi file nằm trong bảng cho phép, Content-Type là <c>image/*</c>.
+    /// 2. Kiểm tra nội dung nhị phân thật: đọc tối đa 12 byte đầu (magic bytes) để chắc chắn khớp định dạng ảnh thật
+    ///    (chống trường hợp đổi đuôi file script/exe thành .jpg để qua mặt bộ lọc).
+    /// </summary>
     public async Task<string> ValidateUploadFileAsync(IFormFile file, CancellationToken ct = default)
     {
         var ext = Path.GetExtension(file.FileName)?.ToLowerInvariant() ?? "";
@@ -59,6 +64,7 @@ public sealed partial class ProductImageValidator : IProductImageValidator
             throw ApiException.BadRequest(MessageCodes.BadBody);
         }
 
+        // Đọc tối đa 12 byte đầu của stream để đối chiếu chữ ký nhị phân (WebP cần đủ 12 byte: RIFF....WEBP).
         await using var probe = file.OpenReadStream();
         var header = new byte[12];
         var read = 0;
@@ -75,7 +81,11 @@ public sealed partial class ProductImageValidator : IProductImageValidator
         return ext;
     }
 
-    /// <summary>Chặn các URL ảnh không đáng tin cậy (như javascript:, http://, path traversal) bằng lỗi 422 theo trường.</summary>
+    /// <summary>
+    /// Kiểm tra allowlist cho toàn bộ URL ảnh gửi lên khi tạo/sửa sản phẩm hoặc biến thể.
+    /// Chỉ chấp nhận URL ảnh cục bộ đúng mẫu <c>/uploads/products/&lt;32-hex&gt;.&lt;ext&gt;</c> hoặc link ngoài <c>https://</c>;
+    /// mọi đường dẫn nguy hiểm (<c>javascript:</c>, <c>http://</c>, <c>file://</c>, <c>../</c>) bị từ chối với mã lỗi 422 theo trường.
+    /// </summary>
     public void ValidateImageUrls(string? imageUrl, IEnumerable<string>? imageUrls)
     {
         if (!string.IsNullOrWhiteSpace(imageUrl) && !IsAllowedImageUrl(imageUrl.Trim()))

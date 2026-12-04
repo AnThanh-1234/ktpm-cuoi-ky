@@ -39,8 +39,14 @@ const ALL_CATEGORIES: IOptionValue = {
   label: Lang.catalog.category_all,
 }
 
+/**
+ * Hook quản lý dữ liệu Trang chủ / Danh mục công khai (phần B):
+ * - Đồng bộ bộ lọc (`page`, `keyword`, `categoryId`, `sellerId`) hai chiều với URL query params.
+ * - Tải danh sách sản phẩm phân trang từ `GET /products` và cây danh mục Composite từ `useCategories`.
+ * - Khi có `sellerId` trên URL (người dùng đang xem gian hàng của 1 shop), tải thêm thông tin banner shop từ `GET /shops/{sellerId}`.
+ */
 export function useCatalog() {
-  // Common paginated-list form: filters + page + URL sync + API call.
+  // Dùng chung hook phân trang: quản lý state bộ lọc + đồng bộ URL + gọi API tự động.
   const list = usePaginatedList<IProduct, ICatalogForm>({
     url: PathApi.products,
     take: PAGE_SIZE,
@@ -49,10 +55,12 @@ export function useCatalog() {
   })
 
   const sellerId = list.form.sellerId
+  // Khi đang lọc theo shop, cây danh mục cũng tính productCount riêng trong phạm vi shop đó.
   const categories = useCategories(true, sellerId || undefined)
 
   const [activeShop, setActiveShop] = useState<IProductShop | null>(null)
 
+  // Tải thông tin cửa hàng (tên shop, ngày tham gia, tổng sản phẩm) mỗi khi sellerId đổi.
   useEffect(() => {
     if (!sellerId) {
       setActiveShop(null)
@@ -75,8 +83,10 @@ export function useCatalog() {
   const category =
     categoryOptions.find((o) => o.value === list.form.categoryId) ??
     ALL_CATEGORIES
+  /** Chọn danh mục lọc mới (tự reset về trang 1 trong usePaginatedList). */
   const setCategory = (o: IOptionValue) =>
     list.setFilters({ categoryId: String(o.value) })
+  /** Bỏ lọc theo shop để quay lại xem toàn sàn. */
   const clearSellerFilter = () => list.setFilters({ sellerId: '' })
 
   return {

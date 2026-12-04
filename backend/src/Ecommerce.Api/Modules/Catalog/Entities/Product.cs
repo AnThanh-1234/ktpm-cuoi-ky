@@ -3,6 +3,12 @@ using Ecommerce.Api.Modules.Catalog.Contracts;
 
 namespace Ecommerce.Api.Modules.Catalog.Entities;
 
+/// <summary>
+/// Aggregate Root đại diện cho sản phẩm trong module Catalog.
+/// Lưu thông tin cơ bản, danh mục, album ảnh và phát các Domain Event vòng đời
+/// (<see cref="ProductCreatedEvent"/>, <see cref="ProductVariantsSyncedEvent"/>, <see cref="ProductDeletedEvent"/>)
+/// để module Inventory tự đồng bộ tồn kho qua EventBus mà không phụ thuộc trực tiếp vào nhau.
+/// </summary>
 public sealed class Product : AggregateRoot
 {
     private Product() { }
@@ -13,13 +19,19 @@ public sealed class Product : AggregateRoot
     public string Name { get; private set; } = "";
     public string? Description { get; private set; }
     public decimal Price { get; private set; }
+    /// <summary>Ảnh đại diện chính (luôn đồng bộ bằng phần tử đầu tiên của <see cref="ImageUrls"/>).</summary>
     public string? ImageUrl { get; private set; }
+    /// <summary>Album tối đa 10 ảnh sản phẩm (lưu dạng JSON trong DB).</summary>
     public List<string> ImageUrls { get; private set; } = [];
+    /// <summary>Cờ ẩn do Admin kiểm duyệt; sản phẩm bị ẩn sẽ không hiện với khách Public.</summary>
     public bool IsHidden { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    /// <summary>Khởi tạo mới sản phẩm, kiểm tra điều kiện hợp lệ và phát ProductCreatedEvent cho Inventory.</summary>
+    /// <summary>
+    /// Factory khởi tạo mới một sản phẩm: kiểm tra các bất biến miền (tên không rỗng, giá &gt; 0, tồn ban đầu &gt;= 0),
+    /// chuẩn hóa album ảnh và đăng ký sự kiện <see cref="ProductCreatedEvent"/> để Inventory tạo dòng tồn kho sau khi commit DB.
+    /// </summary>
     public static Product Create(Guid sellerId, Guid categoryId, string name, string? description,
         decimal price, string? imageUrl, int initialStock, IEnumerable<string>? imageUrls = null,
         Guid? id = null, IReadOnlyList<InitialVariantStock>? variantStocks = null)
@@ -42,11 +54,15 @@ public sealed class Product : AggregateRoot
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow,
         };
+        // Ghi nhận Domain Event; DomainEventInterceptor sẽ phát sự kiện này ngay sau khi SaveChangesAsync commit thành công.
         p.Raise(new ProductCreatedEvent(p.Id, sellerId, initialStock, variantStocks));
         return p;
     }
 
-    /// <summary>Cập nhật thông tin mô tả, giá, danh mục và album ảnh của sản phẩm (không đụng tồn kho).</summary>
+    /// <summary>
+    /// Cập nhật thông tin mô tả, giá gốc, danh mục và album ảnh của sản phẩm.
+    /// Lưu ý: tuyệt đối không chạm vào số lượng tồn kho (Inventory là nguồn sự thật duy nhất).
+    /// </summary>
     public void Update(Guid categoryId, string name, string? description, decimal price,
         string? imageUrl, IEnumerable<string>? imageUrls = null)
     {
@@ -63,7 +79,10 @@ public sealed class Product : AggregateRoot
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 
-    /// <summary>Chuẩn hóa danh sách ảnh: bỏ rỗng, loại trùng, lấy tối đa 10 ảnh (fallback về imageUrl đơn nếu rỗng).</summary>
+    /// <summary>
+    /// Chuẩn hóa danh sách URL ảnh: cắt khoảng trắng, bỏ phần tử rỗng, loại bỏ URL trùng, giới hạn tối đa 10 ảnh.
+    /// Nếu <paramref name="imageUrls"/> rỗng nhưng có <paramref name="fallbackUrl"/> (tương thích ngược client cũ) thì lấy nó làm ảnh duy nhất.
+    /// </summary>
     private static List<string> NormalizeImages(IEnumerable<string>? imageUrls, string? fallbackUrl)
     {
         var list = (imageUrls ?? [])
@@ -78,14 +97,17 @@ public sealed class Product : AggregateRoot
         return list;
     }
 
-    /// <summary>Bật/tắt trạng thái ẩn sản phẩm khỏi gian hàng công khai (Admin sử dụng).</summary>
+    /// <summary>Bật hoặc tắt trạng thái ẩn sản phẩm khỏi gian hàng công khai (dùng cho thao tác kiểm duyệt của Admin).</summary>
     public void SetHidden(bool hidden)
     {
         IsHidden = hidden;
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 
-    /// <summary>Phát 1 sự kiện gom toàn bộ biến thể mới thêm và bị gỡ trong đợt cập nhật để Inventory xử lý hàng loạt.</summary>
+    /// <summary>
+    /// Phát duy nhất 1 sự kiện bulk <see cref="ProductVariantsSyncedEvent"/> gom toàn bộ biến thể vừa thêm mới
+    /// và vừa bị gỡ trong lần sửa sản phẩm, để Inventory chỉ tạo/xóa đúng 1 lượt (không ghi đè tồn kho biến thể cũ).
+    /// </summary>
     public void NotifyVariantsSynced(
         IReadOnlyList<InitialVariantStock> addedVariants,
         IReadOnlyList<Guid> removedVariantIds)
@@ -94,6 +116,6 @@ public sealed class Product : AggregateRoot
         Raise(new ProductVariantsSyncedEvent(Id, addedVariants, removedVariantIds));
     }
 
-    /// <summary>Gọi trước khi xóa để phát event (Inventory dọn toàn bộ dòng tồn kho).</summary>
+    /// <summary>Đánh dấu sản phẩm sắp bị xóa bằng cách phát <see cref="ProductDeletedEvent"/> để Inventory dọn sạch toàn bộ tồn kho.</summary>
     public void MarkDeleted() => Raise(new ProductDeletedEvent(Id, SellerId));
 }

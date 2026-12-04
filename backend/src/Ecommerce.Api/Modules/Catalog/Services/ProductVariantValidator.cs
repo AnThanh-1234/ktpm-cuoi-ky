@@ -25,7 +25,13 @@ public sealed class ProductVariantValidator(IProductImageValidator imageValidato
     public const int MaxOptionGroups = 2;
     public const int MaxValuesPerGroup = 10;
 
-    /// <summary>Kiểm tra toàn bộ ràng buộc biến thể SKU và kế thừa giá gốc (basePrice) cho các dòng bỏ trống giá.</summary>
+    /// <summary>
+    /// Kiểm tra và chuẩn hóa toàn bộ danh sách biến thể SKU gửi từ client:
+    /// - Giới hạn tối đa 100 biến thể, tối đa 2 nhóm tùy chọn (vd: Size, Màu), mỗi nhóm tối đa 10 giá trị.
+    /// - Bỏ trống giá của biến thể sẽ tự động kế thừa giá gốc của sản phẩm (<paramref name="basePrice"/>).
+    /// - Kiểm tra ảnh riêng của biến thể (nếu có) qua <see cref="IProductImageValidator"/>.
+    /// - Chuẩn hóa chữ ký tổ hợp thuộc tính (không phân biệt thứ tự key và hoa thường) để chặn hai biến thể trùng tổ hợp.
+    /// </summary>
     public IReadOnlyList<NormalizedVariant> Validate(IReadOnlyList<ProductVariantRequest>? raw, decimal basePrice)
     {
         if (raw is null || raw.Count == 0) return [];
@@ -33,7 +39,9 @@ public sealed class ProductVariantValidator(IProductImageValidator imageValidato
             throw ApiException.FieldError("variants", MessageCodes.OutOfRange, "variants", "1", MaxVariants.ToString());
 
         var result = new List<NormalizedVariant>(raw.Count);
+        // Lưu chữ ký tổ hợp thuộc tính đã gặp (vd: "màu=đen|size=m") để phát hiện trùng tổ hợp.
         var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Gom các giá trị phân biệt của từng nhóm tùy chọn trên toàn bộ sản phẩm để kiểm tra giới hạn 2 nhóm x 10 giá trị.
         var optionValuesByGroup = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var v in raw)

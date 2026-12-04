@@ -25,6 +25,10 @@ export const EMPTY_CELL: ISkuCellDraft = {
   imageUrl: '',
 }
 
+/**
+ * Tạo khóa chuỗi duy nhất và ổn định cho một tổ hợp thuộc tính biến thể (vd: `màu=đen|size=m`).
+ * Sắp xếp key theo alphabet và chuyển chữ thường để khớp nhất quán với quy tắc chống trùng ở Backend (`ProductVariantValidator`).
+ */
 export function variantComboKey(attributes: Record<string, string>): string {
   return Object.entries(attributes)
     .map(([k, v]) => `${k.trim().toLowerCase()}=${v.trim().toLowerCase()}`)
@@ -32,6 +36,11 @@ export function variantComboKey(attributes: Record<string, string>): string {
     .join('|')
 }
 
+/**
+ * Tính tích Đề-các (Cartesian product) giữa các nhóm tùy chọn hợp lệ (tối đa 2 nhóm x 10 giá trị = 100 dòng SKU).
+ * Mỗi tổ hợp tra cứu lại dữ liệu nháp (giá, tồn, mã SKU, ảnh) đang giữ trong `skuMap` để Seller không bị mất
+ * dữ liệu đã nhập khi thêm/bớt giá trị tùy chọn.
+ */
 export function buildSkuRows(
   groups: IOptionGroupDraft[],
   skuMap: Record<string, ISkuCellDraft>,
@@ -69,6 +78,10 @@ export function buildSkuRows(
   })
 }
 
+/**
+ * Khôi phục ngược lại danh sách nhóm tùy chọn (`optionGroups`) và bản đồ ô nhập (`skuMap`)
+ * từ mảng biến thể phẳng `p.variants` trả về từ API khi Seller mở hộp thoại chỉnh sửa sản phẩm.
+ */
 export function reconstructFromProduct(p: IProduct): {
   optionGroups: IOptionGroupDraft[]
   skuMap: Record<string, ISkuCellDraft>
@@ -112,7 +125,11 @@ export function reconstructFromProduct(p: IProduct): {
   return { optionGroups, skuMap }
 }
 
-/** Cheap client checks; BE validates everything again (422 per field). */
+/**
+ * Kiểm tra nhanh dữ liệu form sản phẩm phía client trước khi gọi API (tên, mô tả bắt buộc, giá > 0,
+ * danh mục, nhóm tùy chọn không trùng tên/không rỗng, giá & tồn kho từng dòng SKU hợp lệ).
+ * Backend vẫn luôn kiểm tra lại toàn bộ và trả lỗi 422 chi tiết theo từng trường.
+ */
 export function validateProductForm(
   form: IProductFormState,
   skuRows: ISkuRow[],

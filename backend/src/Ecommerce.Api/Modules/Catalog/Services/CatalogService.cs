@@ -12,8 +12,19 @@ using Microsoft.EntityFrameworkCore;
 namespace Ecommerce.Api.Modules.Catalog.Services;
 
 /// <summary>Ai đang xem danh sách: quyết định sản phẩm nào nhìn thấy được.</summary>
+/// <summary>
+/// Chế độ phân quyền truy vấn sản phẩm dùng chung giữa 3 nhóm API:
+/// - Public: khách hàng công khai (chỉ thấy sản phẩm không bị ẩn).
+/// - Seller: người bán quản lý kho hàng (chỉ thấy sản phẩm của chính mình, kể cả đang bị ẩn).
+/// - Admin: quản trị viên kiểm duyệt (thấy toàn bộ sản phẩm trong hệ thống).
+/// </summary>
 public enum ProductScope { Public, Seller, Admin }
 
+/// <summary>
+/// Service nghiệp vụ trung tâm của module Catalog (đồng thời triển khai <see cref="ICatalogService"/> cho module khác).
+/// Quản lý tìm kiếm/lọc sản phẩm theo cây danh mục (Composite), CRUD sản phẩm + biến thể SKU, quản lý danh mục
+/// và điều phối kiểm tra ảnh/dọn ảnh mồ côi. Tồn kho thực tế được đọc qua <see cref="IStockReader"/> (thuộc Inventory).
+/// </summary>
 public sealed class CatalogService(
     AppDbContext db,
     IStockReader stock,
@@ -22,24 +33,33 @@ public sealed class CatalogService(
     IProductImageStorage imageStorage,
     ISellerProfileReader sellerProfiles) : ICatalogService
 {
-    // ---- Hợp đồng dùng cho module khác ----
+    // ---- Hợp đồng dùng cho module khác (ICatalogService) ----
 
-    /// <summary>Lấy thông tin 1 sản phẩm (kèm danh sách biến thể) cho module khác như Inventory, Cart, Ordering.</summary>
+    /// <summary>
+    /// Lấy thông tin cơ bản (kèm danh sách biến thể SKU) của 1 sản phẩm theo Id.
+    /// Dành cho các module khác như Inventory, Cart, Ordering đọc qua interface <see cref="ICatalogService"/>.
+    /// </summary>
     public async Task<ProductDto?> GetProductAsync(Guid productId, CancellationToken ct = default)
         => (await GetProductsAsync([productId], ct)).FirstOrDefault();
 
-    /// <summary>Lấy hàng loạt nhiều sản phẩm theo danh sách Id trong 1 lượt truy vấn (tránh lỗi N+1 khi checkout).</summary>
+    /// <summary>
+    /// Lấy hàng loạt nhiều sản phẩm theo danh sách Id trong cố định 2 câu SQL (1 câu lấy sản phẩm + 1 câu lấy biến thể).
+    /// Giúp tránh lỗi truy vấn N+1 khi Cart hoặc Checkout cần kiểm tra nhiều sản phẩm trong cùng một giỏ hàng.
+    /// </summary>
     public async Task<IReadOnlyList<ProductDto>> GetProductsAsync(IEnumerable<Guid> productIds, CancellationToken ct = default)
     {
+        // Loại bỏ Id trùng lặp ngay từ đầu để câu SQL WHERE id IN (...) gọn nhất.
         var ids = productIds.Distinct().ToArray();
         if (ids.Length == 0) return [];
 
+        // Truy vấn 1: đọc đúng các cột cần thiết bằng AsNoTracking() vì chỉ phục vụ đọc.
         var products = await db.Set<Product>().AsNoTracking()
             .Where(p => ids.Contains(p.Id))
             .Select(p => new { p.Id, p.SellerId, p.CategoryId, p.Name, p.Price, p.IsHidden })
             .ToListAsync(ct);
         if (products.Count == 0) return [];
 
+        // Truy vấn 2: gom toàn bộ biến thể của các sản phẩm vừa tìm thấy theo đúng thứ tự SortOrder rồi nhóm theo ProductId.
         var loadedIds = products.Select(p => p.Id).ToArray();
         var variantsByProduct = (await db.Set<ProductVariant>().AsNoTracking()
             .Where(v => loadedIds.Contains(v.ProductId))
@@ -61,21 +81,29 @@ public sealed class CatalogService(
 
     // ---- Truy vấn cho API ----
 
-    /// <summary>Lấy danh sách sản phẩm theo phạm vi (Public/Seller/Admin), lọc từ khóa, danh mục con (Composite), shop và phân trang.</summary>
+    /// <summary>
+    /// Lấy danh sách sản phẩm có phân trang theo phạm vi quyền xem (<paramref name="scope"/>).
+    /// Hỗ trợ lọc theo từ khóa tên sản phẩm, lọc theo shop (<c>query.SellerId</c>) và lọc theo nhánh danh mục
+    /// (bao gồm toàn bộ danh mục con cháu nhờ mẫu Composite <see cref="CategoryNode.CategoryIds"/>).
+    /// </summary>
     public async Task<PageDto<ProductResponse>> ListAsync(
         ProductListQuery query, ProductScope scope, Guid? sellerId, CancellationToken ct = default)
     {
         var products = db.Set<Product>().AsNoTracking().AsQueryable();
+
+        // Áp dụng phạm vi dữ liệu theo vai trò người gọi:
         if (scope == ProductScope.Public) products = products.Where(p => !p.IsHidden);
         if (scope == ProductScope.Seller) products = products.Where(p => p.SellerId == sellerId);
         else if (query.SellerId is { } filterSellerId) products = products.Where(p => p.SellerId == filterSellerId);
 
+        // Lọc từ khóa không phân biệt hoa thường theo tên sản phẩm.
         if (!string.IsNullOrWhiteSpace(query.Keyword))
         {
             var kw = query.Keyword.Trim().ToLower();
             products = products.Where(p => p.Name.ToLower().Contains(kw));
         }
 
+        // Lọc theo danh mục: dựng cây Composite, tìm nút danh mục được chọn và lấy toàn bộ Id nhánh con.
         if (query.CategoryId is { } categoryId)
         {
             var ids = (await LoadTreeAsync(ct)).Select(r => r.Find(categoryId)).FirstOrDefault(n => n is not null)?.CategoryIds();
@@ -83,11 +111,15 @@ public sealed class CatalogService(
             products = products.Where(p => ids.Contains(p.CategoryId));
         }
 
+        // Sắp xếp mới nhất trước (kèm ThenBy Id để thứ tự phân trang luôn ổn định khi trùng CreatedAt).
         var page = await products.OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id).ToPageAsync(query, ct);
         return await ToResponsesAsync(page, ct);
     }
 
-    /// <summary>Lấy chi tiết 1 sản phẩm theo phạm vi quyền xem, kèm tồn kho thực tế, biến thể và thông tin shop.</summary>
+    /// <summary>
+    /// Lấy chi tiết 1 sản phẩm theo phạm vi quyền xem, kèm tồn kho thực tế từ Inventory, danh sách biến thể SKU
+    /// và thông tin gian hàng (<see cref="ProductShopResponse"/>). Sản phẩm bị ẩn hoặc không thuộc quyền xem đều trả 404.
+    /// </summary>
     public async Task<ProductResponse> GetAsync(Guid id, ProductScope scope, Guid? sellerId, CancellationToken ct = default)
     {
         var product = await db.Set<Product>().AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
@@ -125,13 +157,20 @@ public sealed class CatalogService(
 
     // ---- Seller ----
 
-    /// <summary>Tạo mới sản phẩm (kèm ảnh và biến thể SKU), phát event khởi tạo tồn kho và dựng thẳng response không query thừa.</summary>
+    /// <summary>
+    /// Tạo mới sản phẩm (hỗ trợ cả sản phẩm đơn lẫn sản phẩm nhiều biến thể SKU).
+    /// Quy trình:
+    /// 1. Kiểm tra URL ảnh tin cậy, danh mục tồn tại và quy tắc biến thể (tối đa 2 nhóm x 10 giá trị).
+    /// 2. Khởi tạo Product + danh sách ProductVariant; phát <see cref="ProductCreatedEvent"/> (kèm tồn kho ban đầu) cho Inventory.
+    /// 3. Lưu DB rồi dựng thẳng <see cref="ProductResponse"/> từ dữ liệu trong RAM để bỏ 4 lượt query DB thừa.
+    /// </summary>
     public async Task<ProductResponse> CreateAsync(Guid sellerId, ProductRequest r, CancellationToken ct = default)
     {
         imageValidator.ValidateImageUrls(r.ImageUrl, r.ImageUrls);
         var (categoryId, categoryName) = await RequireCategoryAsync(r.CategoryId, ct);
         var normalizedVariants = variantValidator.Validate(r.Variants, r.Price);
 
+        // Sinh trước productId và danh sách biến thể kèm tồn kho khởi tạo cho từng SKU.
         var productId = Guid.NewGuid();
         var variantEntities = new List<ProductVariant>(normalizedVariants.Count);
         var variantStocks = new List<InitialVariantStock>(normalizedVariants.Count);
@@ -143,6 +182,7 @@ public sealed class CatalogService(
             variantStocks.Add(new InitialVariantStock(entity.Id, v.InitialStock));
         }
 
+        // Nếu sản phẩm có biến thể thì tồn kho cấp sản phẩm đơn = 0 (tồn thật nằm trên từng biến thể trong Inventory).
         var product = Product.Create(
             sellerId,
             categoryId,
@@ -178,7 +218,13 @@ public sealed class CatalogService(
             product.Price, product.ImageUrl, product.ImageUrls, variantResponses, product.IsHidden, totalStock, product.CreatedAt);
     }
 
-    /// <summary>Cập nhật thông tin, ảnh và biến thể của sản phẩm (không ghi đè tồn kho cũ), đồng bộ 1 bulk event và dọn ảnh mồ côi.</summary>
+    /// <summary>
+    /// Cập nhật thông tin, album ảnh và danh sách biến thể của sản phẩm thuộc quyền sở hữu của Seller.
+    /// Quy tắc Single Source of Truth cho tồn kho:
+    /// - Biến thể cũ chỉ cập nhật metadata (SKU/giá/ảnh/thuộc tính), KHÔNG ghi đè tồn kho thật trong Inventory.
+    /// - Biến thể mới thêm và biến thể bị gỡ được gom vào duy nhất 1 <see cref="ProductVariantsSyncedEvent"/>.
+    /// - Sau khi commit DB thành công, tự động dọn các file ảnh cục bộ cũ không còn được tham chiếu (ảnh mồ côi).
+    /// </summary>
     public async Task<ProductResponse> UpdateAsync(Guid sellerId, Guid id, ProductRequest r, CancellationToken ct = default)
     {
         imageValidator.ValidateImageUrls(r.ImageUrl, r.ImageUrls);
@@ -190,6 +236,7 @@ public sealed class CatalogService(
             .Where(v => v.ProductId == product.Id)
             .OrderBy(v => v.SortOrder)
             .ToListAsync(ct);
+        // Chụp lại danh sách toàn bộ URL ảnh trước khi sửa (cả ảnh sản phẩm và ảnh riêng của từng SKU) để dọn ảnh thừa sau khi lưu.
         var previousImages = product.ImageUrls
             .Concat(existingVariants.Select(v => v.ImageUrl).OfType<string>().Where(u => !string.IsNullOrWhiteSpace(u)))
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -245,6 +292,7 @@ public sealed class CatalogService(
 
         await db.SaveChangesAsync(ct);
 
+        // Chỉ xóa file ảnh cục bộ sau khi DB đã commit thành công để tránh mất ảnh nếu SaveChanges lỗi.
         var activeVariantImages = activeVariants
             .Select(v => v.ImageUrl)
             .OfType<string>()

@@ -14,6 +14,7 @@ import { IOptionValue } from '@/shared/interfaces/share.interface'
 
 const EMPTY_CATEGORIES: ICategory[] = []
 
+/** Gọi API lấy cây danh mục (được truyền vào SWR fetcher). */
 const fetchCategories = async (url: string): Promise<ICategory[]> => {
   const res = await apiClient.get<ICategory[], IBaseResponse<ICategory[]>>(
     url,
@@ -22,14 +23,20 @@ const fetchCategories = async (url: string): Promise<ICategory[]> => {
   return res?.data ?? []
 }
 
-/** Revalidate the shared category tree cache (e.g. after seller/admin changes). */
+/**
+ * Làm mới toàn bộ cache cây danh mục trong SWR (thường gọi sau khi Admin thêm/xóa danh mục
+ * hoặc Seller cập nhật sản phẩm làm đổi số lượng hiển thị trên cây).
+ */
 export function refreshCategories() {
   return mutate(
     (key) => typeof key === 'string' && key.startsWith(PathApi.categories),
   )
 }
 
-/** Flatten the category tree depth-first; the label is indented by depth. */
+/**
+ * Trải phẳng cây danh mục (Composite từ BE) theo chiều sâu (DFS) để đổ vào Select/Dropdown.
+ * Mỗi cấp con được thụt lề bằng tiền tố `— ` tương ứng độ sâu `depth` và có thể kèm `(productCount)`.
+ */
 export function flattenCategories(
   nodes: ICategory[],
   depth = 0,
@@ -46,9 +53,9 @@ export function flattenCategories(
 }
 
 /**
- * Loads `GET /categories` (optionally scoped by `sellerId`) via SWR shared cache
- * so Header, Home, and management pages reuse one deduplicated response without
- * aborting each other.
+ * Hook tải cây danh mục `GET /categories` (có thể lọc theo `sellerId` khi đang xem trang của 1 shop)
+ * thông qua cache dùng chung của SWR (dedupe 60 giây), giúp Header, Trang chủ và trang quản lý
+ * dùng chung 1 response mà không gọi lặp hay hủy request lẫn nhau.
  */
 export function useCategories(withCount = true, sellerId?: string) {
   const trimmedSellerId = sellerId?.trim()
