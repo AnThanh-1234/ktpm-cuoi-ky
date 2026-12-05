@@ -11,6 +11,7 @@ using Ecommerce.Api.Modules.Notification;
 using Ecommerce.Api.Modules.Ordering;
 using Ecommerce.Api.Modules.Payment;
 using Ecommerce.Api.Modules.Promotion;
+using Ecommerce.Api.Modules.Review;
 using Ecommerce.Api.Modules.Shipping;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
@@ -61,6 +62,7 @@ builder.Services.AddOrderingModule(builder.Configuration);   // D
 builder.Services.AddPaymentModule(builder.Configuration);    // D
 builder.Services.AddShippingModule(builder.Configuration);   // E
 builder.Services.AddNotificationModule(builder.Configuration); // E
+builder.Services.AddReviewModule(builder.Configuration);       // A (module bổ sung)
 builder.Services.AddIntegrationKit(builder.Configuration);   // E (AppMode=Mock)
 
 var app = builder.Build();
