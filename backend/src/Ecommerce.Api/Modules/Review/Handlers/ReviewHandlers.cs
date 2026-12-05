@@ -6,7 +6,6 @@ using ReviewEntity = Ecommerce.Api.Modules.Review.Entities.Review;
 
 namespace Ecommerce.Api.Modules.Review.Handlers;
 
-/// <summary>Observer: xóa toàn bộ đánh giá của sản phẩm khi sản phẩm bị xóa (Catalog không biết module Review).</summary>
 public sealed class RemoveReviewsOnProductDeleted(IServiceScopeFactory scopes) : IEventHandler<ProductDeletedEvent>
 {
     public async Task HandleAsync(ProductDeletedEvent e, CancellationToken ct)

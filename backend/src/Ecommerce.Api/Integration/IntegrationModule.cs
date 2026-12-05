@@ -3,7 +3,6 @@ using Ecommerce.Api.Modules.Shipping.Contracts;
 
 namespace Ecommerce.Api.Integration;
 
-/// <summary>Chọn bộ tích hợp theo AppMode và đăng ký các thành phần để module khác inject trực tiếp.</summary>
 public static class IntegrationModule
 {
     public static IServiceCollection AddIntegrationKit(this IServiceCollection services, IConfiguration config)
@@ -24,7 +23,6 @@ public static class IntegrationModule
         services.AddScoped<IIntegrationKit, MockIntegrationKit>();
         services.AddScoped(sp => sp.GetRequiredService<IIntegrationKit>().CreateShippingProvider());
         services.AddScoped(sp => sp.GetRequiredService<IIntegrationKit>().CreateNotificationChannel());
-        // Payment: D đăng ký provider của mình; kit chỉ cung cấp bản mock qua CreatePaymentProviders().
         return services;
     }
 }

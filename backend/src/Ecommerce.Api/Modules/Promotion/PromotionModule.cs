@@ -14,7 +14,6 @@ public static class PromotionModule
     {
         services.Configure<OpenApiOptions>("v1", options => options.AddSchemaTransformer((schema, context, _) =>
         {
-            // MVC uses a string enum converter, but the OpenAPI exporter uses separate JSON options.
             if (context.JsonTypeInfo.Type == typeof(VoucherDiscountKind))
             {
                 schema.Type = JsonSchemaType.String;

@@ -20,7 +20,6 @@ internal sealed class CustomerVoucherCheckout(AppDbContext db, IPromotionService
             .ExecuteUpdateAsync(update => update.SetProperty(v => v.OrderId, orderId), ct);
         if (updated == 0) throw InvalidVoucher();
 
-        // The caller must roll back the reservation if pricing or creation of the order fails.
         return await pricing.ApplyAsync(code, subtotal, shippingFee, ct);
     }
 

@@ -6,7 +6,6 @@ namespace Ecommerce.Api.Modules.Inventory.Persistence;
 
 public sealed class StockItemConfiguration : IEntityTypeConfiguration<StockItem>
 {
-    /// <summary>Cấu hình bảng stock_items với khóa chính kép (product_id, variant_id) và ràng buộc CHECK quantity >= 0.</summary>
     public void Configure(EntityTypeBuilder<StockItem> b)
     {
         b.ToTable("stock_items", t => t.HasCheckConstraint("ck_stock_items_quantity_non_negative", "quantity >= 0"));

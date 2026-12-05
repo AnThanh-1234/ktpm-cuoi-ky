@@ -2,7 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Ecommerce.Api.Modules.Cart.Contracts;
 
-// Chủ module: C. (PR #7 bổ sung VariantId/VariantLabel tùy chọn cho luồng biến thể sản phẩm — giữ tương thích ngược.)
 
 public sealed record CartItemDto(
     Guid ProductId,
@@ -23,7 +22,6 @@ public sealed record CartDto(Guid CustomerId, IReadOnlyList<CartItemDto> Items)
     public decimal Subtotal => Items.Sum(i => i.UnitPrice * i.Quantity);
 }
 
-// The parameterless constructors let MVC use the property validation metadata.
 public sealed record AddCartItemRequest(
     [property: Required, NonEmptyProductId] Guid ProductId,
     [property: Range(1, 99)] int Quantity,
@@ -49,7 +47,6 @@ public interface ICartService
     Task ClearAsync(Guid customerId, CancellationToken ct = default);
 }
 
-/// <summary>Thao tác giỏ hàng của khách. CustomerId lấy từ phiên xác thực.</summary>
 public interface ICartItemService
 {
     Task<CartDto> AddItemAsync(Guid customerId, AddCartItemRequest request, CancellationToken ct = default);

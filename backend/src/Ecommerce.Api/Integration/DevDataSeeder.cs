@@ -8,11 +8,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ecommerce.Api.Integration;
 
-/// <summary>
-/// Dữ liệu mẫu để demo (chỉ Development, DB quan hệ, và chỉ khi chưa có danh mục nào):
-/// một người bán, cây danh mục, vài sản phẩm có tồn kho. Đặt <c>Seed:SampleData=false</c> để tắt.
-/// Nằm ở Integration/ nên được phép dùng entity của nhiều module (composition root).
-/// </summary>
 public static class DevDataSeeder
 {
     public const string SellerEmail = "seller@shop.local";
@@ -63,7 +58,7 @@ public static class DevDataSeeder
         foreach (var (cat, name, price, stock) in items)
         {
             var product = Product.Create(seller.Id, cat.Id, name, $"{name} - hàng mẫu để demo.", price, null, stock);
-            product.ClearEvents();   // seeder không đi qua EventBus: tạo dòng tồn kho trực tiếp bên dưới
+            product.ClearEvents();
             db.Set<Product>().Add(product);
             db.Set<StockItem>().Add(StockItem.Create(product.Id, stock));
         }

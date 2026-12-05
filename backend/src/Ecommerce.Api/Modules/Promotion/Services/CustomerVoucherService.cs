@@ -49,7 +49,6 @@ public sealed class CustomerVoucherService(AppDbContext db, TimeProvider clock)
         var claim = new CustomerVoucher(customerId, code, now);
         if (db.Database.IsNpgsql())
         {
-            // Lock the eligible voucher until the insert completes, including against Admin edits.
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 insert into promotion_customer_vouchers (customer_id, voucher_code, claimed_at)
                 select {customerId}, code, {now} from promotion_vouchers

@@ -13,7 +13,6 @@ public sealed class InAppNotificationChannel(
         ct.ThrowIfCancellationRequested();
         var payload = m.SerializePayload();
         db.Set<InAppNotification>().Add(InAppNotification.Create(userId, m.Type, payload));
-        // Phải resolve channel trong scope riêng vì SaveChanges lưu mọi entity đang được theo dõi.
         await db.SaveChangesAsync(ct);
         logger.LogInformation("Stored in-app notification {Type} for {UserId}", m.Type, userId);
     }

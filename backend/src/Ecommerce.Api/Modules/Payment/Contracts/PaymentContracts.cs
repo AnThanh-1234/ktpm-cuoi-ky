@@ -2,7 +2,6 @@ using Ecommerce.Api.Common.Events;
 
 namespace Ecommerce.Api.Modules.Payment.Contracts;
 
-// Chủ module: D.
 
 public sealed record PaymentRequest(Guid OrderId, decimal Amount, string Method);
 
@@ -16,7 +15,6 @@ public static class PaymentMethods
     public const string Momo = "momo";
 }
 
-/// <summary>Strategy + Adapter: COD, Momo.</summary>
 public interface IPaymentProvider
 {
     string Code { get; }
@@ -28,7 +26,6 @@ public interface IPaymentService
 {
     Task<PaymentResult> CreatePaymentAsync(PaymentRequest r, CancellationToken ct = default);
 
-    /// <summary>Callback luôn idempotent: gọi lại cùng giao dịch không đổi kết quả.</summary>
     Task HandleCallbackAsync(string method, IDictionary<string, string> data, CancellationToken ct = default);
 }
 

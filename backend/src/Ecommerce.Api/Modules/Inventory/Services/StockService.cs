@@ -9,12 +9,6 @@ using NpgsqlTypes;
 
 namespace Ecommerce.Api.Modules.Inventory.Services;
 
-/// <summary>
-/// Tồn kho. Trừ kho nguyên tử bằng câu <c>UPDATE ... WHERE quantity &gt;= @n</c> (không đọc rồi ghi),
-/// nên nhiều khách mua cùng lúc không thể làm tồn kho âm. Trên PostgreSQL, giỏ hàng nhiều dòng dùng 1 câu
-/// <c>UPDATE ... FROM unnest(...)</c> duy nhất trong transaction để giảm còn 1 round-trip DB.
-/// Nhánh không-quan-hệ (EF InMemory) chỉ phục vụ test, không dùng ở production.
-/// </summary>
 public sealed class StockService(AppDbContext db) : IInventoryService, IStockReader
 {
     private const string BulkReservePostgresSql = """
@@ -34,7 +28,6 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
           AND s.variant_id = v.variant_id
         """;
 
-    /// <summary>Trừ kho nguyên tử cho toàn bộ dòng hàng trong 1 transaction (thiếu bất kỳ dòng nào sẽ rollback và trả false).</summary>
     public async Task<bool> TryReserveAsync(IReadOnlyList<StockLine> lines, CancellationToken ct = default)
     {
         var merged = Merge(lines);
@@ -42,7 +35,6 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
 
         if (!db.Database.IsRelational()) return await ReserveTrackedAsync(merged, ct);
 
-        // Đang nằm trong transaction của nơi gọi thì dùng tiếp (nơi gọi tự rollback); không thì tự mở.
         await using var own = db.Database.CurrentTransaction is null
             ? await db.Database.BeginTransactionAsync(ct)
             : null;
@@ -83,7 +75,6 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
         return true;
     }
 
-    /// <summary>Hoàn lại tồn kho (cộng tăng quantity) khi khách hủy đơn hoặc thanh toán thất bại.</summary>
     public async Task ReleaseAsync(IReadOnlyList<StockLine> lines, CancellationToken ct = default)
     {
         var merged = Merge(lines);
@@ -117,7 +108,6 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
         }
     }
 
-    /// <summary>Đọc tồn kho cấp sản phẩm (VariantId == Guid.Empty) cho danh sách ProductId.</summary>
     public async Task<IReadOnlyDictionary<Guid, int>> GetStockAsync(IEnumerable<Guid> productIds, CancellationToken ct = default)
     {
         var ids = productIds.Distinct().ToArray();
@@ -128,7 +118,6 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
             .ToDictionaryAsync(s => s.ProductId, s => s.Quantity, ct);
     }
 
-    /// <summary>Đọc tồn kho thực tế theo từng biến thể SKU cho danh sách VariantId.</summary>
     public async Task<IReadOnlyDictionary<Guid, int>> GetVariantStockAsync(IEnumerable<Guid> variantIds, CancellationToken ct = default)
     {
         var ids = variantIds.Where(id => id != Guid.Empty).Distinct().ToArray();
@@ -139,7 +128,6 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
             .ToDictionaryAsync(s => s.VariantId, s => s.Quantity, ct);
     }
 
-    /// <summary>Đặt tồn kho tuyệt đối (seller/admin chỉnh qua endpoint tồn kho); tạo dòng nếu chưa có.</summary>
     public async Task SetStockAsync(Guid productId, int quantity, Guid? variantId = null, CancellationToken ct = default)
     {
         if (quantity < 0) throw ApiException.FieldError("quantity", MessageCodes.OutOfRange, "quantity");
@@ -163,7 +151,6 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
         await db.SaveChangesAsync(ct);
     }
 
-    /// <summary>Đặt tồn kho hàng loạt cho nhiều biến thể của cùng 1 sản phẩm trong 1 transaction + 1 SaveChangesAsync.</summary>
     public async Task SetStockBatchAsync(
         Guid productId,
         IReadOnlyList<(Guid? VariantId, int Quantity)> items,
@@ -199,7 +186,6 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
         if (own is not null) await own.CommitAsync(ct);
     }
 
-    /// <summary>Tạo 3 tham số mảng PostgreSQL (p_ids, v_ids, qtys) cho câu SQL bulk UPDATE ... FROM unnest(...).</summary>
     private static object[] BuildUnnestParams(StockLine[] merged) =>
     [
         new NpgsqlParameter("p_ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid)
@@ -210,11 +196,9 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
             { Value = merged.Select(l => l.Quantity).ToArray() },
     ];
 
-    /// <summary>Kiểm tra số lượng > 0, gộp các dòng trùng (ProductId, VariantId) và sắp xếp theo khóa để tránh deadlock.</summary>
     private static StockLine[] Merge(IReadOnlyList<StockLine> lines)
     {
         if (lines.Any(l => l.Quantity <= 0)) throw ApiException.BadRequest(MessageCodes.BadBody);
-        // Gộp cùng (ProductId, VariantId) và sắp theo khóa để mọi giao dịch khóa dòng theo cùng một thứ tự (tránh deadlock).
         return lines
             .GroupBy(l => (l.ProductId, VariantKey: StockItem.NormalizeVariantKey(l.VariantId)))
             .Select(g => new StockLine(
@@ -226,7 +210,6 @@ public sealed class StockService(AppDbContext db) : IInventoryService, IStockRea
             .ToArray();
     }
 
-    /// <summary>Nhánh trừ kho dự phòng cho EF InMemory (chỉ dùng trong unit test khi không có SQL quan hệ).</summary>
     private async Task<bool> ReserveTrackedAsync(StockLine[] lines, CancellationToken ct)
     {
         var items = new List<(StockItem Item, int Quantity)>();

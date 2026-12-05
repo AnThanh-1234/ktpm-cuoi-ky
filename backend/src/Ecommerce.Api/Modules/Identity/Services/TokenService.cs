@@ -11,7 +11,6 @@ public sealed class JwtOptions
 {
     public string Issuer { get; set; } = "ecommerce-api";
     public string Audience { get; set; } = "ecommerce-web";
-    /// <summary>Khóa ký HS256, tối thiểu 32 ký tự. Production đặt qua biến môi trường/secret.</summary>
     public string Key { get; set; } = "";
     public int AccessMinutes { get; set; } = 15;
     public int RefreshDays { get; set; } = 7;
@@ -26,7 +25,6 @@ public sealed class TokenService(IOptions<JwtOptions> options)
 
     public static SymmetricSecurityKey SigningKey(JwtOptions o) => new(Encoding.UTF8.GetBytes(o.Key));
 
-    /// <summary>JWT truy cập: claim sub, email, name, role (không chứa dữ liệu nhạy cảm).</summary>
     public string CreateAccessToken(User user)
     {
         var descriptor = new SecurityTokenDescriptor
@@ -46,7 +44,6 @@ public sealed class TokenService(IOptions<JwtOptions> options)
         return new JsonWebTokenHandler().CreateToken(descriptor);
     }
 
-    /// <summary>Refresh token ngẫu nhiên (không phải JWT); DB chỉ lưu hash.</summary>
     public (string Raw, string Hash) CreateRefreshToken()
     {
         var raw = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48))

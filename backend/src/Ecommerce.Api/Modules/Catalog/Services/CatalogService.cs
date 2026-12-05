@@ -11,7 +11,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ecommerce.Api.Modules.Catalog.Services;
 
-/// <summary>Ai đang xem danh sách: quyết định sản phẩm nào nhìn thấy được.</summary>
 public enum ProductScope { Public, Seller, Admin }
 
 public sealed class CatalogService(
@@ -22,13 +21,10 @@ public sealed class CatalogService(
     IProductImageStorage imageStorage,
     ISellerProfileReader sellerProfiles) : ICatalogService
 {
-    // ---- Hợp đồng dùng cho module khác ----
 
-    /// <summary>Lấy thông tin 1 sản phẩm (kèm danh sách biến thể) cho module khác như Inventory, Cart, Ordering.</summary>
     public async Task<ProductDto?> GetProductAsync(Guid productId, CancellationToken ct = default)
         => (await GetProductsAsync([productId], ct)).FirstOrDefault();
 
-    /// <summary>Lấy hàng loạt nhiều sản phẩm theo danh sách Id trong 1 lượt truy vấn (tránh lỗi N+1 khi checkout).</summary>
     public async Task<IReadOnlyList<ProductDto>> GetProductsAsync(IEnumerable<Guid> productIds, CancellationToken ct = default)
     {
         var ids = productIds.Distinct().ToArray();
@@ -59,9 +55,7 @@ public sealed class CatalogService(
             .ToList();
     }
 
-    // ---- Truy vấn cho API ----
 
-    /// <summary>Lấy danh sách sản phẩm theo phạm vi (Public/Seller/Admin), lọc từ khóa, danh mục con (Composite), shop và phân trang.</summary>
     public async Task<PageDto<ProductResponse>> ListAsync(
         ProductListQuery query, ProductScope scope, Guid? sellerId, CancellationToken ct = default)
     {
@@ -87,7 +81,6 @@ public sealed class CatalogService(
         return await ToResponsesAsync(page, ct);
     }
 
-    /// <summary>Lấy chi tiết 1 sản phẩm theo phạm vi quyền xem, kèm tồn kho thực tế, biến thể và thông tin shop.</summary>
     public async Task<ProductResponse> GetAsync(Guid id, ProductScope scope, Guid? sellerId, CancellationToken ct = default)
     {
         var product = await db.Set<Product>().AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
@@ -103,11 +96,9 @@ public sealed class CatalogService(
         return response with { Shop = shop };
     }
 
-    /// <summary>Lấy thông tin công khai của 1 shop theo SellerId; ném 404 nếu shop không tồn tại.</summary>
     public async Task<ProductShopResponse> GetShopAsync(Guid sellerId, CancellationToken ct = default)
         => await TryLoadShopAsync(sellerId, ct) ?? throw ApiException.NotFound("shop");
 
-    /// <summary>Đọc hồ sơ người bán từ Identity và đếm số sản phẩm đang hiển thị của shop.</summary>
     private async Task<ProductShopResponse?> TryLoadShopAsync(Guid sellerId, CancellationToken ct)
     {
         var shopProfile = await sellerProfiles.GetShopAsync(sellerId, ct);
@@ -123,9 +114,7 @@ public sealed class CatalogService(
             shopProfile.JoinedAt);
     }
 
-    // ---- Seller ----
 
-    /// <summary>Tạo mới sản phẩm (kèm ảnh và biến thể SKU), phát event khởi tạo tồn kho và dựng thẳng response không query thừa.</summary>
     public async Task<ProductResponse> CreateAsync(Guid sellerId, ProductRequest r, CancellationToken ct = default)
     {
         imageValidator.ValidateImageUrls(r.ImageUrl, r.ImageUrls);
@@ -160,7 +149,6 @@ public sealed class CatalogService(
 
         await db.SaveChangesAsync(ct);
 
-        // Dựng trực tiếp ProductResponse từ dữ liệu vừa lưu trong bộ nhớ (bỏ 4 query DB thừa).
         var variantResponses = new List<ProductVariantResponse>(variantEntities.Count);
         for (var i = 0; i < variantEntities.Count; i++)
         {
@@ -178,7 +166,6 @@ public sealed class CatalogService(
             product.Price, product.ImageUrl, product.ImageUrls, variantResponses, product.IsHidden, totalStock, product.CreatedAt);
     }
 
-    /// <summary>Cập nhật thông tin, ảnh và biến thể của sản phẩm (không ghi đè tồn kho cũ), đồng bộ 1 bulk event và dọn ảnh mồ côi.</summary>
     public async Task<ProductResponse> UpdateAsync(Guid sellerId, Guid id, ProductRequest r, CancellationToken ct = default)
     {
         imageValidator.ValidateImageUrls(r.ImageUrl, r.ImageUrls);
@@ -198,11 +185,6 @@ public sealed class CatalogService(
         product.Update(categoryId, r.Name!, r.Description, r.Price, r.ImageUrl, r.ImageUrls);
 
         List<ProductVariant> activeVariants;
-        // Ngữ nghĩa rõ ràng:
-        // - r.Variants == null: giữ nguyên danh sách biến thể hiện tại.
-        // - r.Variants == [] : gỡ bỏ toàn bộ biến thể và dọn dòng tồn kho biến thể tương ứng.
-        // - Biến thể đã có: chỉ cập nhật metadata/giá/ảnh, KHÔNG BAO GIỜ ghi đè tồn kho thật trong Inventory.
-        //   Seller muốn chỉnh tồn kho biến thể cũ phải đi qua PUT /products/{id}/stock (hoặc /stock/batch).
         if (r.Variants is not null)
         {
             var existingById = existingVariants.ToDictionary(v => v.Id);
@@ -235,7 +217,6 @@ public sealed class CatalogService(
                 removedVariantIds.Add(old.Id);
             }
 
-            // Gom toàn bộ biến thể thêm/xóa vào 1 bulk event duy nhất.
             product.NotifyVariantsSynced(addedVariants, removedVariantIds);
         }
         else
@@ -255,7 +236,6 @@ public sealed class CatalogService(
         if (removedImages.Length > 0)
             await imageStorage.DeleteLocalImagesAsync(removedImages, ct);
 
-        // Đã có sẵn categoryName và activeVariants trong bộ nhớ -> chỉ đọc đúng 1 query tồn kho tương ứng.
         if (activeVariants.Count > 0)
         {
             var variantStocks = await stock.GetVariantStockAsync(activeVariants.Select(v => v.Id), ct);
@@ -276,18 +256,14 @@ public sealed class CatalogService(
             baseStocks.GetValueOrDefault(product.Id), product.CreatedAt);
     }
 
-    /// <summary>Xóa sản phẩm nếu thuộc quyền sở hữu của Seller hiện tại.</summary>
     public async Task DeleteOwnedAsync(Guid sellerId, Guid id, CancellationToken ct = default)
         => await DeleteAsync(await FindOwnedAsync(sellerId, id, ct), ct);
 
-    // ---- Admin ----
 
-    /// <summary>Admin xóa bất kỳ sản phẩm nào theo Id (không cần kiểm tra SellerId).</summary>
     public async Task DeleteAsAdminAsync(Guid id, CancellationToken ct = default)
         => await DeleteAsync(await db.Set<Product>().FirstOrDefaultAsync(p => p.Id == id, ct)
             ?? throw ApiException.NotFound("product"), ct);
 
-    /// <summary>Admin ẩn hoặc hiện lại một sản phẩm khỏi gian hàng công khai.</summary>
     public async Task SetHiddenAsync(Guid id, bool hidden, CancellationToken ct = default)
     {
         var product = await db.Set<Product>().FirstOrDefaultAsync(p => p.Id == id, ct)
@@ -296,13 +272,10 @@ public sealed class CatalogService(
         await db.SaveChangesAsync(ct);
     }
 
-    // ---- Danh mục (Composite) ----
 
-    /// <summary>Dựng cây danh mục (Composite) kèm số sản phẩm mỗi nhánh, có thể lọc theo SellerId của 1 shop.</summary>
     public async Task<IReadOnlyList<CategoryResponse>> CategoryTreeAsync(Guid? sellerId = null, CancellationToken ct = default)
         => (await LoadTreeAsync(ct, sellerId)).Select(r => r.ToResponse()).ToList();
 
-    /// <summary>Tạo mới danh mục (kiểm tra danh mục cha tồn tại nếu có ParentId).</summary>
     public async Task<CategoryResponse> CreateCategoryAsync(CategoryRequest r, CancellationToken ct = default)
     {
         if (r.ParentId is { } parentId && !await db.Set<Category>().AnyAsync(c => c.Id == parentId, ct))
@@ -313,7 +286,6 @@ public sealed class CatalogService(
         return new CategoryResponse(category.Id, category.ParentId, category.Name, 0, []);
     }
 
-    /// <summary>Xóa danh mục; trả 409 Conflict nếu danh mục còn danh mục con hoặc còn sản phẩm thuộc về nó.</summary>
     public async Task DeleteCategoryAsync(Guid id, CancellationToken ct = default)
     {
         var category = await db.Set<Category>().FirstOrDefaultAsync(c => c.Id == id, ct)
@@ -325,9 +297,7 @@ public sealed class CatalogService(
         await db.SaveChangesAsync(ct);
     }
 
-    // ---- Nội bộ ----
 
-    /// <summary>Đọc toàn bộ danh mục + sản phẩm đang hiển thị từ DB rồi dựng thành rừng Composite (CategoryNode).</summary>
     private async Task<IReadOnlyList<CategoryNode>> LoadTreeAsync(CancellationToken ct, Guid? sellerId = null)
     {
         var categories = await db.Set<Category>().AsNoTracking().ToListAsync(ct);
@@ -340,7 +310,6 @@ public sealed class CatalogService(
         return CategoryNode.BuildForest(categories, products.Select(p => (p.Id, p.CategoryId)));
     }
 
-    /// <summary>Kiểm tra CategoryId bắt buộc và tồn tại trong DB, trả luôn cặp (Id, Name) để tránh query lại lần 2.</summary>
     private async Task<(Guid Id, string Name)> RequireCategoryAsync(Guid? categoryId, CancellationToken ct)
     {
         if (categoryId is not { } id || id == Guid.Empty)
@@ -356,17 +325,14 @@ public sealed class CatalogService(
         return (category.Id, category.Name);
     }
 
-    /// <summary>Tìm sản phẩm theo Id và xác nhận thuộc về đúng SellerId (trả 404 nếu của người khác để tránh lộ ID).</summary>
     private async Task<Product> FindOwnedAsync(Guid sellerId, Guid id, CancellationToken ct)
     {
         var product = await db.Set<Product>().FirstOrDefaultAsync(p => p.Id == id, ct)
             ?? throw ApiException.NotFound("product");
-        // Sản phẩm của người khác: giả vờ không tồn tại (không lộ sự tồn tại).
         if (product.SellerId != sellerId) throw ApiException.NotFound("product");
         return product;
     }
 
-    /// <summary>Xóa sản phẩm + biến thể trong DB, phát ProductDeletedEvent (dọn tồn kho) và xóa các file ảnh cục bộ mồ côi.</summary>
     private async Task DeleteAsync(Product product, CancellationToken ct)
     {
         var variants = await db.Set<ProductVariant>().Where(v => v.ProductId == product.Id).ToListAsync(ct);
@@ -384,14 +350,12 @@ public sealed class CatalogService(
             await imageStorage.DeleteLocalImagesAsync(imagesToDelete, ct);
     }
 
-    /// <summary>Chuyển một trang PageDto&lt;Product&gt; sang PageDto&lt;ProductResponse&gt; kèm tên danh mục, biến thể và tồn kho sống.</summary>
     private async Task<PageDto<ProductResponse>> ToResponsesAsync(PageDto<Product> page, CancellationToken ct)
     {
         var items = await ToResponsesAsync(page.Data, ct);
         return new PageDto<ProductResponse>(items, new PageOptions { Page = page.Page, Take = page.Take }, page.TotalItem);
     }
 
-    /// <summary>Ghép danh sách Product với biến thể, tồn kho đọc từ IStockReader và tên danh mục thành ProductResponse (tránh N+1).</summary>
     private async Task<IReadOnlyList<ProductResponse>> ToResponsesAsync(IReadOnlyList<Product> products, CancellationToken ct)
     {
         if (products.Count == 0) return [];
@@ -405,7 +369,6 @@ public sealed class CatalogService(
         var productsWithVariants = rawVariants.Select(v => v.ProductId).ToHashSet();
         var simpleProductIds = productIds.Where(id => !productsWithVariants.Contains(id)).ToArray();
 
-        // Chỉ query tồn kho cấp sản phẩm cho sản phẩm KHÔNG có biến thể, và tồn kho biến thể khi thực sự có biến thể.
         var productStocks = simpleProductIds.Length > 0
             ? await stock.GetStockAsync(simpleProductIds, ct)
             : new Dictionary<Guid, int>();

@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Diagnostics;
 
 namespace Ecommerce.Api.Common.Errors;
 
-/// <summary>Điểm duy nhất biến mọi lỗi thành <see cref="Responsive"/>, để FE chỉ cần một bộ xử lý.</summary>
 public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> log) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext ctx, Exception ex, CancellationToken ct)
@@ -20,7 +19,6 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> log) : IExc
                 body = new() { StatusCode = api.StatusCode, Message = Render(api.Messages, lang) };
                 break;
 
-            // Body không phải JSON hợp lệ / sai kiểu.
             case BadHttpRequestException or JsonException:
                 body = new() { StatusCode = 400, Message = Render(new ApiError(MessageCodes.BadBody), lang) };
                 break;
@@ -35,14 +33,12 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> log) : IExc
         return true;
     }
 
-    /// <summary>Ghi response lỗi (dùng chung cho exception và status code trống như 401/403/404).</summary>
     public static async Task Write(HttpContext ctx, Responsive body, CancellationToken ct = default)
     {
         ctx.Response.StatusCode = body.StatusCode;
         await ctx.Response.WriteAsJsonAsync(body, ct);
     }
 
-    /// <summary>Điền <c>message</c> đã dịch vào mọi <see cref="ApiError"/> (kể cả lồng nhau); dữ liệu kèm giữ nguyên.</summary>
     public static object Render(object messages, ILanguage lang) => messages switch
     {
         ApiError e => e with { Message = e.Message ?? lang.Get(e.Code, e.Param?.ToArray() ?? []) },
@@ -56,7 +52,6 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> log) : IExc
 
 public static class ApiStatusCodeResponses
 {
-    /// <summary>Response trống 401/403/404/... cũng trả đúng khung lỗi (thay vì body rỗng).</summary>
     public static IApplicationBuilder UseApiStatusCodeResponses(this IApplicationBuilder app)
         => app.UseStatusCodePages(async sc =>
         {

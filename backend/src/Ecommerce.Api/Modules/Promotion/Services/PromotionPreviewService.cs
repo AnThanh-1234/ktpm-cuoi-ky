@@ -23,7 +23,6 @@ public sealed class PromotionPreviewService(
         if (cart.Items.Any(i => !i.IsAvailable)) throw ApiException.BadRequest(MessageCodes.OutOfStock, "product");
         await vouchers.EnsureAvailableClaimAsync(customerId, code, ct);
 
-        // Use the same quote inputs as CheckoutFacade. The preview does not create an order or a shipment.
         var shipment = new ShipmentRequest(Guid.NewGuid(), address, cart.TotalQuantity);
         var quote = await shippingService.QuoteAsync(shipment, ct);
         var promotion = await promotionService.ApplyAsync(code, cart.Subtotal, quote.Fee, ct);

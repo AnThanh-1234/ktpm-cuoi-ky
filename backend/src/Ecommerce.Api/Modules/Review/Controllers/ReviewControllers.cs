@@ -16,21 +16,18 @@ public sealed record MyReviewResponse(int StatusCode, object Message, MyReviewDt
 [Route("products/{productId:guid}/reviews")]
 public sealed class ReviewsController(ReviewService reviews, ICurrentUser user) : ApiControllerBase
 {
-    /// <summary>Danh sách đánh giá, mới nhất trước (công khai).</summary>
     [HttpGet]
     [AllowAnonymous]
     [ProducesResponseType(typeof(ReviewPageResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> List(Guid productId, [FromQuery] PageOptions query, CancellationToken ct)
         => Success(await reviews.ListAsync(productId, query, user.IsAuthenticated ? user.Id : null, ct));
 
-    /// <summary>Điểm trung bình và phân bố theo sao (công khai).</summary>
     [HttpGet("summary")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(ReviewSummaryResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> Summary(Guid productId, CancellationToken ct)
         => Success(await reviews.SummaryAsync(productId, ct));
 
-    /// <summary>Đánh giá của chính khách và việc họ có được đánh giá hay không.</summary>
     [HttpGet("mine")]
     [Authorize(Roles = Roles.Customer)]
     [ProducesResponseType(typeof(MyReviewResponse), StatusCodes.Status200OK)]
@@ -58,7 +55,6 @@ public sealed class ReviewsController(ReviewService reviews, ICurrentUser user) 
     }
 }
 
-/// <summary>Admin gỡ đánh giá vi phạm.</summary>
 [Route("admin/reviews")]
 [Authorize(Roles = Roles.Admin)]
 public sealed class AdminReviewsController(ReviewService reviews) : ApiControllerBase

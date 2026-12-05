@@ -41,7 +41,7 @@ public static class IdentityModule
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(o =>
             {
-                o.MapInboundClaims = false;   // giữ nguyên tên claim: sub, email, name, role
+                o.MapInboundClaims = false;
                 o.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidIssuer = jwt.Issuer,
@@ -53,19 +53,16 @@ public static class IdentityModule
                 };
                 o.Events = new JwtBearerEvents
                 {
-                    // Token nằm trong cookie httpOnly (header Authorization: Bearer vẫn dùng được, vd Postman).
                     OnMessageReceived = ctx =>
                     {
                         ctx.Token ??= ctx.Request.Cookies[AuthCookies.Access];
                         return Task.CompletedTask;
                     },
-                    // Token còn hạn nhưng tài khoản đã bị khóa/xóa thì không cho đi tiếp.
                     OnTokenValidated = async ctx =>
                     {
                         var sub = ctx.Principal?.FindFirst("sub")?.Value;
                         if (!Guid.TryParse(sub, out var id)) { ctx.Fail("invalid sub"); return; }
 
-                        // Cache 30s để không truy vấn DB ở MỌI request; SetLockedAsync xóa cache nên khóa có hiệu lực ngay.
                         var sp = ctx.HttpContext.RequestServices;
                         var cache = sp.GetRequiredService<IMemoryCache>();
                         if (!cache.TryGetValue(LockedCacheKey(id), out bool? locked))
@@ -84,7 +81,6 @@ public static class IdentityModule
                             ctx.Fail("user locked");
                         }
                     },
-                    // 401 theo hợp đồng chung: hết hạn -> token/MSE00037 (FE tự refresh), khóa -> user/MSE00087.
                     OnChallenge = async ctx =>
                     {
                         ctx.HandleResponse();                        var lang = ctx.HttpContext.RequestServices.GetRequiredService<ILanguage>();
@@ -109,7 +105,6 @@ public static class IdentityModule
         return services;
     }
 
-    /// <summary>Lỗi xác thực là do token hết hạn (kể cả khi bị bọc trong AggregateException/InnerException).</summary>
     private static bool IsExpired(Exception? ex) => ex switch
     {
         null => false,
@@ -118,7 +113,6 @@ public static class IdentityModule
         _ => IsExpired(ex.InnerException),
     };
 
-    /// <summary>Áp migration (chỉ với DB quan hệ) và tạo tài khoản Admin đầu tiên từ cấu hình Seed:Admin.</summary>
     public static async Task InitializeIdentityAsync(this WebApplication app)
     {
         using var scope = app.Services.CreateScope();

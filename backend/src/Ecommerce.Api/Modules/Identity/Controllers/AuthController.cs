@@ -14,7 +14,6 @@ public sealed class RegisterRequest
     [Required, EmailAddress, StringLength(255)] public string? Email { get; set; }
     [Required, StrongPassword] public string? Password { get; set; }
     [Required, Compare(nameof(Password))] public string? ConfirmPassword { get; set; }
-    /// <summary>Tùy chọn: Customer (mặc định) hoặc Seller.</summary>
     public string? Role { get; set; }
 }
 
@@ -44,7 +43,6 @@ public sealed class AuthController(AuthService auth, TokenService tokens, ILangu
         return Success(result);
     }
 
-    /// <summary>FE gọi khi gặp 401 token hết hạn (GET) rồi gửi lại request ban đầu.</summary>
     [HttpGet("refresh-token"), HttpPost("refresh-token"), AllowAnonymous]
     public async Task<IActionResult> Refresh(CancellationToken ct)
     {
@@ -56,8 +54,6 @@ public sealed class AuthController(AuthService auth, TokenService tokens, ILangu
         }
         catch (ApiException ex)
         {
-            // Xóa cookie phiên đã hỏng/hết hạn và trả trực tiếp Responsive lỗi
-            // (không re-throw vì ExceptionHandlerMiddleware sẽ gọi Response.Clear() làm mất header Set-Cookie).
             AuthCookies.Clear(Response);
             return StatusCode(ex.StatusCode, new Responsive
             {

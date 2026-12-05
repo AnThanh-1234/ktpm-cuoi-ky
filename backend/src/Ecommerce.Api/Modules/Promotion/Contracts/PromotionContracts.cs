@@ -1,8 +1,6 @@
 namespace Ecommerce.Api.Modules.Promotion.Contracts;
 
-// Chủ module: C.
 
-/// <summary>Decorator: voucher, free ship xếp chồng trên giá gốc.</summary>
 public interface IPriceComponent
 {
     decimal GetPrice();
@@ -14,7 +12,6 @@ public abstract class PriceDecorator(IPriceComponent inner) : IPriceComponent
     public abstract decimal GetPrice();
 }
 
-/// <summary>Biểu diễn riêng số tiền giảm trên hàng và phí vận chuyển. PromotionService chịu trách nhiệm áp dụng giới hạn cho từng khoản.</summary>
 public sealed record PromotionResult
 {
     public PromotionResult(decimal subtotal, decimal shippingFee, decimal itemsDiscount, decimal shippingDiscount,
@@ -42,11 +39,9 @@ public sealed record PromotionResult
 
 public interface IPromotionService
 {
-    /// <summary>Tính giảm giá cho giỏ; code null = không dùng voucher. Voucher sai → ApiException.</summary>
     Task<PromotionResult> ApplyAsync(string? voucherCode, decimal subtotal, decimal shippingFee, CancellationToken ct = default);
 }
 
-/// <summary>Order lifecycle operations enlist in the caller's AppDbContext transaction.</summary>
 public interface ICustomerVoucherCheckout
 {
     Task<PromotionResult> ReserveAsync(Guid customerId, Guid orderId, string voucherCode,

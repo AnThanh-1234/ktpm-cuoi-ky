@@ -11,10 +11,6 @@ using ReviewEntity = Ecommerce.Api.Modules.Review.Entities.Review;
 
 namespace Ecommerce.Api.Modules.Review.Services;
 
-/// <summary>
-/// Đánh giá sản phẩm. Chỉ khách đã mua (Ordering) mới được đánh giá, mỗi khách một đánh giá cho mỗi sản phẩm.
-/// Module chỉ dùng Contracts của Catalog, Ordering, Identity.
-/// </summary>
 public sealed class ReviewService(
     AppDbContext db,
     ICatalogService catalog,
@@ -25,7 +21,6 @@ public sealed class ReviewService(
 {
     private DbSet<ReviewEntity> Reviews => db.Set<ReviewEntity>();
 
-    /// <summary><c>Review:RequireDelivered</c> (mặc định true): chỉ đơn đã giao mới được đánh giá; đặt false ở Development để demo.</summary>
     private bool RequireDelivered => config.GetValue("Review:RequireDelivered", true);
 
     public async Task<PageDto<ReviewDto>> ListAsync(
@@ -87,7 +82,7 @@ public sealed class ReviewService(
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException)   // hai request song song: chỉ mục unique (product, customer) thắng
+        catch (DbUpdateException)
         {
             throw ApiException.Conflict();
         }
@@ -112,7 +107,6 @@ public sealed class ReviewService(
         await db.SaveChangesAsync(ct);
     }
 
-    /// <summary>Admin gỡ đánh giá vi phạm.</summary>
     public async Task DeleteAsAdminAsync(Guid reviewId, CancellationToken ct)
     {
         var review = await Reviews.FirstOrDefaultAsync(r => r.Id == reviewId, ct)
@@ -128,7 +122,6 @@ public sealed class ReviewService(
     private static ReviewDto ToDto(ReviewEntity r, string? name, Guid? viewerId)
         => new(r.Id, r.ProductId, MaskName(name), r.Rating, r.Comment, r.CreatedAt, viewerId == r.CustomerId);
 
-    /// <summary>Che tên để bảo vệ riêng tư: "Nguyễn Văn An" → "N***n".</summary>
     internal static string MaskName(string? name)
     {
         var n = (name ?? "").Trim();

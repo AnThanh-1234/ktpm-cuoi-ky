@@ -2,10 +2,6 @@ using Ecommerce.Api.Modules.Payment.Contracts;
 
 namespace Ecommerce.Api.Modules.Payment.Providers;
 
-/// <summary>
-/// Mock Momo adapter for the one-week demo. Replace SendAsync and callback verification with the
-/// signed Momo sandbox protocol before accepting real payments.
-/// </summary>
 public sealed class MomoProvider : PaymentProviderBase
 {
     public override string Code => PaymentMethods.Momo;

@@ -4,14 +4,9 @@ using System.Text.RegularExpressions;
 
 namespace Ecommerce.Api.Common.Languages;
 
-/// <summary>
-/// Dịch mã thông điệp (MSExxxxx / MSIxxxxx) và nhãn trường (items). Cùng cấu trúc <c>message</c>/<c>items</c>
-/// với file en.json/vi.json của frontend, nên FE và BE dùng chung một bộ mã.
-/// </summary>
 public interface ILanguage
 {
     string Code { get; }
-    /// <summary>Thông điệp theo mã; {n} được thay bằng nhãn trong items nếu có, không thì giữ nguyên giá trị.</summary>
     string Get(string code, params string[] param);
     string GetItem(string key);
 }
@@ -41,7 +36,6 @@ public sealed partial class LanguageService(IHttpContextAccessor http) : ILangua
     private static Dictionary<string, string> Section(JsonDocument doc, string name)
         => doc.RootElement.GetProperty(name).EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!);
 
-    /// <summary>Ngôn ngữ của request: query <c>?lang=</c>, rồi header Accept-Language; mặc định vi.</summary>
     public string Code => Resolve(http.HttpContext);
 
     public static string Resolve(HttpContext? ctx)

@@ -17,7 +17,6 @@ public sealed class PaymentCallbacksController(
     IConfiguration configuration,
     IWebHostEnvironment environment) : ApiControllerBase
 {
-    /// <summary>Mock/sandbox provider callback. Real Momo must verify its signature before processing.</summary>
     [HttpPost("{method}/callback")]
     [ProducesResponseType(typeof(Responsive), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

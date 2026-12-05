@@ -12,7 +12,6 @@ public sealed record UserInfo(string Id, string Email, string Name, string Role,
     public static UserInfo From(User u) => new(u.Id.ToString(), u.Email, u.Name, u.Role, u.Language);
 }
 
-/// <summary>Khớp <c>IToken</c> ở FE. Token cũng được set vào cookie httpOnly.</summary>
 public sealed record AuthResult(
     string AccessToken, string RefreshToken, int ExpiresInRefreshToken, UserInfo User);
 
@@ -34,7 +33,7 @@ public sealed class AuthService(AppDbContext db, TokenService tokens)
         var user = User.Create(name, normalized, PasswordHasher.Hash(password), role, language);
         Users.Add(user);
         var result = IssueTokens(user);
-        await db.SaveChangesAsync(ct);   // lưu user + refresh hash cùng lúc, rồi mới phát UserRegisteredEvent
+        await db.SaveChangesAsync(ct);
         return result;
     }
 
@@ -43,7 +42,6 @@ public sealed class AuthService(AppDbContext db, TokenService tokens)
         var normalized = email.Trim().ToLowerInvariant();
         var user = await Users.FirstOrDefaultAsync(u => u.Email == normalized, ct);
 
-        // Cùng một lỗi cho "không có email" và "sai mật khẩu" để không lộ tài khoản nào tồn tại.
         if (user is null || !PasswordHasher.Verify(password, user.PasswordHash))
             throw ApiException.FieldError("emailPassword", MessageCodes.BadCredentials);
 
@@ -54,7 +52,6 @@ public sealed class AuthService(AppDbContext db, TokenService tokens)
         return result;
     }
 
-    /// <summary>Đổi refresh token (xoay vòng). Token cũ dùng lại sẽ bị từ chối.</summary>
     public async Task<AuthResult> RefreshAsync(string? rawRefreshToken, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(rawRefreshToken)) throw ApiException.Unauthenticated();
@@ -88,7 +85,6 @@ public sealed class AuthService(AppDbContext db, TokenService tokens)
         return UserInfo.From(user);
     }
 
-    /// <summary>Đổi ngôn ngữ ưa thích (FE dùng để chuyển locale khi đăng nhập).</summary>
     public async Task<UserInfo> SetLanguageAsync(Guid id, string? language, CancellationToken ct)
     {
         if (language is not (LanguageService.Vi or LanguageService.En))

@@ -13,7 +13,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ecommerce.Api.Modules.Ordering.Services;
 
-/// <summary>Facade keeps the controller thin and coordinates the checkout use case.</summary>
 public sealed class CheckoutFacade(
     ICartService cartService,
     ICatalogService catalogService,
@@ -169,7 +168,6 @@ public sealed class CheckoutFacade(
         if (order.VoucherCode is null || order.Status != OrderStatus.Pending || order.PaymentReference is not null)
             return ToCheckoutResponse(order);
 
-        // Current COD and MoMo Mock providers derive their result from the persisted Order ID.
         db.Attach(order);
         var stockLines = order.Items
             .GroupBy(i => (i.ProductId, i.VariantId))

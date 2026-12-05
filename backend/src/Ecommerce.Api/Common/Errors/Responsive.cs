@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Ecommerce.Api.Common.Errors;
 
-/// <summary>Khung response chung cho cả thành công lẫn lỗi: <c>{ statusCode, message, data }</c>.</summary>
 public sealed class Responsive
 {
     public int StatusCode { get; init; } = StatusCodes.Status200OK;
@@ -14,7 +13,6 @@ public sealed class Responsive
     public object? Data { get; init; }
 }
 
-/// <summary>Base cho controller: trả về đúng khung <see cref="Responsive"/> với thông điệp MSI đã dịch.</summary>
 [ApiController]
 public abstract class ApiControllerBase : ControllerBase
 {

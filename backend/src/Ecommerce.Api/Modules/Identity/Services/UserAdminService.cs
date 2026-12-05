@@ -11,14 +11,12 @@ namespace Ecommerce.Api.Modules.Identity.Services;
 public sealed record UserSummary(
     string Id, string Name, string Email, string Role, bool IsLocked, DateTime CreatedAt);
 
-/// <summary>Bộ lọc + phân trang của danh sách người dùng (kế thừa <see cref="PageOptions"/>: page, take).</summary>
 public sealed class UserListQuery : PageOptions
 {
     public string? Keyword { get; set; }
     public string? Role { get; set; }
 }
 
-/// <summary>Quản lý người dùng cho Admin: danh sách, khóa/mở khóa.</summary>
 public sealed class UserAdminService(AppDbContext db, IMemoryCache cache)
 {
     private DbSet<User> Users => db.Set<User>();
@@ -37,7 +35,6 @@ public sealed class UserAdminService(AppDbContext db, IMemoryCache cache)
             .Select(u => new UserSummary(u.Id.ToString(), u.Name, u.Email, u.Role, u.IsLocked, u.CreatedAt))
             .ToPageAsync(query, ct);
     }
-    /// <summary>Khóa/mở khóa. Không cho Admin tự khóa mình hay khóa Admin khác.</summary>
     public async Task SetLockedAsync(Guid id, bool locked, Guid actorId, CancellationToken ct)
     {
         var user = await Users.FirstOrDefaultAsync(u => u.Id == id, ct)
@@ -48,6 +45,6 @@ public sealed class UserAdminService(AppDbContext db, IMemoryCache cache)
 
         user.SetLocked(locked);
         await db.SaveChangesAsync(ct);
-        cache.Remove(IdentityModule.LockedCacheKey(id));   // khóa/mở có hiệu lực ngay, không chờ hết TTL
+        cache.Remove(IdentityModule.LockedCacheKey(id));
     }
 }

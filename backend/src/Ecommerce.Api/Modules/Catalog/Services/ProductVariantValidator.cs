@@ -12,10 +12,8 @@ public sealed record NormalizedVariant(
     string? ImageUrl,
     Dictionary<string, string> Attributes);
 
-/// <summary>Tách riêng logic kiểm tra hợp lệ biến thể sản phẩm khỏi CatalogService (SRP/DIP).</summary>
 public interface IProductVariantValidator
 {
-    /// <summary>Kiểm tra và chuẩn hóa danh sách biến thể (tối đa 2 nhóm tùy chọn, 10 giá trị/nhóm, không trùng tổ hợp, giá/tồn/ảnh hợp lệ).</summary>
     IReadOnlyList<NormalizedVariant> Validate(IReadOnlyList<ProductVariantRequest>? raw, decimal basePrice);
 }
 
@@ -25,7 +23,6 @@ public sealed class ProductVariantValidator(IProductImageValidator imageValidato
     public const int MaxOptionGroups = 2;
     public const int MaxValuesPerGroup = 10;
 
-    /// <summary>Kiểm tra toàn bộ ràng buộc biến thể SKU và kế thừa giá gốc (basePrice) cho các dòng bỏ trống giá.</summary>
     public IReadOnlyList<NormalizedVariant> Validate(IReadOnlyList<ProductVariantRequest>? raw, decimal basePrice)
     {
         if (raw is null || raw.Count == 0) return [];
@@ -84,7 +81,6 @@ public sealed class ProductVariantValidator(IProductImageValidator imageValidato
             result.Add(new NormalizedVariant(v.Id, sku, price, v.Stock, imageUrl, attrs));
         }
 
-        // Tối đa 2 nhóm tùy chọn (vd: Size, Màu), mỗi nhóm tối đa 10 giá trị.
         if (optionValuesByGroup.Count > MaxOptionGroups)
             throw ApiException.FieldError("variants", MessageCodes.OutOfRange, "variants", "1", MaxOptionGroups.ToString());
         if (optionValuesByGroup.Values.Any(set => set.Count > MaxValuesPerGroup))

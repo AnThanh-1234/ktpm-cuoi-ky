@@ -4,7 +4,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Ecommerce.Api.Modules.Ordering.Contracts;
 
-// Chủ module: D.
 
 public enum OrderStatus { Pending, Paid, Confirmed, Shipping, Delivered, Cancelled }
 
@@ -68,7 +67,6 @@ public sealed record UpdateOrderStatusRequest(OrderStatus Status);
 
 public sealed class OrderListQuery : PageOptions { }
 
-/// <summary>Orchestrates checkout across Cart, Catalog, Promotion, Inventory, Shipping, Payment, and Ordering.</summary>
 public interface ICheckoutService
 {
     Task<CheckoutResponse> CheckoutAsync(
@@ -78,7 +76,6 @@ public interface ICheckoutService
         CancellationToken ct = default);
 }
 
-/// <summary>Application service for order queries, cancellation, and seller/admin state transitions.</summary>
 public interface IOrderService
 {
     Task<PageDto<OrderResponse>> ListForCustomerAsync(Guid customerId, OrderListQuery query, CancellationToken ct = default);
@@ -92,9 +89,7 @@ public interface IOrderService
     Task TransitionForAdminAsync(Guid orderId, OrderStatus target, CancellationToken ct = default);
 }
 
-/// <summary>Payment module calls this contract instead of accessing Ordering entities.</summary>
 public interface IOrderPaymentService
 {
-    /// <returns>True only when this call changed the order to Paid.</returns>
     Task<bool> MarkPaidAsync(Guid orderId, string method, string? reference, CancellationToken ct = default);
 }

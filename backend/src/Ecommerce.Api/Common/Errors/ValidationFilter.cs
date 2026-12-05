@@ -9,18 +9,12 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace Ecommerce.Api.Common.Errors;
 
-/// <summary>
-/// Kiểm tra DTO bằng DataAnnotations và trả 422 theo trường: <c>{ field: { code, message, param } }</c>.
-/// Mỗi trường chỉ báo lỗi đầu tiên (Required trước). <c>param[0]</c> luôn là khóa nhãn trường
-/// (vd "email") để FE dịch qua <c>Lang.items</c>. Body JSON hỏng → 400 MSE00017.
-/// </summary>
 public sealed class ValidationFilter : IAsyncActionFilter
 {
     private const int MaxDepth = 4;
 
     public async Task OnActionExecutionAsync(ActionExecutingContext ctx, ActionExecutionDelegate next)
     {
-        // JSON sai cú pháp / sai kiểu: lỗi do formatter (khóa "$..." hoặc tên tham số body), không phải lỗi giá trị.
         var bodyParams = ctx.ActionDescriptor.Parameters
             .Where(p => p.BindingInfo?.BindingSource == BindingSource.Body)
             .Select(p => p.Name).ToHashSet();
@@ -35,7 +29,6 @@ public sealed class ValidationFilter : IAsyncActionFilter
             if (arg is not null && IsComplex(arg.GetType()))
                 Validate(arg, errors, 0);
 
-        // Lỗi bind kiểu đơn giản (query/route), vd ?page=abc, mà chưa có lỗi theo trường.
         foreach (var (key, entry) in ctx.ModelState)
         {
             if (entry.Errors.Count == 0 || key.Length == 0 || key.Contains('.') || key.Contains('[')) continue;
@@ -119,7 +112,6 @@ public sealed class ValidationFilter : IAsyncActionFilter
            && t.Namespace is not null && !t.Namespace.StartsWith("System", StringComparison.Ordinal);
 }
 
-/// <summary>Mật khẩu 8–16 ký tự có chữ hoa, chữ thường, số và ký tự đặc biệt (trùng <c>isPassword</c> ở FE).</summary>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
 public sealed partial class StrongPasswordAttribute : ValidationAttribute
 {

@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Ecommerce.Api.Common.Persistence;
 
-/// <summary>Gom event từ các AggregateRoot và phát sau khi transaction chứa thay đổi commit.</summary>
 public sealed class DomainEventInterceptor(IEventBus bus) : SaveChangesInterceptor
 {
     private readonly List<DomainEvent> _pending = [];

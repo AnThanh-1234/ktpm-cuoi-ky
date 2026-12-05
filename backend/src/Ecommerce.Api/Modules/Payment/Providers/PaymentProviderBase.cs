@@ -2,7 +2,6 @@ using Ecommerce.Api.Modules.Payment.Contracts;
 
 namespace Ecommerce.Api.Modules.Payment.Providers;
 
-/// <summary>Template Method: every provider follows Validate → Build → Send → Map.</summary>
 public abstract class PaymentProviderBase : IPaymentProvider
 {
     public abstract string Code { get; }

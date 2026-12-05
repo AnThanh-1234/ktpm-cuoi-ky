@@ -3,13 +3,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ecommerce.Api.Common.Persistence;
 
-/// <summary>
-/// DbContext dùng chung. Mỗi module khai báo entity + IEntityTypeConfiguration&lt;T&gt; trong thư mục
-/// Persistence/ của mình; cấu hình được nạp tự động. Truy cập bảng của module qua <c>db.Set&lt;T&gt;()</c>
-/// (Common không được phụ thuộc Modules).
-/// Tên bảng, cột, khóa, chỉ mục, ràng buộc đều tự đổi sang snake_case theo quy ước PostgreSQL,
-/// nên module chỉ cần đặt tên C# bình thường (PascalCase).
-/// </summary>
 public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     protected override void OnModelCreating(ModelBuilder b)
@@ -22,7 +15,6 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
     {
         foreach (var entity in b.Model.GetEntityTypes())
         {
-            // Bảng trước: tên mặc định của khóa/chỉ mục suy ra từ tên bảng và cột.
             if (entity.GetTableName() is { } table) entity.SetTableName(ToSnake(table));
 
             foreach (var p in entity.GetProperties())
@@ -39,7 +31,6 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
         }
     }
 
-    /// <summary>"RefreshTokenHash" → "refresh_token_hash"; "IX_users_Email" → "ix_users_email".</summary>
     public static string ToSnake(string name)
         => WordBoundary().Replace(name, "$1_$2").ToLowerInvariant();
 

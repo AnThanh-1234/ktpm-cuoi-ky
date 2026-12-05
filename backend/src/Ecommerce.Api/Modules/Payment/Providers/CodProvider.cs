@@ -2,7 +2,6 @@ using Ecommerce.Api.Modules.Payment.Contracts;
 
 namespace Ecommerce.Api.Modules.Payment.Providers;
 
-/// <summary>Strategy for cash on delivery: payment is collected by the carrier, not online.</summary>
 public sealed class CodProvider : PaymentProviderBase
 {
     public override string Code => PaymentMethods.CashOnDelivery;
