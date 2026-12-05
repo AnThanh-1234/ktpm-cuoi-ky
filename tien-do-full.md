@@ -99,3 +99,7 @@
 - Bộ E2E trình duyệt `frontend/e2e` (`npm run e2e`).
 - Test ranh giới module (NetArchTest) chạy trong CI.
 - Dữ liệu mẫu Development: admin `admin@shop.local`, seller `seller@shop.local`, danh mục, sản phẩm, voucher DEMO10 và DEMOSHIP.
+
+## Bổ sung (05/12): module Review (A)
+
+A thêm module **Review** (đánh giá sản phẩm): BE đầy đủ (entity, migration `AddReviews`, service, handler Observer, 2 controller), FE (khối đánh giá ở trang chi tiết sản phẩm), 11 test đơn vị/API mới (tổng 214 đạt), E2E `reviews.mjs` 10/10. Chi tiết: `docs/part-a-review-module.md`. Có thêm `IPurchaseVerifier` vào `Ordering/Contracts` (thêm mới, không sửa logic của D).

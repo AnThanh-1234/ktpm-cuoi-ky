@@ -568,5 +568,23 @@
     "field_active": "Active",
     "save": "Save",
     "confirm_delete": "Delete voucher {0}? Vouchers already claimed by customers cannot be deleted; disable them instead."
+  },
+  "reviews": {
+    "title": "Product reviews",
+    "count": "{0} reviews",
+    "none": "No reviews yet.",
+    "your_rating": "Your rating",
+    "comment_ph": "Share your experience (max 1000 characters)",
+    "submit": "Submit review",
+    "update": "Update",
+    "delete": "Delete review",
+    "edit": "Edit",
+    "mine": "Yours",
+    "cannot": "Only customers who bought and received this product can review it.",
+    "login": "Log in to review",
+    "saved": "Review saved",
+    "deleted": "Review deleted",
+    "admin_remove": "Remove (admin)",
+    "stars": "{0} stars"
   }
 }

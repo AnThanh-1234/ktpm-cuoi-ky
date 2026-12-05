@@ -568,5 +568,23 @@
     "field_active": "Kích hoạt",
     "save": "Lưu",
     "confirm_delete": "Xóa voucher {0}? Voucher đã có khách nhận sẽ không xóa được, hãy tắt thay vì xóa."
+  },
+  "reviews": {
+    "title": "Đánh giá sản phẩm",
+    "count": "{0} đánh giá",
+    "none": "Chưa có đánh giá nào.",
+    "your_rating": "Đánh giá của bạn",
+    "comment_ph": "Chia sẻ trải nghiệm của bạn (tối đa 1000 ký tự)",
+    "submit": "Gửi đánh giá",
+    "update": "Cập nhật",
+    "delete": "Xóa đánh giá",
+    "edit": "Sửa",
+    "mine": "Của bạn",
+    "cannot": "Chỉ khách đã mua và nhận sản phẩm này mới được đánh giá.",
+    "login": "Đăng nhập để đánh giá",
+    "saved": "Đã lưu đánh giá",
+    "deleted": "Đã xóa đánh giá",
+    "admin_remove": "Gỡ (admin)",
+    "stars": "{0} sao"
   }
 }

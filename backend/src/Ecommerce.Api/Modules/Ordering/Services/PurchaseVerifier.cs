@@ -12,7 +12,7 @@ public sealed class PurchaseVerifier(AppDbContext db) : IPurchaseVerifier
     {
         OrderStatus[] accepted = deliveredOnly
             ? [OrderStatus.Delivered]
-            : [OrderStatus.Confirmed, OrderStatus.Shipping, OrderStatus.Delivered];
+            : [OrderStatus.Paid, OrderStatus.Confirmed, OrderStatus.Shipping, OrderStatus.Delivered];
 
         return await db.Set<Order>().AsNoTracking()
             .Where(o => o.CustomerId == customerId && accepted.Contains(o.Status))
