@@ -11,7 +11,7 @@ public class ModuleBoundaryTests
     private const string Root = "Ecommerce.Api.Modules";
 
     public static readonly string[] ModuleNames =
-        ["Identity", "Catalog", "Inventory", "Cart", "Promotion", "Ordering", "Payment", "Shipping", "Notification"];
+        ["Identity", "Catalog", "Inventory", "Cart", "Promotion", "Ordering", "Payment", "Shipping", "Notification", "Review"];
 
     public static TheoryData<string> Modules => new(ModuleNames);
 

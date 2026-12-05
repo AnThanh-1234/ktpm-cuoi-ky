@@ -37,6 +37,7 @@ public static class MessageCodes
     public const string InvalidTransition = "MSE10003";
     public const string EmptyCart = "MSE10004";
     public const string InvalidPaymentCallback = "MSE10005";
+    public const string NotPurchased = "MSE10006";
 
     // Thành công
     public const string Success = "MSI00001";

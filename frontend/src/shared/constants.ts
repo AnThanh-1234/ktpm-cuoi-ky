@@ -95,6 +95,8 @@ export const PathApi = {
   claimVoucher: '/promotions/vouchers/claim',
   products: '/products',
   product: (id: string) => `/products/${id}`,
+  productReviews: (id: string) => `/products/${id}/reviews`,
+  adminReview: (id: string) => `/admin/reviews/${id}`,
   categories: '/categories',
   shop: (sellerId: string) => `/shops/${encodeURIComponent(sellerId)}`,
   sellerProducts: '/seller/products',

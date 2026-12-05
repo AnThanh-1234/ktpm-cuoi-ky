@@ -16,6 +16,7 @@ public static class OrderingModule
     {
         services.AddScoped<OrderService>();
         services.AddScoped<IOrderService>(sp => sp.GetRequiredService<OrderService>());
+        services.AddScoped<IPurchaseVerifier, PurchaseVerifier>();
         services.AddScoped<IOrderPaymentService>(sp => sp.GetRequiredService<OrderService>());
         services.AddScoped<ICheckoutService>(sp => new CheckoutFacade(
             sp.GetRequiredService<ICartService>(),

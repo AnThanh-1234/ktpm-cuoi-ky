@@ -32,3 +32,9 @@ public interface ISellerProfileReader
 {
     Task<SellerShopDto?> GetShopAsync(Guid sellerId, CancellationToken ct = default);
 }
+
+/// <summary>Tra tên hiển thị của nhiều người dùng (vd hiện tên người đánh giá), không lộ các trường khác.</summary>
+public interface IUserNameReader
+{
+    Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IEnumerable<Guid> userIds, CancellationToken ct = default);
+}

@@ -22,7 +22,7 @@ import { hideLoading, showLoading, showSnackBar } from '@/shared/shared.slice'
 import { formatMoney, trans } from '@/shared/utils'
 import { pushScreen } from '@/shared/utils.router'
 import { useAppDispatch, useAppSelector } from '@/stores/hooks'
-import { ShopCard, styles, useProductDetail } from '.'
+import { ReviewsSection, ShopCard, styles, useProductDetail } from '.'
 
 function formatVariantLabel(v: IProductVariant): string {
   return Object.entries(v.attributes)
@@ -644,6 +644,8 @@ export default function ProductDetail() {
                 </Box>
               )}
             </Box>
+
+            <ReviewsSection productId={product.id} />
           </>
         )}
       </Box>

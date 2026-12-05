@@ -5,3 +5,4 @@
 export * from './_styles'
 export * from './_use-product-detail'
 export * from './_shop-card'
+export * from './_reviews-section'
